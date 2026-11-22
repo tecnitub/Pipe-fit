@@ -9,11 +9,11 @@ Une seule application pour le **téléphone** et l'**ordinateur**, qui fonctionn
 |---|---|
 | **Accueil** | Encaissé du mois, reste à encaisser et retards, devis en attente, matériel dehors, retours de location prévus |
 | **Contacts** | Registre des clients particuliers et professionnels : appel, SMS, e-mail et itinéraire en un geste ; solde dû ; historique des devis, factures et locations |
-| **Devis** | Lignes depuis la bibliothèque de prix (ou libres), titres de section, remises, TVA par taux, **crédit d'impôt estimé pour le client**, signature « bon pour accord » au doigt, envoi par SMS/e-mail, transformation en facture |
+| **Devis** | Lignes depuis la bibliothèque de prix (ou libres), titres de section, remises, TVA par taux, **crédit d'impôt estimé pour le client**, signature « bon pour accord » au doigt, envoi par SMS/e-mail, transformation en facture ; **photos de la zone devisée** prises avec le téléphone, zone entourée au doigt (points ou tracé libre, numérotée, légendée) et jointes au devis en annexe |
 | **Factures** | Brouillon puis émission avec **numérotation continue** (F-2026-0001…), verrouillage après émission, avoirs, échéance, mentions légales, **QR code de virement** imprimé sur la facture, export CSV |
 | **Encaisser** | Écran conçu pour le téléphone : montant, puis **carte sans contact** (ouvre votre appli Tap to Pay / SumUp / Stripe… avec le montant), **lien de paiement + QR code** à faire scanner ou à envoyer par SMS, **QR virement** (lu par les applis bancaires), chèque, espèces avec rendu de monnaie, **CESU préfinancé** ; reçu et confirmation par SMS ; journal de caisse par moyen de paiement |
 | **Location** | Parc de matériel (tarifs journée / demi-journée / week-end / semaine, caution), réservations avec **contrôle des conflits**, départ, retour (jours de retard), état du matériel, contrat signé au doigt, facturation |
-| **Prix** | Bibliothèque de prestations par catégorie (taille de haie, entretien, déchets verts, élagage, aménagement, plantation, fournitures…), import / export CSV, case « SAP » |
+| **Bibliothèque** | Onglet **Prestations** (taille de haie, entretien, déchets verts, élagage, aménagement, plantation, fournitures…, import / export CSV, case « SAP »), onglet **Main-d'œuvre** (postes avec taux de vente horaire et coût chargé : heures et marge de main-d'œuvre affichées sous les totaux du devis) et onglet **Matériel de location** |
 | **Attestations CESU** | Attestation fiscale annuelle par client (art. D. 7233-1 du code du travail, crédit d'impôt art. 199 sexdecies du CGI) : sommes payées dans l'année pour la seule part services à la personne, heures, intervenants, part en CESU préfinancé ; toutes les attestations d'un coup |
 | **Réglages** | Entreprise, SIRET, n° de déclaration SAP, franchise de TVA (293 B), mentions, IBAN, liens de paiement, logo, sauvegarde / restauration, remise à zéro |
 
@@ -46,6 +46,7 @@ paysage/index.html      page de l'application
 paysage/style.css       mise en page (téléphone, ordinateur, impression A4)
 paysage/js/calc.js      calculs purs : TVA, numérotation, locations, attestation fiscale, QR virement (testés)
 paysage/js/app.js       stockage sur l'appareil, navigation, fenêtres, signature
+paysage/js/photos.js    photos jointes au devis et délimitation de la zone
 paysage/js/docs.js      documents A4 : devis, facture, avoir, reçu, contrat de location, attestation
 paysage/js/vues.js      accueil, contacts, devis, factures, bibliothèque de prix
 paysage/js/vues2.js     encaissement, location de matériel, attestations CESU, réglages

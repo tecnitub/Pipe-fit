@@ -58,6 +58,20 @@
     P('Déplacement', 'Frais de déplacement', 'forfait', 15, 10, true),
   ];
 
+  // Main d'œuvre : coût horaire chargé (pour la marge) et taux de vente HT
+  const MO = [
+    ['Jardinier — entretien chez particulier', 'Services à la personne', 22, 36, 10, true],
+    ['Ouvrier paysagiste', 'Aménagement', 24, 40, 20, false],
+    ['Chef d\'équipe paysagiste', 'Aménagement', 30, 48, 20, false],
+    ['Élagueur grimpeur', 'Élagage', 32, 58, 20, false],
+    ['Conducteur d\'engins (mini-pelle)', 'Terrassement', 28, 52, 20, false],
+    ['Apprenti paysagiste', 'Aménagement', 14, 28, 20, false],
+  ];
+  function mainOeuvre() {
+    let n = 0;
+    return MO.map(([intitule, domaine, cout, taux, tva, sap]) => ({ id: 'mo' + Date.now().toString(36) + (++n), intitule, domaine, nom: '', cout, taux, tva, sap }));
+  }
+
   const M = (nom, ref, categorie, tarifJour, tarifDemi, tarifWeekend, tarifSemaine, caution) => ({ nom, ref, categorie, tarifJour, tarifDemi, tarifWeekend, tarifSemaine, caution, tva: 20, actif: true, notes: '' });
 
   const MATERIEL = [
@@ -161,14 +175,14 @@
     locations.push({ id: id('l'), numero: numL(j(0)), contactId: moreau.id, lignes: [{ materielId: mat('MP-01').id, qte: 1 }], debut: j(3), fin: j(4), formule: 'jour',
       caution: 1500, cautionMode: 'Chèque', cautionStatut: 'à recevoir', statut: 'réservée', etatDepart: '', etatRetour: '', notes: 'Livraison sur chantier le matin.' });
 
-    return { version: 1, demo: true, settings, compteurs, contacts, prix, materiel, devis, factures, paiements, locations };
+    return { version: 1, demo: true, settings, compteurs, contacts, prix, materiel, mainOeuvre: mainOeuvre(), devis, factures, paiements, locations };
   }
 
   function vide() {
     let n = 0; const id = p => p + Date.now().toString(36) + (++n);
     return { version: 1, demo: false, settings: reglagesDefaut(), compteurs: {}, contacts: [], prix: PRIX.map(p => ({ id: id('p'), ...p })),
-      materiel: MATERIEL.map(m => ({ id: id('m'), ...m })), devis: [], factures: [], paiements: [], locations: [] };
+      materiel: MATERIEL.map(m => ({ id: id('m'), ...m })), mainOeuvre: mainOeuvre(), devis: [], factures: [], paiements: [], locations: [] };
   }
 
-  root.Demo = { donnees, vide, reglagesDefaut };
+  root.Demo = { donnees, vide, reglagesDefaut, mainOeuvre };
 })(typeof window !== 'undefined' ? window : globalThis);

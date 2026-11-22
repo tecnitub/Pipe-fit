@@ -87,7 +87,8 @@
       ${E('Appeler ou écrire à un client', 'Fiche de Mme Durand : boutons Appeler, SMS et Itinéraire. Les numéros d\'exemple sont fictifs (06 39 98…, réservés à la fiction).', durand && 'contact-' + durand.id, 'Ouvrir la fiche')}
       ${E('Louer du matériel', 'Réservation de la mini-pelle : « Départ du matériel », puis « Retour du matériel », puis « Facturer ». Essayez aussi « Contrat » et la signature du locataire.', loc && 'location-' + loc.id, 'Ouvrir la location')}
       ${E('Attestation fiscale CESU', 'Ouvrez l\'attestation de Mme Durand ou de M. Lefèvre (part payée en CESU préfinancé indiquée à part).', 'cesu', 'Attestations')}
-      ${E('Bibliothèque de prix', 'Touchez une prestation pour modifier son tarif, ou ajoutez-en une.', 'prix', 'Bibliothèque')}
+      ${E('Photos de la zone devisée', 'Dans un devis, touchez « Prendre une photo » (ou « Depuis la galerie »), puis entourez au doigt la haie ou le massif à traiter, point par point. Ajoutez une légende : la photo est jointe au devis en annexe (« Aperçu / PDF »).', 'devis', 'Aller aux devis')}
+      ${E('Bibliothèque et main-d\'œuvre', 'Onglet « Biblio » : prestations, postes de main-d\'œuvre (taux de vente et coût horaire) et matériel de location. Ajoutez un poste de main-d\'œuvre à un devis : la marge apparaît sous les totaux.', 'prix', 'Bibliothèque')}
       </ol><p class="aide">Pour recommencer le test : Réglages › « Recharger les données d'exemple ». Dans cet aperçu en ligne, l'impression PDF et les téléchargements sont désactivés ; ils fonctionnent dans l'application installée.</p>`);
   };
   const OUV = ['à payer', 'partielle', 'en retard'];
@@ -202,6 +203,15 @@
   }
   const ctrlLigne = (i, n) => `<div class="l-ctrl">${i > 0 ? `<button type="button" class="icon-btn" data-act="ligne-monter" data-i="${i}" aria-label="Monter">${ico('haut')}</button>` : ''}${i < n - 1 ? `<button type="button" class="icon-btn" data-act="ligne-descendre" data-i="${i}" aria-label="Descendre">${ico('bas')}</button>` : ''}<button type="button" class="icon-btn" data-act="ligne-suppr" data-i="${i}" aria-label="Supprimer la ligne">${ico('corbeille')}</button></div>`;
 
+  function moResume(doc) {
+    const ls = doc.lignes.filter(l => l.type !== 'titre' && (l.mo || /^h(eure)?s?$/i.test(String(l.unite || '').trim())));
+    if (!ls.length) return '';
+    const h = ls.reduce((s, l) => s + C.num(l.qte), 0);
+    const avecCout = ls.filter(l => l.mo && A.S.mainOeuvre.find(m => m.id === l.mo));
+    const cout = avecCout.reduce((s, l) => s + C.num(l.qte) * C.num(A.S.mainOeuvre.find(m => m.id === l.mo).cout), 0);
+    const vente = avecCout.reduce((s, l) => s + C.ligneHT(l), 0);
+    return `<dt class="mo">Main-d'œuvre prévue</dt><dd class="mo">${h.toLocaleString('fr-FR')} h</dd>${avecCout.length ? `<dt class="mo">Coût / marge main-d'œuvre</dt><dd class="mo">${eur(cout)} · ${vente ? Math.round((vente - cout) / vente * 100) : 0} %</dd>` : ''}`;
+  }
   function blocTotaux(doc, avecPaiements) {
     const fra = doc.franchise ?? A.S.settings.franchise;
     const t = avecPaiements ? etatF(doc) : C.totaux(doc.lignes, { franchise: fra });
@@ -210,6 +220,7 @@
       ${fra ? '<dt>TVA</dt><dd>non applicable (293 B)</dd>' : t.tvas.map(x => `<dt>TVA ${x.taux.toLocaleString('fr-FR')} %</dt><dd>${eur(x.montant)}</dd>`).join('')}
       <dt class="ttc">Total TTC</dt><dd class="ttc">${eur(t.ttc)}</dd>
       ${t.sapTTC ? `<dt class="sap">Part services à la personne</dt><dd class="sap">${eur(t.sapTTC)}</dd><dt class="sap">Crédit d'impôt client (50 %)</dt><dd class="sap">${eur(credit)}</dd>` : ''}
+      ${moResume(doc)}
       ${avecPaiements && doc.numero ? `<dt>Déjà réglé</dt><dd>${eur(t.paye)}</dd><dt class="ttc">Reste à payer</dt><dd class="ttc">${eur(Math.max(0, t.reste))}</dd>` : ''}</dl>`;
   }
 
@@ -251,7 +262,7 @@
   A.actions.biblio = () => {
     A.ui.pickCat = A.ui.pickCat || 'toutes';
     A.fenetre('Bibliothèque de prix', `${recherche('pick', 'Rechercher une prestation, un matériel…')}<div id="pick-cats"></div><div class="rows pick" id="liste"></div>`, { large: true });
-    const majCats = () => { $('#pick-cats').innerHTML = chips('pickCat', A.ui.pickCat, [['toutes', 'Toutes'], ...categories().map(c => [c, c]), ['__loc', 'Location de matériel']]); };
+    const majCats = () => { $('#pick-cats').innerHTML = chips('pickCat', A.ui.pickCat, [['toutes', 'Toutes'], ...categories().map(c => [c, c]), ['__mo', 'Main d\'œuvre'], ['__loc', 'Location de matériel']]); };
     majCats(); $('#liste').innerHTML = A.filtres.pick();
     $('#modal .sheet-body').addEventListener('click', e => {
       const ch = e.target.closest('[data-act=chip]'); if (ch) { e.stopPropagation(); A.ui.pickCat = ch.dataset.v; majCats(); $('#liste').innerHTML = A.filtres.pick(); }
@@ -262,14 +273,17 @@
   A.categories = categories;
   A.filtres.pick = () => {
     const q = A.ui.q.pick || '', cat = A.ui.pickCat;
-    const prix = cat === '__loc' ? [] : A.S.prix.filter(p => (cat === 'toutes' || p.categorie === cat) && chercher(p.designation + ' ' + p.categorie + ' ' + (p.description || ''), q));
+    const mos = (cat === 'toutes' || cat === '__mo') ? (A.S.mainOeuvre || []).filter(m => chercher('main d oeuvre ' + m.intitule + ' ' + m.domaine + ' ' + (m.nom || ''), q)) : [];
+    const prix = cat === '__loc' || cat === '__mo' ? [] : A.S.prix.filter(p => (cat === 'toutes' || p.categorie === cat) && chercher(p.designation + ' ' + p.categorie + ' ' + (p.description || ''), q));
     const mats = (cat === 'toutes' || cat === '__loc') ? A.S.materiel.filter(m => m.actif !== false && chercher('location ' + m.nom + ' ' + m.categorie, q)) : [];
-    return prix.map(p => `<button type="button" class="row" data-act="pick-prix" data-id="${p.id}"><div class="row-main"><strong>${esc(p.designation)}</strong><span class="sub">${esc(p.categorie)}${p.sap ? ' · SAP' : ''}</span></div><div class="row-end"><span class="num">${eur(p.pu)} / ${esc(p.unite)}</span>${ico('plus')}</div></button>`).join('')
+    return mos.map(m => `<button type="button" class="row" data-act="pick-mo" data-id="${m.id}"><div class="row-main"><strong>Main-d'œuvre — ${esc(m.intitule)}</strong><span class="sub">${esc([m.domaine, m.nom].filter(Boolean).join(' · '))}${m.sap ? ' · SAP' : ''}</span></div><div class="row-end"><span class="num">${eur(m.taux)} / h</span>${ico('plus')}</div></button>`).join('')
+      + prix.map(p => `<button type="button" class="row" data-act="pick-prix" data-id="${p.id}"><div class="row-main"><strong>${esc(p.designation)}</strong><span class="sub">${esc(p.categorie)}${p.sap ? ' · SAP' : ''}</span></div><div class="row-end"><span class="num">${eur(p.pu)} / ${esc(p.unite)}</span>${ico('plus')}</div></button>`).join('')
       + mats.map(m => `<button type="button" class="row" data-act="pick-mat" data-id="${m.id}"><div class="row-main"><strong>Location ${esc(m.nom)}</strong><span class="sub">Matériel · ${esc(m.ref || '')}</span></div><div class="row-end"><span class="num">${eur(m.tarifJour)} / jour</span>${ico('plus')}</div></button>`).join('')
       || vide('Aucun résultat.');
   };
   const ajouteLigne = (l, nom) => { A.docEdite.lignes.push(l); A.modifie(); A.garderDefilement = true; A.rendre(); A.toast('Ajouté : ' + nom); const n = $('#pick-n'); if (n) n.textContent = A.docEdite.lignes.length + ' ligne(s) dans le document'; };
   A.actions['pick-prix'] = el => { const p = A.S.prix.find(x => x.id === el.dataset.id); ajouteLigne({ designation: p.designation, description: p.description || '', qte: 1, unite: p.unite, pu: p.pu, tva: A.S.settings.franchise ? 0 : p.tva, sap: !!p.sap, remise: 0 }, p.designation); };
+  A.actions['pick-mo'] = el => { const m = A.S.mainOeuvre.find(x => x.id === el.dataset.id); ajouteLigne({ designation: 'Main-d\'œuvre — ' + m.intitule, description: m.nom || '', qte: 1, unite: 'h', pu: m.taux, tva: A.S.settings.franchise ? 0 : m.tva, sap: !!m.sap, remise: 0, mo: m.id }, m.intitule); };
   A.actions['pick-mat'] = el => { const m = A.S.materiel.find(x => x.id === el.dataset.id); ajouteLigne({ designation: 'Location ' + m.nom, description: m.ref ? 'Réf. ' + m.ref : '', qte: 1, unite: 'jour', pu: m.tarifJour, tva: A.S.settings.franchise ? 0 : (m.tva ?? 20), sap: false, remise: 0 }, m.nom); };
 
   function selectClient(doc, verrou) {
@@ -322,13 +336,14 @@
         <div class="field"><label for="f-st">Statut</label><select id="f-st" data-k="statut" data-redessine>${['brouillon', 'envoyé', 'accepté', 'refusé'].map(s => `<option${s === d.statut ? ' selected' : ''}>${s}</option>`).join('')}</select></div>
       </div></div>
       <div class="bloc"><h2>Prestations</h2>${editeurLignes(d, false)}</div>
+      ${A.photos.blocPhotos(d)}
       <div class="cols cols-fin"><div class="bloc"><div class="field"><label for="f-notes">Remarques sur le devis</label><textarea id="f-notes" data-k="notes" rows="3">${esc(d.notes)}</textarea></div></div>
         <div class="bloc" id="totaux">${blocTotaux(d)}</div></div>
       <div class="actions-ligne fin"><button type="button" class="btn" data-act="envoyer-devis">${ico('partage')}Envoyer</button><button type="button" class="btn" data-act="dupliquer-devis">${ico('copie')}Dupliquer</button><button type="button" class="lien-danger" data-act="supprimer-devis">Supprimer le devis</button></div>
     </section>`;
   }
   const devisCourant = () => A.docEdite;
-  A.actions['voir-devis'] = () => { const d = devisCourant(), c = A.contact(d.contactId), t = C.totaux(d.lignes, { franchise: A.S.settings.franchise }).ttc; A.docs.afficher('Devis ' + d.numero, A.docs.devisDoc(d), { texte: texteDoc('le devis', d.numero, d, t, c), tel: c?.tel, email: c?.email }); };
+  A.actions['voir-devis'] = () => { const d = devisCourant(), c = A.contact(d.contactId), t = C.totaux(d.lignes, { franchise: A.S.settings.franchise }).ttc; A.docs.afficher('Devis ' + d.numero, A.docs.devisDoc(d) + A.photos.annexe(d), { texte: texteDoc('le devis', d.numero, d, t, c) + ((d.photos || []).length ? `\n\n${d.photos.length} photo(s) de la zone devisée jointe(s) en annexe.` : ''), tel: c?.tel, email: c?.email }); };
   A.actions['envoyer-devis'] = () => { A.actions['voir-devis'](); A.actions['doc-partager'](); const d = devisCourant(); if (d.statut === 'brouillon') { d.statut = 'envoyé'; A.modifie(); } };
   A.actions['signer-devis'] = () => {
     const d = devisCourant(); if (!d.lignes.length) { A.toast('Ajoutez au moins une prestation avant de faire signer.', 'err'); return; }
@@ -442,8 +457,44 @@
       <div class="row-end"><strong class="num">${eur(p.pu)}</strong><span class="sub">HT / ${esc(p.unite)} · TVA ${C.num(p.tva).toLocaleString('fr-FR')} %</span>${p.sap ? pill('SAP', 'vert') : ''}</div></button>`).join('')}`).join('')
       || vide('Aucune prestation.', '<button type="button" class="btn primary" data-act="nouveau-prix">Ajouter une prestation</button>');
   };
-  A.vues.prix = () => `<section class="page"><div class="page-head"><div><h1>Bibliothèque de prix</h1><p class="sub">${A.S.prix.length} prestations · tarifs HT. Le matériel de location se gère dans <a href="#locations">Location</a>.</p></div>
+  A.ui.biblio = 'prestations';
+  const ongletsBiblio = () => `<div class="onglets">${[['prestations', 'Prestations'], ['mo', 'Main-d\'œuvre'], ['materiel', 'Matériel de location']].map(([v, l]) => `<button type="button" class="onglet${A.ui.biblio === v ? ' on' : ''}" data-act="chip" data-nom="biblio" data-v="${v}">${l}</button>`).join('')}</div>`;
+  A.vues.prix = () => A.ui.biblio === 'mo' ? vueMO() : A.ui.biblio === 'materiel' ? vueMatBiblio() : vuePrestations();
+  function vueMO() {
+    const L = A.S.mainOeuvre || [];
+    return `<section class="page"><div class="page-head"><div><h1>Bibliothèque</h1><p class="sub">${L.length} postes de main-d'œuvre · taux horaires HT. Ajoutez-les au devis depuis « Depuis la bibliothèque ».</p></div>
+      <button type="button" class="btn primary" data-act="nouveau-mo">${ico('plus')}<span>Nouveau poste</span></button></div>${ongletsBiblio()}
+      <div class="rows">${L.map(m => { const marge = m.taux ? Math.round((m.taux - m.cout) / m.taux * 100) : 0; return `<button type="button" class="row" data-act="modifier-mo" data-id="${m.id}"><div class="row-main"><strong>${esc(m.intitule)}</strong><span class="sub">${esc([m.domaine, m.nom].filter(Boolean).join(' · '))}</span></div>
+        <div class="row-end"><strong class="num">${eur(m.taux)} / h</strong><span class="sub">coût ${eur(m.cout)} · marge ${marge} % · TVA ${C.num(m.tva).toLocaleString('fr-FR')} %</span>${m.sap ? pill('SAP', 'vert') : ''}${marge < 20 ? pill('marge faible', 'ambre') : ''}</div></button>`; }).join('') || vide('Aucun poste de main-d\'œuvre.', '<button type="button" class="btn primary" data-act="nouveau-mo">Ajouter un poste</button>')}</div>
+      <p class="aide">Coût horaire : salaire chargé, ou votre propre rémunération horaire visée. Il sert à calculer la marge de main-d'œuvre affichée sous les totaux du devis ; il n'apparaît jamais sur les documents du client.</p></section>`;
+  }
+  function vueMatBiblio() {
+    return `<section class="page"><div class="page-head"><div><h1>Bibliothèque</h1><p class="sub">${A.S.materiel.length} matériels · tarifs HT de location. Disponibilités et réservations dans <a href="#locations">Location</a>.</p></div>
+      <button type="button" class="btn primary" data-act="nouveau-materiel">${ico('plus')}<span>Matériel</span></button></div>${ongletsBiblio()}
+      <div class="rows">${A.S.materiel.map(m => `<button type="button" class="row" data-act="modifier-materiel" data-id="${m.id}"><div class="row-main"><strong>${esc(m.nom)}</strong><span class="sub">${esc([m.ref, m.categorie].filter(Boolean).join(' · '))}</span></div>
+        <div class="row-end"><strong class="num">${eur(m.tarifJour)} / jour</strong><span class="sub">½ j ${eur(m.tarifDemi)} · week-end ${eur(m.tarifWeekend)} · semaine ${eur(m.tarifSemaine)} · caution ${eur(m.caution)}</span>${m.actif === false ? pill('Hors service', 'gris') : ''}</div></button>`).join('') || vide('Aucun matériel.')}</div></section>`;
+  }
+  function formMO(m) {
+    const n = !m; m = m || { domaine: 'Aménagement', cout: 25, taux: 40, tva: 20, sap: false };
+    A.fenetre(n ? 'Nouveau poste de main-d\'œuvre' : 'Modifier le poste', `<div class="grid2">
+      ${champ('Intitulé (repris sur le devis)', 'intitule', m.intitule, { cls: 'span2', attrs: 'placeholder="Ex. : Ouvrier paysagiste"' })}
+      ${champ('Domaine', 'domaine', m.domaine)}${champ('Salarié (facultatif)', 'nom', m.nom)}
+      ${champ('Taux de vente HT / heure', 'taux', m.taux, { type: 'number' })}${champ('Coût horaire chargé', 'cout', m.cout, { type: 'number', aide: 'Interne, pour la marge.' })}
+      ${champ('TVA', 'tva', m.tva, { type: 'select', opts: TVAS })}
+      ${champ('Services à la personne (crédit d\'impôt)', 'sap', m.sap, { type: 'checkbox' })}</div>`,
+    { pied: n ? '' : `<button type="button" class="lien-danger" data-act="supprimer-mo" data-id="${m.id}">Supprimer</button>`, valider: v => {
+      if (!v.intitule) { A.toast('L\'intitulé est obligatoire.', 'err'); return false; }
+      v.tva = C.num(v.tva);
+      if (n) A.S.mainOeuvre.push({ id: A.uid('mo'), ...v }); else Object.assign(m, v);
+      A.modifie(); A.toast('Poste enregistré'); A.garderDefilement = true; A.rendre();
+    } });
+  }
+  A.actions['nouveau-mo'] = () => formMO(null);
+  A.actions['modifier-mo'] = el => formMO(A.S.mainOeuvre.find(m => m.id === el.dataset.id));
+  A.actions['supprimer-mo'] = el => { A.S.mainOeuvre = A.S.mainOeuvre.filter(m => m.id !== el.dataset.id); A.modifie(); A.fermer(); A.garderDefilement = true; A.rendre(); A.toast('Poste supprimé'); };
+  const vuePrestations = () => `<section class="page"><div class="page-head"><div><h1>Bibliothèque</h1><p class="sub">${A.S.prix.length} prestations · tarifs HT.</p></div>
     <div class="actions-ligne"><button type="button" class="btn ghost" data-act="export-prix">Export CSV</button><label class="btn ghost" for="import-prix">Import CSV</label><input type="file" id="import-prix" accept=".csv,text/csv" hidden data-act-change="import-prix"><button type="button" class="btn primary" data-act="nouveau-prix">${ico('plus')}<span>Nouvelle</span></button></div></div>
+    ${ongletsBiblio()}
     <div class="outils">${recherche('prix', 'Rechercher une prestation…')}${chips('prixCat', A.ui.prixCat, [['toutes', 'Toutes'], ...categories().map(c => [c, c])])}</div>
     <div class="rows" id="liste">${A.filtres.prix()}</div>
     <p class="aide">« SAP » : petits travaux de jardinage chez un particulier, ouvrant droit au crédit d'impôt (taille de haies, tonte, débroussaillage, désherbage, évacuation des déchets verts). La création paysagère, l'élagage et la location n'y ouvrent pas droit. Taux de TVA à valider avec votre comptable.</p></section>`;

@@ -332,7 +332,7 @@
         let d; try { d = JSON.parse(r.result); } catch (x) { A.toast('Ce fichier n\'est pas une sauvegarde Paysage CRM.', 'err'); return; }
         if (!d || !Array.isArray(d.factures) || !d.settings) { A.toast('Ce fichier n\'est pas une sauvegarde Paysage CRM.', 'err'); return; }
         if (!await A.demander(`Remplacer toutes les données de cet appareil par la sauvegarde (${d.contacts?.length || 0} contacts, ${d.factures.length} factures) ?`, { oui: 'Remplacer', danger: true })) return;
-        A.S = d; A.S.settings = Object.assign(window.Demo.reglagesDefaut(), d.settings); A.modifie(); A.toast('Sauvegarde importée'); A.aller('accueil');
+        A.S = d; A.S.settings = Object.assign(window.Demo.reglagesDefaut(), d.settings); A.S.mainOeuvre = d.mainOeuvre || window.Demo.mainOeuvre(); A.modifie(); A.toast('Sauvegarde importée'); A.aller('accueil');
       };
       r.readAsText(e.target.files[0]);
     }
@@ -346,7 +346,7 @@
   A.actions['charger-demo'] = async () => { if (!await A.demander('Remplacer toutes les données par les données d\'exemple ?', { oui: 'Remplacer', danger: true })) return; A.S = window.Demo.donnees(); A.modifie(); A.aller('accueil'); };
   A.actions.repartir = async () => {
     if (!await A.demander('Effacer clients, devis, factures, encaissements et locations ? La bibliothèque de prix et le parc de matériel sont conservés, ainsi que vos réglages s\'ils ne sont pas ceux de l\'exemple.', { oui: 'Tout effacer', danger: true })) return;
-    const v = window.Demo.vide(); if (!A.S.demo) v.settings = A.S.settings; v.prix = A.S.prix; v.materiel = A.S.materiel; A.S = v; A.modifie(); A.toast('Données effacées. Commencez par vos réglages.'); A.aller('reglages');
+    const v = window.Demo.vide(); if (!A.S.demo) v.settings = A.S.settings; v.prix = A.S.prix; v.materiel = A.S.materiel; v.mainOeuvre = A.S.mainOeuvre; A.S = v; A.modifie(); A.toast('Données effacées. Commencez par vos réglages.'); A.aller('reglages');
   };
 
   A.demarrer();

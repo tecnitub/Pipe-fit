@@ -123,6 +123,9 @@
     qr: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M17 20h4v-3"/>',
     partage: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/>',
     imprimer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/>',
+    photo: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="1.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m4 18 5-5 4 4 3-3 4 4"/>',
+    outil: '<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3z"/><path d="M4 4l4 4M6 9l3-3"/>',
     feuille: '<path d="M5 19C5 10 10 5 20 4c0 10-5 15-14 15"/><path d="M5 19c3-4 6-7 10-9"/>',
   };
   const ico = n => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n] || ''}</svg>`;
@@ -178,9 +181,9 @@
   // ---------- Navigation par l'ancre (#contacts, #devis-xxxx…) ----------
   const NAV = [
     ['accueil', 'Accueil', 'accueil'], ['contacts', 'Contacts', 'contacts'], ['devis', 'Devis', 'devis'], ['factures', 'Factures', 'factures'],
-    ['encaisser', 'Encaisser', 'encaisser'], ['locations', 'Location', 'materiel'], ['prix', 'Prix', 'prix'], ['cesu', 'Attestations CESU', 'cesu'], ['reglages', 'Réglages', 'reglages'],
+    ['encaisser', 'Encaisser', 'encaisser'], ['locations', 'Location', 'materiel'], ['prix', 'Bibliothèque', 'prix'], ['cesu', 'Attestations CESU', 'cesu'], ['reglages', 'Réglages', 'reglages'],
   ];
-  const ONGLETS = ['accueil', 'contacts', 'devis', 'encaisser', 'factures'];
+  const ONGLETS = ['accueil', 'contacts', 'devis', 'encaisser', 'factures', 'prix'];
 
   function aller(h) { if (location.hash === '#' + h) App.rendre(); else location.hash = h; }
   function rendre() {
@@ -201,7 +204,7 @@
 
   function menuNavigation() {
     $('#nav-liens').innerHTML = NAV.map(([h, l, i]) => `<a href="#${h}" data-nav="${h}">${ico(i)}<span>${l}</span></a>`).join('');
-    $('#tabbar').innerHTML = ONGLETS.map(h => { const [, l, i] = NAV.find(n => n[0] === h); return `<a href="#${h}" data-nav="${h}" class="${h === 'encaisser' ? 'tab-encaisser' : ''}">${ico(i)}<span>${l}</span></a>`; }).join('')
+    $('#tabbar').innerHTML = ONGLETS.map(h => { const [, l, i] = NAV.find(n => n[0] === h); return `<a href="#${h}" data-nav="${h}" class="${h === 'encaisser' ? 'tab-encaisser' : ''}">${ico(i)}<span>${h === 'prix' ? 'Biblio' : l}</span></a>`; }).join('')
       + `<button type="button" data-act="menu-plus" aria-label="Plus">${ico('plus_menu')}<span>Plus</span></button>`;
   }
 
@@ -247,8 +250,10 @@
     if (!s) { s = window.Demo.donnees(); App.premierLancement = true; }
     // Compléter les réglages ajoutés par les versions suivantes
     s.settings = Object.assign(window.Demo.reglagesDefaut(), s.settings || {});
-    ['contacts', 'prix', 'materiel', 'devis', 'factures', 'paiements', 'locations'].forEach(k => { s[k] = s[k] || []; });
+    ['contacts', 'prix', 'materiel', 'mainOeuvre', 'devis', 'factures', 'paiements', 'locations'].forEach(k => { s[k] = s[k] || []; });
     s.compteurs = s.compteurs || {};
+    if (!s.mainOeuvre.length && !s.mainOeuvreInit) s.mainOeuvre = window.Demo.mainOeuvre();
+    s.mainOeuvreInit = true;
     App.S = s; enregistrer();
     App.rendre();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.PAYSAGE_FICHIER_UNIQUE) {
