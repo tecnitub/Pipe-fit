@@ -148,6 +148,8 @@
     copier(texte);
   }
   function telecharger(nom, contenu, type = 'text/plain') {
+    // Dans l'aperçu en ligne (cadre), les téléchargements sont bloqués : on propose la copie à la place
+    if (window.top !== window) { copier(contenu); return; }
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenu], { type })); a.download = nom;
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);

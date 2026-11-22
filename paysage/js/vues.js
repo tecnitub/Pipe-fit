@@ -44,7 +44,7 @@
     const sansReglages = !S.settings.nom || !S.settings.siret;
     return `<section class="page">
       <div class="page-head"><div><p class="eyebrow">${new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${esc(S.settings.nom || 'Paysage CRM')}</h1></div></div>
-      ${S.demo ? `<div class="bandeau">${ico('feuille')}<div><strong>Données d'exemple.</strong> Explorez librement : clients, devis, factures et locations sont fictifs. Quand vous êtes prêt, ouvrez <a href="#reglages">Réglages</a> et choisissez « Repartir de zéro ».</div></div>`
+      ${S.demo ? `<div class="bandeau">${ico('feuille')}<div><strong>Données d'exemple.</strong> Explorez librement : clients, devis, factures et locations sont fictifs. Quand vous êtes prêt, ouvrez <a href="#reglages">Réglages</a> et choisissez « Repartir de zéro ».<div class="actions-ligne" style="margin-top:8px"><button type="button" class="btn primary" data-act="guide-test">Guide de test (5 min)</button></div></div></div>`
         : sansReglages ? `<div class="bandeau">${ico('reglages')}<div>Complétez vos <a href="#reglages">informations d'entreprise</a> (SIRET, n° SAP, IBAN) : elles apparaissent sur les devis, factures et attestations.</div></div>` : ''}
       <div class="actions-rapides">
         <button type="button" class="qa qa-main" data-act="aller" data-h="encaisser">${ico('encaisser')}<span>Encaisser</span></button>
@@ -75,6 +75,22 @@
       </div></section>`;
   };
   A.actions.aller = el => A.aller(el.dataset.h);
+  // Parcours de démonstration à suivre sur le téléphone
+  A.actions['guide-test'] = () => {
+    const S = A.S, bernard = S.contacts.find(c => c.nom === 'Bernard'), durand = S.contacts.find(c => c.nom === 'Durand');
+    const fB = bernard && S.factures.find(f => f.contactId === bernard.id && OUV.includes(etatF(f).statut));
+    const loc = S.locations.find(l => l.statut === 'réservée');
+    const E = (titre, txt, h, bouton) => `<li><strong>${titre}</strong><p>${txt}</p>${h ? `<a class="btn" href="#${h}" data-act="fermer-aller" data-h="${h}">${bouton}</a>` : ''}</li>`;
+    A.fenetre('Guide de test', `<ol class="guide">
+      ${E('Encaisser un client', 'Facture en retard de Mme Bernard : touchez « QR virement » (vous pouvez le scanner avec votre appli bancaire, sans valider), puis « Espèces », tapez 300 dans « montant remis » pour voir la monnaie à rendre, et enregistrez. Ouvrez ensuite le reçu.', fB && 'paiement-' + fB.id, 'Ouvrir l\'encaissement')}
+      ${E('Faire un devis et le faire signer', 'Choisissez un client, ajoutez « Taille de haie » depuis la bibliothèque, changez la quantité, puis « Faire signer » avec le doigt. Touchez ensuite « Facturer » puis « Émettre et encaisser ».', 'devis', 'Aller aux devis')}
+      ${E('Appeler ou écrire à un client', 'Fiche de Mme Durand : boutons Appeler, SMS et Itinéraire. Les numéros d\'exemple sont fictifs (06 39 98…, réservés à la fiction).', durand && 'contact-' + durand.id, 'Ouvrir la fiche')}
+      ${E('Louer du matériel', 'Réservation de la mini-pelle : « Départ du matériel », puis « Retour du matériel », puis « Facturer ». Essayez aussi « Contrat » et la signature du locataire.', loc && 'location-' + loc.id, 'Ouvrir la location')}
+      ${E('Attestation fiscale CESU', 'Ouvrez l\'attestation de Mme Durand ou de M. Lefèvre (part payée en CESU préfinancé indiquée à part).', 'cesu', 'Attestations')}
+      ${E('Bibliothèque de prix', 'Touchez une prestation pour modifier son tarif, ou ajoutez-en une.', 'prix', 'Bibliothèque')}
+      </ol><p class="aide">Pour recommencer le test : Réglages › « Recharger les données d'exemple ». Dans cet aperçu en ligne, l'impression PDF et les téléchargements sont désactivés ; ils fonctionnent dans l'application installée.</p>`);
+  };
+  const OUV = ['à payer', 'partielle', 'en retard'];
   function nomsMateriel(l) { return (l.lignes || []).map(x => (A.S.materiel.find(m => m.id === x.materielId) || {}).nom).filter(Boolean).join(', ') || 'Matériel'; }
   A.nomsMateriel = nomsMateriel;
 
