@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paysage CRM</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="theme-color" content="#2e6b3f">
+<meta name="description" content="CRM pour paysagiste : contacts, devis, factures, bibliothèque de prix, location de matériel, encaissement sur téléphone et attestations fiscales CESU.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Paysage CRM">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="nav" aria-label="Navigation">
+    <a class="marque" href="#accueil"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M8 23c0-8 5-13 16-14 0 10-5 14-14 14" fill="none" stroke="var(--accent-ink)" stroke-width="2.2" stroke-linecap="round"/><path d="M8 23c3-4 6-7 10-9" fill="none" stroke="var(--accent-ink)" stroke-width="2.2" stroke-linecap="round"/></svg><span>Paysage <b>CRM</b></span></a>
+    <nav id="nav-liens"></nav>
+  </aside>
+  <main id="main" tabindex="-1"></main>
+  <nav class="tabbar" id="tabbar" aria-label="Navigation principale"></nav>
+</div>
+<div id="modal" class="modal" hidden></div>
+<div id="doc" class="doc" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="js/calc.js"></script>
+<script src="js/qrcode.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/app.js"></script>
+<script src="js/docs.js"></script>
+<script src="js/vues.js"></script>
+<script src="js/vues2.js"></script>
+</body>
+</html>

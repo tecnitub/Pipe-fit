@@ -6,6 +6,8 @@
   "main": "server/server.js",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/server.js",
+    "start:paysage": "node paysage/serve.js",
+    "build:paysage": "node paysage/build.js",
     "start:doe": "node --disable-warning=ExperimentalWarning doe/server.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "test:ui": "node --test --test-concurrency=1 pdf/test-ui/*.test.js"

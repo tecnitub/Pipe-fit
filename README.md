@@ -40,6 +40,12 @@ hydraulique en annexe F ; PV d'épreuve hydraulique, relevés d'équilibrage aé
 Les pièces correspondantes des listes de contrôle des sections 5 et 6 sont cochées (« Pipe-Fit »). Avec les plans,
 fiches techniques, notices et le PV de réception déjà repris, « Générer le DOE » produit le dossier complet en un clic.
 
+## Paysage CRM (paysagiste, location de matériel)
+
+Application séparée dans `paysage/`, pour téléphone et ordinateur, sans serveur : contacts, devis, factures, bibliothèque de prix,
+location de matériel, encaissement sur le téléphone (sans contact, lien/QR de paiement, QR virement) et attestations fiscales CESU.
+`node paysage/build.js` produit `dist/paysage-crm.html` ; voir [paysage/README.md](paysage/README.md).
+
 ## Atelier PDF (compilation et modification de PDF)
 
 Logiciel Windows séparé, dans `pdf/` : compiler PDF, photos et scans en un document (sommaire, signets, numérotation),
