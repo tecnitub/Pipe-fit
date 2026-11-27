@@ -515,7 +515,9 @@ test('DOE : page de garde, sections, documents classés, sommaire à deux niveau
   const octets = await enregistrer(page);
   const textes = await texteDuPdf(page, octets);
   assert.strictEqual(textes.length, 18);
-  assert.match(textes[0], /TECNITUB.*DOSSIER DES OUVRAGES EX[ÉE]CUT[ÉE]S.*Collège Jean Moulin.*Département de la Savoie/);
+  assert.match(textes[0], /DOSSIER DES OUVRAGES EX[ÉE]CUT[ÉE]S.*Collège Jean Moulin.*Département de la Savoie.*TECNITUB/);
+  const logo = await PDFLib.PDFDocument.load(octets).then(d => { const xo = d.getPage(0).node.Resources().lookup(PDFLib.PDFName.of('XObject')); return xo ? xo.keys().length : 0; });
+  assert.ok(logo >= 1, 'logo Tecnitub sur la page de garde');
   assert.doesNotMatch(textes[0], /Page \d/);
   assert.match(textes[1], /Sommaire.*1\. Pièces administratives.*2\. Notices d'exploitation.*notice.*3\. Fiches techniques.*Fiche technique radiateur/);
   assert.match(textes[2], /Collège Jean Moulin .* 1  Pièces administratives et attestations  Page 2 \/ 17/);

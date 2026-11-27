@@ -53,13 +53,24 @@
   function nouvellePageDoe(type) {
     return { id: nouvelId('p'), type: 'blanche', source: null, index: 0, rotBase: 0, rot: 0, boite: { x: 0, y: 0, width: A4[0], height: A4[1] }, elements: [], doe: type };
   }
+  // Logo Tecnitub (celui de l'en-tête) pour la page de garde
+  let octetsLogo = null;
+  fetch($('.logo-tecnitub').src).then(r => r.arrayBuffer()).then(b => { octetsLogo = new Uint8Array(b); }).catch(() => {});
+  function imageLogo() {
+    if (!octetsLogo) return null;
+    const id = 'logo-tecnitub';
+    if (!etat.images.has(id)) etat.images.set(id, { octets: octetsLogo, mime: 'image/png', url: $('.logo-tecnitub').src, l: 457, h: 96 });
+    return id;
+  }
   function pageDeGarde(v) {
     const p = nouvellePageDoe('garde');
     p.doeInfos = v;
     const d = dims(p);
     const els = p.elements;
     els.push({ type: 'cadre', x: 0.06, y: 0.04, w: 0.88, h: 0.92, couleur: '#17324f', epaisseur: 2 });
-    els.push(texteCentre(p, v.entreprise || '', 0.08, 22, true));
+    const logo = /tecnitub/i.test(v.entreprise || '') ? imageLogo() : null;
+    if (logo) { const w = 0.62, h = w * d.l * 96 / 457 / d.h; els.push({ type: 'image', x: (1 - w) / 2, y: 0.065, w, h, image: logo }); }
+    else els.push(texteCentre(p, v.entreprise || '', 0.08, 22, true));
     els.push(texteCentre(p, 'DOSSIER DES OUVRAGES EXÉCUTÉS', 0.27, 22, true));
     els.push(texteCentre(p, '(DOE)', 0.31, 14, false, '#455a64'));
     if (v.lot) els.push(texteCentre(p, v.lot, 0.37, 17, true, '#c62828'));

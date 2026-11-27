@@ -36,8 +36,20 @@ input:focus, select:focus { outline: 2px solid #9cc2f0; outline-offset: 0; }
 
 /* Barre du haut */
 .barre { background: var(--barre); color: #fff; display: flex; align-items: center; gap: 14px; padding: 8px 12px; flex-wrap: wrap; }
-.marque { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 16px; }
-.logo { background: #e53935; color: #fff; font-weight: 800; font-size: 11px; padding: 5px 6px; border-radius: 4px; letter-spacing: .5px; }
+/* En-tête Tecnitub : bandeau blanc, logo, nom de l'application, liseré aux couleurs du tuyau du logo */
+.entete { display: flex; align-items: center; gap: 16px; padding: 7px 18px 6px; background: #fff; position: relative; flex: none; }
+.entete::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 4px; z-index: 1;
+  background: linear-gradient(90deg, #17327a 0%, #1565c0 18%, #00a0c6 36%, #3cb371 54%, #f2d000 72%, #f39200 86%, #e30613 100%); }
+.logo-tecnitub { height: 44px; width: auto; display: block; }
+.entete-sep { width: 1px; align-self: stretch; margin: 4px 0; background: #d5dbe3; }
+.entete-titre { display: flex; flex-direction: column; line-height: 1.15; }
+.entete-nom { display: flex; align-items: baseline; }
+.entete-nom > span { font-size: 19px; font-weight: 700; color: #17327a; letter-spacing: .2px; }
+.entete-titre em { font-style: normal; font-size: 12px; color: #5d6b7a; }
+.entete .espace { flex: 1; }
+.entete-info { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #2e7d32; background: #edf7ee; border: 1px solid #cfe8d1; border-radius: 999px; padding: 4px 12px 4px 9px; }
+.entete-info svg.ico { width: 16px; height: 16px; }
+header.barre { padding-top: 10px; }
 .outils { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; }
 .barre button { padding: 5px 9px; font-size: 13px; background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.2); color: #fff; }
 .barre button:hover:not(:disabled) { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.35); }
@@ -336,7 +348,7 @@ button[data-ico] { display: inline-flex; align-items: center; justify-content: c
   .barre .ruban .sep { margin: 0 1px; }
   .barre .ruban button.principal { min-width: 86px; }
   .ruban .long { display: none; }
-  .marque span:not(.logo) { display: none; }
+  .entete-info { display: none; }
   .barre { gap: 10px; }
 }
 @media (max-width: 1320px) {
@@ -346,10 +358,14 @@ button[data-ico] { display: inline-flex; align-items: center; justify-content: c
   .barre .ruban button.principal { min-width: 76px; }
 }
 @media (max-width: 1100px) {
+  .entete-titre em { display: none; }
   .ruban .lib, .ed-barre .lib { display: none; }
   .ruban button[data-ico] { min-width: 40px; min-height: 40px; }
 }
 @media (max-height: 800px) {
+  .entete { padding: 4px 16px 3px; }
+  .logo-tecnitub { height: 36px; }
+  .entete-nom > span { font-size: 17px; }
   .ed-aide { padding: 3px 12px; font-size: 11px; }
   .ruban button[data-ico] { min-height: 48px; padding-top: 4px; padding-bottom: 4px; }
 }
