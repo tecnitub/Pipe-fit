@@ -55,6 +55,7 @@
     prec: '<path d="m15 5-7 7 7 7"/>',
     suiv: '<path d="m9 5 7 7-7 7"/>',
     termine: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+    copiezone: '<rect x="3" y="3" width="11" height="11" rx="1" stroke-dasharray="2.5 2"/><rect x="10" y="10" width="11" height="11" rx="1.5"/><path d="M15.5 13.5v5M13 16h5"/>',
     choisir: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="m8 12 3 3 5-6"/>',
     retirer: '<path d="M6 6l12 12M18 6 6 18"/>',
   };

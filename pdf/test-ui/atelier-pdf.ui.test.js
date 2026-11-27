@@ -637,3 +637,43 @@ test('modifier le texte d\'un scan : « Modifier le texte » lance l\'OCR de la 
   assert.deepStrictEqual(page.erreurs, []);
   await page.context().close();
 });
+
+test('copier une zone : copie sur la page (original gardé), puis Ctrl+C / Ctrl+V sur une autre page, même tournée', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['notice.pdf', 'plan.pdf'], 5);
+  await ouvrirPage(page, 1);
+  const b = await page.locator('#ed-page').boundingBox();
+  const P = (x, y) => [b.x + x / 595 * b.width, b.y + (842 - y) / 842 * b.height];
+  // Copie du titre « Notice CTA page 1 » sur la même page, puis glissée 300 points plus bas
+  await page.click('[data-outil=copiezone]');
+  await page.mouse.move(...P(50, 795)); await page.mouse.down(); await page.mouse.move(...P(330, 750), { steps: 5 }); await page.mouse.up();
+  let z = await page.evaluate(() => window.AtelierPDF.ed.elements.find(e => e.type === 'zone'));
+  assert.ok(z.copie, 'copie, pas déplacement');
+  await page.mouse.move(...P(200, 760)); await page.mouse.down(); await page.mouse.move(...P(200, 460), { steps: 8 }); await page.mouse.up();
+  // Ctrl+C, page suivante (plan, tourné), Ctrl+V
+  await page.keyboard.press('Control+c');
+  for (let i = 0; i < 3; i++) { await page.click('#ed-suiv'); await page.waitForTimeout(300); }
+  assert.strictEqual(await page.evaluate(() => window.AtelierPDF.etat.pages.indexOf(window.AtelierPDF.ed.page)), 3, 'plan page 1 (tournée)');
+  await page.keyboard.press('Control+v');
+  z = await page.evaluate(() => window.AtelierPDF.ed.elements.find(e => e.type === 'zone'));
+  assert.ok(z && z.copie && z.ext && z.ext.type === 'pdf', 'zone venue d\'une autre page');
+  await page.waitForFunction(() => { const c = document.querySelector('.el-zone canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) return true; return false; }, null, { timeout: 10000 });
+  await page.click('#ed-fermer');
+  const octets = await enregistrer(page);
+  const textes = await texteDuPdf(page, octets);
+  assert.strictEqual((textes[0].match(/Notice CTA page 1/g) || []).length, 2, 'original et copie sur la page 1');
+  assert.match(textes[3], /Notice CTA page 1/, 'collée sur le plan');
+  // Rendu : encre à l'emplacement d'origine et à celui de la copie (page 1) ; sur le plan tourné, au même endroit
+  const encre = await page.evaluate(async b64 => {
+    const doc = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b64), c => c.charCodeAt(0)) }).promise;
+    const rendu = async n => { const p = await doc.getPage(n); const vp = p.getViewport({ scale: 1 }); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; const g = c.getContext('2d'); await p.render({ canvasContext: g, viewport: vp }).promise; return g; };
+    const compte = (g, x0, y0, x1, y1) => { const d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) n++; return n; };
+    const g1 = await rendu(1), g4 = await rendu(4);
+    return { origine: compte(g1, 55, 50, 320, 85), copie: compte(g1, 55, 330, 360, 440), plan: compte(g4, 55, 330, 360, 440) };
+  }, Buffer.from(octets).toString('base64'));
+  assert.ok(encre.origine > 200, `original gardé (${encre.origine})`);
+  assert.ok(encre.copie > 200, `copie à sa nouvelle place (${encre.copie})`);
+  assert.ok(encre.plan > 200, `collée sur le plan tourné, à l'endroit (${encre.plan})`);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});

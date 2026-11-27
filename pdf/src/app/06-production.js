@@ -28,6 +28,20 @@
     return { type: 'image', plein: true, octets: new Uint8Array(await blob.arrayBuffer()), mime: 'image/jpeg', largeur: d.l, hauteur: d.h };
   }
 
+  // Partie d'une page photo copiée sur une autre page : image (≈ 200 ppp)
+  async function zoneEnImage(z) {
+    const pseudo = { ...z.ext, elements: [] };
+    const d = dims(pseudo), dpr = window.devicePixelRatio || 1;
+    const c = document.createElement('canvas');
+    try { await rendrePage(pseudo, c, d.l * 200 / 72 / dpr); } catch { return null; }
+    const o = document.createElement('canvas');
+    o.width = Math.max(1, Math.round(z.src.w * c.width)); o.height = Math.max(1, Math.round(z.src.h * c.height));
+    o.getContext('2d').drawImage(c, z.src.x * c.width, z.src.y * c.height, z.src.w * c.width, z.src.h * c.height, 0, 0, o.width, o.height);
+    const blob = await new Promise(r => o.toBlob(r, 'image/png'));
+    c.width = c.height = o.width = o.height = 0;
+    return { id: `zone-${nouvelId('i')}`, octets: new Uint8Array(await blob.arrayBuffer()), mime: 'image/png' };
+  }
+
   // Mots sous une zone caviardée : jamais recopiés (ni texte invisible, ni données de réédition)
   const sousCaviardage = (m, caches) => caches.some(c => m.x < c.x + c.w && m.x + m.w > c.x && m.y < c.y + c.h && m.y + m.h > c.y);
 
@@ -97,7 +111,21 @@
       if (p.echelle) donnees.echelle = p.echelle;
       if (p.titre) donnees.intercalaire = p.titre;
       if (p.doe) donnees.doe = p.doe;
-      const commun = { elements: p.elements, groupe: s ? s.nom : p.titre, source: s ? s.id : (p.titre ? p.id : null), ocr: mots, donnees, niveau };
+      // Zones copiées d'une autre page : document d'origine fourni au moteur (vectoriel), ou image si la page d'origine
+      // est une photo
+      let elementsSortie = p.elements;
+      if (p.elements.some(e => e.type === 'zone' && e.ext)) {
+        elementsSortie = [];
+        for (const e of p.elements) {
+          if (!(e.type === 'zone' && e.ext)) { elementsSortie.push(e); continue; }
+          const se = etat.sources.get(e.ext.source);
+          if (!se) continue;
+          if (e.ext.type === 'pdf') { sources[se.id] = sources[se.id] || { octets: se.octets, champs: se.champs || null }; elementsSortie.push(e); continue; }
+          const img = await zoneEnImage(e);
+          if (img) { images[img.id] = img; elementsSortie.push({ type: 'image', x: e.x, y: e.y, w: e.w, h: e.h, image: img.id }); }
+        }
+      }
+      const commun = { elements: elementsSortie, groupe: s ? s.nom : p.titre, source: s ? s.id : (p.titre ? p.id : null), ocr: mots, donnees, niveau };
       if (caches.length) {
         // Caviardage : la page est recopiée en image avec les zones noircies, le texte et les images dessous disparaissent
         liste.push({ ...await pageCaviardee(p, opts.compresser ? opts.dpi : 200), ...commun, rotation: 0 });

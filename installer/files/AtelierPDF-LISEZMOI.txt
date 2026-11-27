@@ -166,6 +166,19 @@ DÉPLACER UNE PARTIE DE LA PAGE (dans l'éditeur de page)
     photo de la page).
   - Pour la remettre en place : la sélectionner et Suppr (ou Ctrl+Z).
 
+COPIER-COLLER UNE PARTIE DE LA PAGE (dans l'éditeur de page)
+  Outil « Copier » (touche K) : encadrer à la souris la partie à copier (cartouche,
+  bloc de texte, logo, détail de plan…). Une copie apparaît à côté : la faire
+  glisser à sa place ; l'original reste où il est.
+  - Sur une autre page : sélectionner la copie (ou une zone déplacée), Ctrl+C,
+    aller sur l'autre page (◀ ▶ ou vignettes), Ctrl+V : elle est collée au même
+    endroit que sur la page d'origine, puis se fait glisser. Même entre une page
+    droite et une page tournée.
+  - Ctrl+C / Ctrl+V marche aussi pour les textes, bulles, tampons, images et mesures.
+  - Poignée en bas à droite : agrandir ou réduire. Suppr : retirer la copie.
+  - Le contenu copié reste net (texte et traits d'origine) ; copié depuis une
+    photo ou un scan, il reste une image.
+
 MESURER SUR UN PLAN (dans l'éditeur de page)
   1. Choisir l'échelle du plan dans la liste « Échelle » (1/50, 1/100…).
      Elle s'applique à toutes les pages du même document.

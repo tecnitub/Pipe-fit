@@ -5,14 +5,15 @@
   //  cadre / ellipse {x,y,w,h,couleur,epaisseur} · surligne / masque / caviarde {x,y,w,h} · image {x,y,w,h,image}
   //  tampon {x,y,w,h,texte,ligne2,couleur} · cote {x1,y1,x2,y2} · longueur / surface {points} (+ etiquette calculée)
   //  compte {points, symbole, reseau} · legende {x,y,w,h,titre,lignes (calculées)} ; mesures et comptages : reseau, dn
-  //  zone {x,y,w,h : emplacement, src {x,y,w,h} : partie de la page déplacée, fond : couleur laissée à sa place}
+  //  zone {x,y,w,h : emplacement, src {x,y,w,h} : partie de la page déplacée, fond : couleur laissée à sa place,
+  //        copie : l'original reste en place, ext {source,index,type,rotBase,rot,boite} : copiée d'une autre page}
   const BOITES = ['masque', 'surligne', 'cadre', 'caviarde', 'ellipse', 'bulle', 'image', 'tampon', 'zoneEchelle', 'legende', 'zone'];
   const EN_SVG = ['ligne', 'fleche', 'crayon', 'ellipse', 'bulle', 'tampon', 'cote', 'longueur', 'surface', 'angle', 'compte', 'legende'];
   const SANS_DIV = ['ligne', 'fleche', 'crayon', 'ellipse', 'cote', 'longueur', 'surface', 'angle', 'texteModifie', 'compte'];
   const MESURES = ['cote', 'longueur', 'surface', 'angle'];
   // Outils qui s'accrochent aux traits du plan (extrémités, puis traits)
   const ACCROCHE = ['cote', 'longueur', 'surface', 'angle', 'etalonner', 'ligne', 'fleche'];
-  const A_TRACER = ['masque', 'surligne', 'cadre', 'caviarde', 'ellipse', 'bulle', 'zoneEchelle', 'zone'];
+  const A_TRACER = ['masque', 'surligne', 'cadre', 'caviarde', 'ellipse', 'bulle', 'zoneEchelle', 'zone', 'copiezone'];
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const ed = { page: null, elements: [], outil: 'selection', choisi: null, ech: 1, L: 0, H: 0, hist: [], point: null, trace: null, tampon: null, lignes: null };
   const reglages = {
@@ -453,8 +454,21 @@
   }
   // Zone déplacée : à son nouvel emplacement, la même partie de la page (copiée du rendu affiché) ;
   // sa place d'origine est recouverte du fond (voir dessinerCalque)
+  // Rendu (sans annotations) d'une autre page, pour les zones qui en sont copiées
+  const rendusZones = new Map();
+  function rendrePageZone(ext) {
+    const cle = `${ext.source}|${ext.index}|${ext.rot}|${ext.type}`;
+    if (!rendusZones.has(cle)) {
+      const c = document.createElement('canvas');
+      rendusZones.set(cle, { c, pret: false });
+      rendrePage({ ...ext, elements: [] }, c, 1600, 1).then(() => { rendusZones.get(cle).pret = true; if (!$('#editeur').hidden) dessinerCalque(); rafraichir(); }).catch(e => console.warn('Zone copiée : page d\'origine illisible', e));
+    }
+    const r = rendusZones.get(cle);
+    return r.pret ? r.c : null;
+  }
   function noeudsZone(e, i, d) {
-    const src = $('#ed-canvas');
+    const src = e.ext ? rendrePageZone(e.ext) : $('#ed-canvas');
+    if (!src) return [];
     const c = document.createElement('canvas');
     const kx = src.width, ky = src.height;
     c.width = Math.max(1, Math.round(e.src.w * kx)); c.height = Math.max(1, Math.round(e.src.h * ky));
@@ -520,7 +534,7 @@
     noeuds.push(...noeudsResultats());
     // Places d'origine des zones déplacées, sous tout le reste
     const caches = ed.elements.map((e, i) => {
-      if (e.type !== 'zone' || !e.src) return null;
+      if (e.type !== 'zone' || !e.src || e.copie || e.ext) return null;
       const c = document.createElement('div');
       c.className = `el-zone-origine${ed.choisi === i ? ' choisi' : ''}`;
       Object.assign(c.style, { left: px(e.src.x, 'x'), top: px(e.src.y, 'y'), width: px(e.src.w, 'x'), height: px(e.src.h, 'y'), background: e.fond || '#fff' });

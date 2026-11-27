@@ -63,8 +63,15 @@
       const copie = document.createElement('canvas');
       copie.width = L; copie.height = H;
       copie.getContext('2d').drawImage(canvas, 0, 0);
-      for (const z of zones) { g.fillStyle = z.fond || '#fff'; g.fillRect(z.src.x * L, z.src.y * H, z.src.w * L, z.src.h * H); }
-      for (const z of zones) g.drawImage(copie, z.src.x * L, z.src.y * H, z.src.w * L, z.src.h * H, z.x * L, z.y * H, z.w * L, z.h * H);
+      for (const z of zones) if (!z.copie && !z.ext) { g.fillStyle = z.fond || '#fff'; g.fillRect(z.src.x * L, z.src.y * H, z.src.w * L, z.src.h * H); }
+      for (const z of zones) {
+        if (!z.ext) { g.drawImage(copie, z.src.x * L, z.src.y * H, z.src.w * L, z.src.h * H, z.x * L, z.y * H, z.w * L, z.h * H); continue; }
+        // Copiée d'une autre page : cette page rendue à part
+        const autre = document.createElement('canvas');
+        try { await rendrePage({ ...z.ext, elements: [] }, autre, Math.max(200, L * 1.5 / (window.devicePixelRatio || 1))); } catch { continue; }
+        g.drawImage(autre, z.src.x * autre.width, z.src.y * autre.height, z.src.w * autre.width, z.src.h * autre.height, z.x * L, z.y * H, z.w * L, z.h * H);
+        autre.width = autre.height = 0;
+      }
       copie.width = copie.height = 0;
     }
     for (const e of p.elements) {

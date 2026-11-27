@@ -322,6 +322,22 @@
   const MARGE_BULLE = 6; // points
 
   // ---------- Éléments ajoutés sur une page ----------
+  // Pose une page intégrée (forme) de sorte que trois coins de la zone source (repère PDF source) tombent sur les trois
+  // coins voulus (repère PDF de la page) : translation, échelle et rotation par quart de tour quelconques
+  function poserForme(page, emb, bbox, A, B) {
+    const { pushGraphicsState, popGraphicsState, concatTransformationMatrix, drawObject } = lib();
+    const u = [A[1][0] - A[0][0], A[1][1] - A[0][1]], v = [A[2][0] - A[0][0], A[2][1] - A[0][1]];
+    const U = [B[1][0] - B[0][0], B[1][1] - B[0][1]], V = [B[2][0] - B[0][0], B[2][1] - B[0][1]];
+    const det = u[0] * v[1] - u[1] * v[0];
+    if (!det) return;
+    const i00 = v[1] / det, i01 = -v[0] / det, i10 = -u[1] / det, i11 = u[0] / det;
+    const a = U[0] * i00 + V[0] * i10, c = U[0] * i01 + V[0] * i11, b = U[1] * i00 + V[1] * i10, d = U[1] * i01 + V[1] * i11;
+    // La forme décale déjà son contenu de (-left, -bottom) : on part de ce coin
+    const ox = bbox.left - A[0][0], oy = bbox.bottom - A[0][1];
+    const e = a * ox + c * oy + B[0][0], f = b * ox + d * oy + B[0][1];
+    const nom = page.node.newXObject('AtelierZ', emb.ref);
+    page.pushOperators(pushGraphicsState(), concatTransformationMatrix(a, b, c, d, e, f), drawObject(nom), popGraphicsState());
+  }
   async function dessinerElements(sortie, page, r, elements, ctx) {
     const { degrees, LineCapStyle } = lib();
     const boite = page.getCropBox();
@@ -329,8 +345,13 @@
     const versChemin = (x, y) => { const p = versPdf(boite, r, x / affiche.l, y / affiche.h); return [p.x, -p.y]; };
     // Zones déplacées en premier : place d'origine recouverte du fond, contenu posé au nouvel emplacement
     const zones = (elements || []).filter(e => e.type === 'zone' && ctx.zones && ctx.zones.has(e));
-    for (const z of zones) page.drawRectangle({ ...rectPdf(boite, r, z.src), color: couleur(z.fond, [1, 1, 1]) });
-    for (const z of zones) { const rd = rectPdf(boite, r, z); page.drawPage(ctx.zones.get(z), { x: rd.x, y: rd.y, width: rd.width, height: rd.height }); }
+    // Zone déplacée : place d'origine recouverte ; zone copiée (z.copie, ou venue d'une autre page) : l'original reste
+    for (const z of zones) if (!z.copie && !z.ext) page.drawRectangle({ ...rectPdf(boite, r, z.src), color: couleur(z.fond, [1, 1, 1]) });
+    for (const z of zones) {
+      const { emb, bbox, coins } = ctx.zones.get(z);
+      const dest = [[z.x, z.y], [z.x + z.w, z.y], [z.x, z.y + z.h]].map(([u, v]) => { const q = versPdf(boite, r, u, v); return [q.x, q.y]; });
+      poserForme(page, emb, bbox, coins, dest);
+    }
     for (const e of elements || []) {
       if (e.type === 'texte') {
         const police = e.gras ? ctx.policeGras : ctx.police;
@@ -693,10 +714,24 @@
         ctx.zones = new Map();
         if (!page.node.Contents()) page.node.set(lib().PDFName.of('Contents'), sortie.context.register(sortie.context.stream('')));
         for (const z of zones) {
-          const rs = rectPdf(boite0, r, z.src);
-          const emb = await sortie.embedPage(page, { left: rs.x, bottom: rs.y, right: rs.x + rs.width, top: rs.y + rs.height });
+          // Zone copiée d'une autre page (z.ext) : reprise de la page d'origine du document source
+          let pageSrc = page, boiteSrc = boite0, rSrc = r;
+          if (z.ext) {
+            const s = sources[z.ext.source];
+            if (!s) continue; // document source absent : zone ignorée
+            if (!docs.has(z.ext.source)) docs.set(z.ext.source, await PDFDocument.load(s.octets, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false }));
+            pageSrc = docs.get(z.ext.source).getPage(z.ext.index);
+            boiteSrc = pageSrc.getCropBox();
+            rSrc = normRot(z.ext.rot || 0);
+            if (!pageSrc.node.Contents()) continue;
+          }
+          const rs = rectPdf(boiteSrc, rSrc, z.src);
+          const bbox = { left: rs.x, bottom: rs.y, right: rs.x + rs.width, top: rs.y + rs.height };
+          const emb = await sortie.embedPage(pageSrc, bbox);
           await emb.embed(); // contenu copié maintenant, sans les annotations ajoutées ensuite
-          ctx.zones.set(z, emb);
+          // Coins haut-gauche, haut-droit et bas-gauche de la zone affichée, dans le repère de la page source
+          const coins = [[z.src.x, z.src.y], [z.src.x + z.src.w, z.src.y], [z.src.x, z.src.y + z.src.h]].map(([u, v]) => { const q = versPdf(boiteSrc, rSrc, u, v); return [q.x, q.y]; });
+          ctx.zones.set(z, { emb, bbox, coins });
         }
       }
       // Annotations et texte OCR dans un flux à part, retiré si le PDF est rouvert dans Atelier PDF pour être modifié
