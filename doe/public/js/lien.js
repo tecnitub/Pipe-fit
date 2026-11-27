@@ -90,11 +90,13 @@ function essaisPF(affaireId) {
     cerfa: PF.all('fichesFluides').filter(f => f.affaireId === affaireId && ['Signée', 'Envoyée'].includes(f.statut)).sort((x, y) => (x.date || '').localeCompare(y.date || '')) };
 }
 // Pièces des listes de contrôle (sections 5 et 6) couvertes par un PV de Pipe-Fit : cochées et jointes automatiquement
+const aerauliqueMes = m => ['cta', 'vmc', 'desenfumage', 'ventilation'].includes(m.type) || /cta|vmc|ventil|aéraul|extract|soufflage/i.test(`${m.type} ${m.equipement || ''}`);
 const aeraulique = q => q.type !== 'Hydraulique', frigo = m => ['pac', 'split'].includes(m.type), process = x => /process|vapeur/i.test(x.nature || '');
 const REGLES_PF = [
   ['5.1', /mise en service TFP/i, e => e.mes.some(frigo)], ['5.1', /CERFA/, e => e.cerfa.length > 0],
   ['5.1', /paramètres de fonctionnement/i, e => e.mes.some(m => frigo(m) && (m.mesures || []).some(v => !vide(v.valeur)))],
-  ['5.2', /remplissage et mise en pression/i, e => e.epreuves.length > 0], ['5.2', /équilibrage des radiateurs|équilibrage VC/i, e => e.equilibrages.some(q => !aeraulique(q))],
+  ['5.2', /épreuve hydraulique des réseaux/i, e => e.epreuves.some(x => !process(x))], ['5.2', /mise en service hydraulique/i, e => e.mes.some(m => !aerauliqueMes(m) && !frigo(m))],
+  ['5.3', /mise en service aéraulique/i, e => e.mes.some(aerauliqueMes)], ['5.2', /équilibrage des radiateurs|équilibrage VC/i, e => e.equilibrages.some(q => !aeraulique(q))],
   ['5.3', /équilibrage aéraulique par CTA/i, e => e.equilibrages.some(q => aeraulique(q) && !/vmc/i.test(q.installation))], ['5.3', /équilibrage VMC/i, e => e.equilibrages.some(q => aeraulique(q) && /vmc/i.test(q.installation))],
   ['5.3', /désenfumage/i, e => e.mes.some(m => m.type === 'desenfumage')],
   ['6.1', /pression des réseaux hydrauliques/i, e => e.epreuves.some(x => !process(x))], ['6.1', /circuits frigorigènes/i, e => e.cerfa.length > 0],
@@ -106,8 +108,11 @@ function piecesPF(doe) {
   if (doe.sansEssaisPF) return { F: [], G: [] };
   const e = essaisPF(doe.affaireId), p = (genere, r, libelle) => ({ libelle: `${r.numero || ''} — ${libelle}`, present: true, genere, ref: r });
   const cerfa = f => p('cerfa', f, `Fiche d'intervention fluides (Cerfa 15497) — ${(PF.get('equipementsFrigo', f.equipementId) || {}).designation || ''}`);
-  return { F: [...e.mes.map(m => p('mes', m, `PV de mise en service — ${m.equipement}`)), ...e.cerfa.filter(f => f.nature === 'miseEnService').map(cerfa),
-      ...e.equilibrages.filter(q => !aeraulique(q)).map(q => p('equilibrage', q, `Relevé d'équilibrage hydraulique — ${q.installation}`))],
-    G: [...e.epreuves.map(x => p('epreuve', x, `PV d'épreuve hydraulique — ${x.reseau}`)), ...e.equilibrages.filter(aeraulique).map(q => p('equilibrage', q, `Relevé d'équilibrage aéraulique — ${q.installation}`)),
+  // Rapport de mise en service : épreuves hydrauliques des réseaux du bâtiment (maintien 30 min), PV de mise en
+  // service hydraulique et aéraulique, équilibrages hydrauliques ; essais : épreuves des tuyauteries process
+  const epreuve = x => p('epreuve', x, `PV d'épreuve hydraulique${x.dureeReelle || x.dureePrevue ? ` (maintien ${x.dureeReelle || x.dureePrevue} min)` : ''} — ${x.reseau}`);
+  return { F: [...e.epreuves.filter(x => !process(x)).map(epreuve), ...e.mes.map(m => p('mes', m, `PV de mise en service ${aerauliqueMes(m) ? 'aéraulique' : frigo(m) ? 'frigorifique' : 'hydraulique'} — ${m.equipement}`)),
+      ...e.cerfa.filter(f => f.nature === 'miseEnService').map(cerfa), ...e.equilibrages.filter(q => !aeraulique(q)).map(q => p('equilibrage', q, `Relevé d'équilibrage hydraulique — ${q.installation}`))],
+    G: [...e.epreuves.filter(process).map(epreuve), ...e.equilibrages.filter(aeraulique).map(q => p('equilibrage', q, `Relevé d'équilibrage aéraulique — ${q.installation}`)),
       ...e.cerfa.filter(f => f.nature !== 'miseEnService').map(cerfa)] };
 }

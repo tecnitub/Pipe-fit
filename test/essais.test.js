@@ -44,17 +44,25 @@ test('DOE : PV signés de Pipe-Fit cochés dans les listes de contrôle et joint
   const ctx = { console, vide: v => v === undefined || v === null || String(v).trim() === '', api: async () => ({}), uidD: () => 'x' };
   vm.createContext(ctx);
   ['doe/public/js/trame.js', 'doe/public/js/lien.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/^const /gm, 'var '), ctx));
-  ctx.PF.data = { affaires: [{ id: 'af4', code: 'CH-4' }], epreuves: [{ id: 'e1', numero: 'EP-1', affaireId: 'af4', reseau: 'Chauffage', nature: 'Chauffage (eau chaude)', statut: 'Signé' }, { id: 'e2', affaireId: 'af4', reseau: 'Brouillon', statut: 'Brouillon' }],
-    misesEnService: [{ id: 'm1', numero: 'MS-1', affaireId: 'af4', type: 'pac', equipement: 'PAC', mesures: [{ valeur: '24' }], statut: 'Signé' }],
+  ctx.PF.data = { affaires: [{ id: 'af4', code: 'CH-4' }], epreuves: [{ id: 'e1', numero: 'EP-1', affaireId: 'af4', reseau: 'Chauffage', nature: 'Chauffage (eau chaude)', dureePrevue: 30, dureeReelle: 30, statut: 'Signé' }, { id: 'e2', affaireId: 'af4', reseau: 'Brouillon', statut: 'Brouillon' },
+      { id: 'e3', numero: 'EP-3', affaireId: 'af4', reseau: 'NEP', nature: 'Eau industrielle / process', dureePrevue: 120, statut: 'Signé' }],
+    misesEnService: [{ id: 'm1', numero: 'MS-1', affaireId: 'af4', type: 'pac', equipement: 'PAC', mesures: [{ valeur: '24' }], statut: 'Signé' },
+      { id: 'm2', numero: 'MS-2', affaireId: 'af4', type: 'cta', equipement: 'CTA 1', statut: 'Signé' }, { id: 'm3', numero: 'MS-3', affaireId: 'af4', type: 'chaudiere', equipement: 'Chaudière', statut: 'Signé' }],
     equilibrages: [{ id: 'q1', numero: 'EQ-1', affaireId: 'af4', type: 'Aéraulique', installation: 'CTA 1', statut: 'Signé' }],
     fichesFluides: [{ id: 'f1', numero: 'FI-1', affaireId: 'af4', nature: 'miseEnService', statut: 'Signée', equipementId: 'x' }], equipementsFrigo: [] };
   const doe = { affaireId: 'af4' };
   const c = (k, re) => ctx.couvertParPF(doe, k, ctx.TRAME.controles[k].items.find(i => re.test(i)));
-  assert.deepStrictEqual([c('5.1', /mise en service TFP/), c('5.1', /CERFA/), c('5.1', /paramètres/), c('5.2', /remplissage/), c('5.3', /aéraulique par CTA/), c('5.3', /VMC/), c('6.1', /réseaux hydrauliques/), c('6.2', /aéraulique/), c('6.3', /tuyauteries/)],
-    [true, true, true, true, true, false, true, true, false]);
+  assert.deepStrictEqual([c('5.1', /mise en service TFP/), c('5.1', /CERFA/), c('5.1', /paramètres/), c('5.2', /épreuve hydraulique.*30 min/), c('5.2', /mise en service hydraulique/), c('5.3', /mise en service aéraulique/),
+    c('5.3', /aéraulique par CTA/), c('5.3', /équilibrage VMC/), c('6.1', /réseaux hydrauliques/), c('6.2', /aéraulique/), c('6.3', /tuyauteries/)],
+    [true, true, true, true, true, true, true, false, true, true, true]);
   const p = JSON.parse(JSON.stringify(ctx.piecesPF(doe))); // tableaux d'un autre contexte vm
-  assert.deepStrictEqual(p.F.map(x => [x.genere, x.ref.id]), [['mes', 'm1'], ['cerfa', 'f1']]);
-  assert.deepStrictEqual(p.G.map(x => [x.genere, x.ref.id]), [['epreuve', 'e1'], ['equilibrage', 'q1']], 'brouillons exclus');
+  // Rapport de mise en service (annexe F) : épreuve des réseaux (30 min), PV de mise en service hydraulique et aéraulique
+  assert.deepStrictEqual(p.F.map(x => [x.genere, x.ref.id]), [['epreuve', 'e1'], ['mes', 'm1'], ['mes', 'm2'], ['mes', 'm3'], ['cerfa', 'f1']]);
+  assert.match(p.F[0].libelle, /PV d'épreuve hydraulique \(maintien 30 min\) — Chauffage/);
+  assert.match(p.F[2].libelle, /PV de mise en service aéraulique — CTA 1/);
+  assert.match(p.F[3].libelle, /PV de mise en service hydraulique — Chaudière/);
+  // Essais (annexe G) : épreuve des tuyauteries process, équilibrage aéraulique ; brouillons exclus
+  assert.deepStrictEqual(p.G.map(x => [x.genere, x.ref.id]), [['epreuve', 'e3'], ['equilibrage', 'q1']], 'brouillons exclus');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.piecesPF({ affaireId: 'af4', sansEssaisPF: true }))), { F: [], G: [] });
 });
 
