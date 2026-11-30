@@ -67,6 +67,7 @@
     if (r.couleur && !['masque', 'caviarde'].includes(type)) e.couleur = r.couleur;
     if (r.epaisseur && ['ligne', 'fleche', 'crayon', 'cadre', 'ellipse', 'bulle'].includes(type)) e.epaisseur = r.epaisseur;
     if (type === 'texte' || type === 'bulle') { e.taille = r.taille || (type === 'bulle' ? 11 : 12); e.gras = !!r.gras; }
+    appliquerMetre(e);
     edMemo();
     ed.elements.push(e);
     ed.choisi = ed.elements.length - 1;
@@ -94,7 +95,7 @@
         const t = cible.dataset.poignee;
         if (t === 'redim') {
           let w = Math.max(0.005, p.x - o.x), h = Math.max(0.005, p.y - o.y);
-          if (e.type === 'image' && !m.shiftKey) h = w * (o.h / o.w);   // proportions conservées (Maj pour les libérer)
+          if ((e.type === 'image' || e.type === 'zone') && !m.shiftKey) h = w * (o.h / o.w);   // proportions conservées (Maj pour les libérer)
           e.w = w; e.h = h;
         } else if (t === 'p1' || t === 'p2') {
           const fixe = t === 'p1' ? { x: o.x2, y: o.y2 } : { x: o.x1, y: o.y1 };
@@ -144,8 +145,19 @@
       return;
     }
 
+    // Compter : un clic par symbole (clic sur un repère : le retirer)
+    if (ed.outil === 'compte') { clicCompte(depart); return; }
+
     // Longueur (polyligne) et surface (polygone) : un clic par point, double-clic ou Entrée pour finir
     if (ed.outil === 'longueur' || ed.outil === 'surface' || ed.outil === 'angle') {
+      // Double-clic : repéré ici, l'événement « dblclick » se perd quand le tracé est redessiné entre les deux clics
+      const avant = ed.dernierClic;
+      ed.dernierClic = { t: ev.timeStamp, x: ev.clientX, y: ev.clientY };
+      if (ed.trace && avant && ev.timeStamp - avant.t < 450 && Math.hypot(ev.clientX - avant.x, ev.clientY - avant.y) < 6) {
+        ed.dernierClic = null;
+        terminerTrace();
+        return;
+      }
       if (!ed.trace) {
         ed.trace = nouvelElement(ed.outil, { points: [[depart.x, depart.y], [depart.x, depart.y]] });
         note(ed.outil === 'angle' ? 'Angle : cliquez le sommet, puis l\'extrémité du second côté.' : 'Cliquez les points suivants ; double-clic (ou Entrée) pour terminer, Échap pour arrêter.');
@@ -208,7 +220,8 @@
     }
 
     if (A_TRACER.includes(ed.outil)) {
-      const type = ed.outil;
+      const type = ed.outil === 'copiezone' ? 'zone' : ed.outil;
+      const copie = ed.outil === 'copiezone';
       const e = nouvelElement(type, { x: depart.x, y: depart.y, w: 0, h: 0 });
       if (type === 'bulle') { e.texte = ''; e.px = depart.x; e.py = depart.y; }
       dessinerCalque();
@@ -227,6 +240,22 @@
         } else if (petit) { ed.elements.pop(); ed.choisi = null; ed.hist.pop(); dessinerCalque(); return; }
         dessinerCalque();
         if (type === 'bulle') { editerTexte(ed.choisi); ed.hist.pop(); }
+        if (type === 'zone') {
+          // Partie encadrée : elle se déplace (et s'agrandit) à la souris ; sa place d'origine devient blanche
+          e.src = { x: e.x, y: e.y, w: e.w, h: e.h };
+          e.fond = '#ffffff';
+          if (copie) {
+            // Copie : décalée pour être visible à côté de l'original, qui reste en place
+            e.copie = true;
+            e.x = Math.min(1 - e.w, e.x + 24 / ed.L); e.y = Math.min(1 - e.h, e.y + 24 / ed.H);
+          }
+          choisirOutil('selection');
+          choisirElement(ed.elements.indexOf(e));
+          note(copie
+            ? 'Copie créée : faites-la glisser à sa place. Ctrl+C puis Ctrl+V pour la coller encore, ici ou sur une autre page.'
+            : 'Faites glisser la zone encadrée à sa nouvelle place (poignée en bas à droite : agrandir ou réduire ; Maj : sans garder les proportions). Suppr : la remettre en place.', 'ok');
+          return;
+        }
         if (type === 'zoneEchelle') {
           const rep = prompt('Échelle de cette zone (ex. 1/20 pour un détail) :', '1/20');
           const m = /^\s*1\s*[/:]\s*(\d+(?:[.,]\d+)?)\s*$/.exec(rep || '');
@@ -265,8 +294,47 @@
     if (ed.outil === 'image') choisirOutil('selection');
     if (f && ed.page) ajouterImage(f, ed.point);
   });
+  // Copier-coller d'un élément (zone, texte, tampon, mesure…) dans la page ou vers une autre page.
+  // Ctrl+C écrit une marque dans le presse-papiers de Windows : un collage ultérieur d'image ou de texte copiés ailleurs
+  // reste prioritaire, comme attendu.
+  const MARQUE_COPIE = 'atelierpdf:element';
+  const saisieEnCours = () => document.activeElement?.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  function copierElement() {
+    const e = ed.elements[ed.choisi];
+    if (!e || !ed.page) return false;
+    const p = ed.page;
+    ed.pressePapier = { element: structuredClone(e), pageId: p.id, ext: { source: p.source, index: p.index, type: p.type, rotBase: p.rotBase || 0, rot: p.rot || 0, boite: { ...p.boite } } };
+    note(e.type === 'zone' ? 'Zone copiée : Ctrl+V pour la coller, ici ou sur une autre page.' : 'Élément copié : Ctrl+V pour le coller, ici ou sur une autre page.');
+    return true;
+  }
+  function collerElement() {
+    const pp = ed.pressePapier;
+    if (!pp || !ed.page) return;
+    const c = structuredClone(pp.element);
+    const memePage = pp.pageId === ed.page.id;
+    if (c.type === 'zone') {
+      c.copie = true;
+      // Autre page : le contenu est repris de la page d'origine (document source), en vectoriel pour un PDF
+      if (!memePage && !c.ext) c.ext = pp.ext;
+      if (c.ext && c.ext.source === ed.page.source && c.ext.index === ed.page.index && c.ext.type === ed.page.type) delete c.ext;
+    }
+    edMemo();
+    if (memePage) deplacerElement(c, structuredClone(c), 24 / ed.L, 24 / ed.H);
+    ed.elements.push(c);
+    choisirOutil('selection');
+    ed.choisi = ed.elements.length - 1;
+    dessinerCalque();
+    note(memePage ? 'Collé à côté de l\'original : faites-le glisser à sa place.' : 'Collé au même endroit que sur la page d\'origine : faites-le glisser à sa place.', 'ok');
+  }
+  document.addEventListener('copy', ev => {
+    if ($('#editeur').hidden || saisieEnCours() || ed.choisi == null || String(getSelection() || '').trim()) return;
+    if (!copierElement()) return;
+    ev.preventDefault();
+    ev.clipboardData.setData('text/plain', MARQUE_COPIE);
+  });
   document.addEventListener('paste', ev => {
-    if ($('#editeur').hidden || document.activeElement?.isContentEditable || /INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+    if ($('#editeur').hidden || saisieEnCours()) return;
+    if (ev.clipboardData?.getData('text/plain') === MARQUE_COPIE && ed.pressePapier) { ev.preventDefault(); collerElement(); return; }
     const items = [...(ev.clipboardData?.items || [])];
     const image = items.find(it => it.type.startsWith('image/'));
     if (image) { ev.preventDefault(); ajouterImage(image.getAsFile(), ed.point); return; }
