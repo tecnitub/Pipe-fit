@@ -1,0 +1,271 @@
+// Administration de la location : départs et retours du jour, réservations, planning d'occupation du parc, immobilisations.
+(function () {
+  'use strict';
+  const C = window.Catalogue;
+  const app = document.getElementById('app');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const euros = C.euros;
+  const auj = () => C.aujourdhui();
+  let donnees = { reservations: [], blocages: [] };
+  let filtre = { statut: 'actives', texte: '' };
+  let debutPlanning = null;
+
+  let toastMinuteur;
+  function toast(msg, err) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.className = `toast visible${err ? ' erreur' : ''}`;
+    clearTimeout(toastMinuteur); toastMinuteur = setTimeout(() => { t.className = 'toast'; }, 3800);
+  }
+  async function api(chemin, methode = 'GET', corps) {
+    const r = await fetch(`api/${chemin}`, { method: methode, headers: corps ? { 'Content-Type': 'application/json' } : {}, body: corps ? JSON.stringify(corps) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401 && chemin !== 'admin/login') { connexion(); throw new Error('Connexion requise'); }
+    if (!r.ok) throw new Error(j.error || 'Erreur du serveur');
+    return j;
+  }
+  async function charger() { donnees = await api('admin/donnees'); }
+
+  /* ---------- Connexion ---------- */
+  function connexion() {
+    document.getElementById('onglets').hidden = true;
+    app.innerHTML = `<form class="connexion" id="f-login"><h1>Administration de la location</h1>
+      <label>Mot de passe<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+      <button class="btn btn-primaire" type="submit">Se connecter</button><p class="erreur" id="err"></p></form>`;
+    document.getElementById('f-login').addEventListener('submit', async e => {
+      e.preventDefault();
+      try { await api('admin/login', 'POST', { password: e.target.elements.password.value }); await demarrer(); }
+      catch (err) { document.getElementById('err').textContent = err.message; }
+    });
+  }
+  document.getElementById('deconnexion').addEventListener('click', async () => { await api('admin/logout', 'POST', {}).catch(() => {}); connexion(); });
+
+  /* ---------- Outils de réservation ---------- */
+  const statut = s => `<span class="statut ${s}">${esc(C.STATUTS[s] || s)}</span>`;
+  const periode = r => {
+    const d = r.lignes.reduce((a, l) => (l.debut < a ? l.debut : a), r.lignes[0].debut), f = r.lignes.reduce((a, l) => (l.fin > a ? l.fin : a), r.lignes[0].fin);
+    return { debut: d, fin: f };
+  };
+  const resume = r => r.lignes.map(l => `${l.qte > 1 ? `${l.qte} × ` : ''}${l.nom}`).join(', ');
+  const nomClient = r => r.client.societe ? `${r.client.societe} (${r.client.nom})` : r.client.nom;
+  const enRetard = r => r.statut === 'sortie' && periode(r).fin < auj();
+  const trouver = n => donnees.reservations.find(r => r.numero === n);
+
+  async function changer(numero, corps, message) {
+    try {
+      const r = await api(`admin/reservations/${numero}`, 'PUT', corps);
+      const i = donnees.reservations.findIndex(x => x.numero === numero);
+      donnees.reservations[i] = r;
+      toast(message || 'Enregistré');
+      route();
+      if (!document.getElementById('volet').hidden) detail(numero);
+    } catch (e) { toast(e.message, true); }
+  }
+  function boutonsStatut(r, petit) {
+    const c = petit ? 'btn btn-petit' : 'btn';
+    const b = [];
+    if (r.statut === 'demande') b.push(`<button class="${c} btn-primaire" data-statut="confirmee" data-num="${r.numero}">Confirmer</button>`);
+    if (['demande', 'confirmee'].includes(r.statut)) b.push(`<button class="${c} btn-secondaire" data-statut="sortie" data-num="${r.numero}">Matériel sorti</button>`);
+    if (r.statut === 'sortie') b.push(`<button class="${c} btn-primaire" data-statut="retournee" data-num="${r.numero}">Matériel rendu</button>`);
+    if (!petit && ['demande', 'confirmee'].includes(r.statut)) b.push(`<button class="${c} btn-lien" data-statut="annulee" data-num="${r.numero}">Annuler</button>`);
+    if (!petit && r.statut === 'annulee') b.push(`<button class="${c} btn-secondaire" data-statut="confirmee" data-num="${r.numero}">Rétablir</button>`);
+    return b.join('');
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-statut]');
+    if (b) {
+      e.stopPropagation();
+      const s = b.dataset.statut;
+      if (s === 'annulee' && !confirm('Annuler cette réservation ? Le matériel sera libéré.')) return;
+      const corps = { statut: s };
+      if (s === 'retournee') { const el = document.getElementById('etat-retour'); if (el) corps.etatRetour = el.value; }
+      return changer(b.dataset.num, corps, `${b.dataset.num} : ${C.STATUTS[s].toLowerCase()}`);
+    }
+    const o = e.target.closest('[data-ouvrir]');
+    if (o) return detail(o.dataset.ouvrir);
+    if (e.target.closest('[data-fermer]')) fermerVolet();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fermerVolet(); });
+
+  /* ---------- Volet de détail ---------- */
+  function fermerVolet() { document.getElementById('volet').hidden = true; }
+  function detail(numero) {
+    const r = trouver(numero); if (!r) return;
+    const c = r.client, l = r.livraison;
+    document.getElementById('volet-corps').innerHTML = `
+      <div class="volet-tete"><h2 id="volet-titre">${esc(r.numero)} ${statut(r.statut)} ${r.exemple ? '<span class="exemple">exemple</span>' : ''}</h2><button class="fermer" data-fermer aria-label="Fermer">×</button></div>
+      ${enRetard(r) ? '<div class="alerte">Retour en retard : le matériel devait être rendu le ' + C.dateCourte(periode(r).fin) + '.</div>' : ''}
+      <div class="actions-statut">${boutonsStatut(r)}</div>
+      <dl class="infos">
+        <dt>Client</dt><dd>${esc(c.societe || '—')}${c.siret ? ` <span class="discret">SIRET ${esc(c.siret)}</span>` : ''}<br>${esc(c.nom)}</dd>
+        <dt>Contact</dt><dd><a href="tel:${esc(c.tel.replace(/\s/g, ''))}">${esc(c.tel)}</a> · <a href="mailto:${esc(c.email)}">${esc(c.email)}</a></dd>
+        <dt>Mise à disposition</dt><dd>${esc(l.nom)}${l.zone !== 'agence' ? `<br>${esc(l.adresse)}, ${esc(l.cp)} ${esc(l.ville)}${l.contact ? `<br>Sur place : ${esc(l.contact)}` : ''}${l.creneau ? `<br>Créneau : ${esc(l.creneau)}` : ''}` : ''}</dd>
+        ${r.chantier ? `<dt>Chantier</dt><dd>${esc(r.chantier)}</dd>` : ''}
+        ${r.reference ? `<dt>Bon de commande</dt><dd>${esc(r.reference)}</dd>` : ''}
+        ${r.message ? `<dt>Message</dt><dd>${esc(r.message)}</dd>` : ''}
+        <dt>Assurance</dt><dd>${r.assurance ? `Garantie casse-vol (${euros(r.montantAssurance)})` : 'Attestation du client à contrôler au retrait'}</dd>
+      </dl>
+      <table class="tableau"><thead><tr><th>Matériel</th><th>Période</th><th class="d">HT</th></tr></thead><tbody>
+        ${r.lignes.map((x, i) => `<tr><td>${x.qte > 1 ? `${x.qte} × ` : ''}${esc(x.nom)}${C.materiel(x.materiel) && C.materiel(x.materiel).caces ? `<br><span class="discret">${esc(C.materiel(x.materiel).caces)}</span>` : ''}</td>
+          <td>${C.dateCourte(x.debut)} → ${C.dateCourte(x.fin)}<br><span class="discret">${x.jours} j · ${esc(x.formule)}</span>
+            ${['confirmee', 'sortie', 'demande'].includes(r.statut) ? `<div class="prolonger"><input type="date" min="${C.ajouterJours(x.fin, 1)}" value="${C.ajouterJours(x.fin, 1)}" data-prol="${i}" aria-label="Nouvelle date de retour"><button class="btn btn-petit btn-secondaire" data-prolonger="${i}">Prolonger</button></div>` : ''}</td>
+          <td class="d num">${euros(x.montant)}</td></tr>`).join('')}
+        <tr><td colspan="2">Livraison${r.porteEngin ? ' + porte-engin' : ''}${r.assurance ? ' + garantie' : ''}</td><td class="d num">${euros(r.livraisonPrix + r.porteEngin + r.montantAssurance)}</td></tr>
+        <tr><td colspan="2"><strong>Total</strong> (${euros(r.ht)} HT)</td><td class="d num"><strong>${euros(r.ttc)}</strong></td></tr>
+        <tr><td colspan="2" class="discret">Caution</td><td class="d num discret">${euros(r.caution)}</td></tr>
+      </tbody></table>
+      ${['sortie', 'retournee'].includes(r.statut) ? `<label>État au retour<textarea id="etat-retour" placeholder="Accessoires complets, propreté, dommages, carburant…">${esc(r.etatRetour || '')}</textarea></label>` : ''}
+      <label>Note interne<textarea id="note">${esc(r.note || '')}</textarea></label>
+      <button class="btn btn-secondaire" id="enreg-notes">Enregistrer les notes</button>
+      <h3>Historique</h3>
+      <ol class="etapes-suivi">${r.historique.map(h => `<li><span><strong>${esc(C.STATUTS[h.statut])}</strong> <span class="discret">${new Date(h.date).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}${h.par ? ` · ${esc(h.par)}` : ''}</span>${h.detail ? `<br><span class="discret">${esc(h.detail)}</span>` : ''}</span></li>`).join('')}</ol>`;
+    document.getElementById('volet').hidden = false;
+    const corps = document.getElementById('volet-corps');
+    corps.querySelectorAll('[data-prolonger]').forEach(b => b.addEventListener('click', () => {
+      const i = +b.dataset.prolonger, fin = corps.querySelector(`[data-prol="${i}"]`).value;
+      changer(r.numero, { prolonger: { index: i, fin } }, 'Location prolongée');
+    }));
+    document.getElementById('enreg-notes').addEventListener('click', () => {
+      const corpsMaj = { note: document.getElementById('note').value };
+      const er = document.getElementById('etat-retour'); if (er) corpsMaj.etatRetour = er.value;
+      changer(r.numero, corpsMaj, 'Notes enregistrées');
+    });
+  }
+
+  /* ---------- Aujourd'hui ---------- */
+  function jour() {
+    const a = auj(), rs = donnees.reservations;
+    const departs = rs.filter(r => ['demande', 'confirmee'].includes(r.statut) && periode(r).debut <= a);
+    const retours = rs.filter(r => r.statut === 'sortie' && periode(r).fin <= a);
+    const demandes = rs.filter(r => r.statut === 'demande');
+    const demain = C.ajouterJours(a, 1);
+    const departsDemain = rs.filter(r => ['demande', 'confirmee'].includes(r.statut) && periode(r).debut === demain);
+    const sorties = rs.filter(r => r.statut === 'sortie');
+    const unitesSorties = sorties.reduce((s, r) => s + r.lignes.reduce((t, l) => t + l.qte, 0), 0);
+    const parcTotal = C.MATERIELS.reduce((s, m) => s + m.parc, 0);
+    const mois = a.slice(0, 7);
+    const ca = rs.filter(r => r.statut !== 'annulee' && periode(r).debut.slice(0, 7) === mois).reduce((s, r) => s + r.ht, 0);
+    const ligneMvt = (r, quand) => `<div class="mouvement"><div class="qui"><button type="button" class="btn-lien lien-client" data-ouvrir="${r.numero}"><strong>${esc(nomClient(r))}</strong></button>
+        <span>${esc(r.numero)} · ${esc(resume(r))}</span><span>${quand(r)} · ${esc(r.livraison.zone === 'agence' ? 'à l\'agence' : `livraison ${r.livraison.ville}`)}</span></div>
+        <div class="actions">${statut(r.statut)}${boutonsStatut(r, true)}</div></div>`;
+    app.innerHTML = `<div class="conteneur">
+      <h1>Aujourd'hui, ${C.dateCourte(a)}</h1>
+      <div class="kpis">
+        <div class="kpi"><small>Demandes à confirmer</small><strong>${demandes.length}</strong></div>
+        <div class="kpi"><small>Matériels en location</small><strong>${unitesSorties} / ${parcTotal}</strong></div>
+        <div class="kpi ${retours.some(enRetard) ? 'alerte-kpi' : ''}"><small>Retours en retard</small><strong>${retours.filter(enRetard).length}</strong></div>
+        <div class="kpi"><small>Locations du mois (HT)</small><strong>${euros(Math.round(ca))}</strong></div>
+      </div>
+      <div class="colonnes">
+        <section class="panneau"><h2>Départs <span class="badge">${departs.length}</span></h2>${departs.map(r => ligneMvt(r, x => periode(x).debut < a ? `<span class="erreur">prévu le ${C.dateCourte(periode(x).debut)}</span>` : 'aujourd\'hui')).join('') || '<p class="discret">Aucun départ prévu.</p>'}</section>
+        <section class="panneau"><h2>Retours <span class="badge">${retours.length}</span></h2>${retours.map(r => ligneMvt(r, x => enRetard(x) ? `<span class="erreur">attendu le ${C.dateCourte(periode(x).fin)}</span>` : 'aujourd\'hui')).join('') || '<p class="discret">Aucun retour attendu.</p>'}</section>
+        <section class="panneau"><h2>À confirmer <span class="badge">${demandes.length}</span></h2>${demandes.map(r => ligneMvt(r, x => `retrait le ${C.dateCourte(periode(x).debut)}`)).join('') || '<p class="discret">Aucune demande en attente.</p>'}</section>
+        <section class="panneau"><h2>Départs de demain <span class="badge">${departsDemain.length}</span></h2>${departsDemain.map(r => ligneMvt(r, () => 'demain')).join('') || '<p class="discret">Rien à préparer pour demain.</p>'}</section>
+      </div></div>`;
+  }
+
+  /* ---------- Réservations ---------- */
+  function reservations() {
+    const t = filtre.texte.toLowerCase();
+    const liste = donnees.reservations.filter(r =>
+      (filtre.statut === 'toutes' || (filtre.statut === 'actives' ? C.STATUTS_BLOQUANTS.includes(r.statut) : r.statut === filtre.statut)) &&
+      (!t || [r.numero, r.client.societe, r.client.nom, r.client.email, r.chantier, resume(r)].join(' ').toLowerCase().includes(t)))
+      .sort((a, b) => (periode(a).debut < periode(b).debut ? -1 : 1));
+    app.innerHTML = `<div class="conteneur"><h1>Réservations</h1>
+      <div class="barre-outils">
+        <label>Statut<select id="f-statut">
+          <option value="actives">En cours et à venir</option>${Object.entries(C.STATUTS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}<option value="toutes">Toutes</option>
+        </select></label>
+        <label>Rechercher<input id="f-texte" type="search" placeholder="Client, numéro, matériel…" value="${esc(filtre.texte)}"></label>
+      </div>
+      <div class="panneau defile"><table class="tableau"><thead><tr><th>N°</th><th>Client</th><th>Matériel</th><th>Période</th><th>Statut</th><th class="d">HT</th></tr></thead><tbody>
+      ${liste.map(r => { const p = periode(r); return `<tr class="cliquable" data-ouvrir="${r.numero}"><td>${esc(r.numero)} ${r.exemple ? '<span class="exemple">exemple</span>' : ''}</td><td>${esc(nomClient(r))}</td><td>${esc(resume(r))}</td>
+        <td class="num">${C.dateCourte(p.debut)} → ${C.dateCourte(p.fin)}${enRetard(r) ? ' <span class="erreur">retard</span>' : ''}</td><td>${statut(r.statut)}</td><td class="d num">${euros(r.ht)}</td></tr>`; }).join('') || '<tr><td colspan="6" class="discret">Aucune réservation.</td></tr>'}
+      </tbody></table></div></div>`;
+    const s = document.getElementById('f-statut'); s.value = filtre.statut;
+    s.addEventListener('change', () => { filtre.statut = s.value; reservations(); });
+    const tx = document.getElementById('f-texte');
+    tx.addEventListener('input', () => { filtre.texte = tx.value; clearTimeout(tx.t); tx.t = setTimeout(() => { reservations(); const n = document.getElementById('f-texte'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); });
+  }
+
+  /* ---------- Planning d'occupation ---------- */
+  function planning() {
+    const lundi = s => C.ajouterJours(s, -((C.jourSemaine(s) + 6) % 7));
+    if (!debutPlanning) debutPlanning = lundi(auj());
+    const N = 28, jours = Array.from({ length: N }, (_, i) => C.ajouterJours(debutPlanning, i)), fin = jours[N - 1];
+    const actives = donnees.reservations.filter(r => C.STATUTS_BLOQUANTS.includes(r.statut));
+    app.innerHTML = `<div class="conteneur"><h1>Planning du parc</h1>
+      <div class="barre-outils"><button class="btn btn-secondaire btn-petit" data-sem="-7">‹ Semaine précédente</button><button class="btn btn-secondaire btn-petit" data-sem="0">Cette semaine</button><button class="btn btn-secondaire btn-petit" data-sem="7">Semaine suivante ›</button>
+        <span class="discret">Unités occupées / parc. Hachuré : immobilisation. Touchez une case pour voir les réservations du jour.</span></div>
+      <div class="panneau defile"><table class="planning"><thead><tr><th class="mat">Matériel</th>${jours.map(s => { const d = C.enDate(s); const we = [0, 6].includes(d.getUTCDay()); return `<th class="${we ? 'we' : ''} ${s === auj() ? 'auj' : ''}">${C.JOURS[d.getUTCDay()].slice(0, 2)}<br>${d.getUTCDate()}</th>`; }).join('')}</tr></thead><tbody>
+      ${C.MATERIELS.map(m => {
+        const occ = C.occupation(m.id, debutPlanning, fin, actives, donnees.blocages);
+        const blq = C.occupation(m.id, debutPlanning, fin, [], donnees.blocages);
+        return `<tr><th class="mat" title="${esc(m.nom)}">${esc(m.nom)} <span class="discret">(${m.parc})</span></th>${jours.map(s => {
+          const n = occ[s], cls = [n >= m.parc ? 'plein' : n / m.parc > .5 ? 'o2' : n > 0 ? 'o1' : '', blq[s] ? 'bloc' : '', s === auj() ? 'auj' : ''].join(' ');
+          return `<td class="${cls}" data-cell="${m.id}|${s}" title="${esc(m.nom)} — ${C.dateCourte(s)} : ${n}/${m.parc}">${n || ''}</td>`;
+        }).join('')}</tr>`;
+      }).join('')}</tbody></table></div>
+      <div id="jour-detail"></div></div>`;
+    app.querySelectorAll('[data-sem]').forEach(b => b.addEventListener('click', () => { debutPlanning = +b.dataset.sem ? C.ajouterJours(debutPlanning, +b.dataset.sem) : lundi(auj()); planning(); }));
+    app.querySelector('.planning').addEventListener('click', e => {
+      const td = e.target.closest('[data-cell]'); if (!td) return;
+      const [id, s] = td.dataset.cell.split('|'), m = C.materiel(id);
+      const rs = actives.filter(r => r.lignes.some(l => l.materiel === id && l.debut <= s && l.fin >= s));
+      const bs = donnees.blocages.filter(b => b.materiel === id && b.debut <= s && b.fin >= s);
+      document.getElementById('jour-detail').innerHTML = `<div class="panneau" style="margin-top:14px"><h2>${esc(m.nom)} — ${C.dateCourte(s)}</h2>
+        ${rs.map(r => `<div class="mouvement"><div class="qui"><button type="button" class="btn-lien lien-client" data-ouvrir="${r.numero}"><strong>${esc(nomClient(r))}</strong></button><span>${esc(r.numero)} · ${r.lignes.filter(l => l.materiel === id).map(l => `${l.qte} u. du ${C.dateCourte(l.debut)} au ${C.dateCourte(l.fin)}`).join(', ')}</span></div>${statut(r.statut)}</div>`).join('')}
+        ${bs.map(b => `<div class="mouvement"><div class="qui"><strong>${esc(b.motif)}</strong><span>${b.qte} u. immobilisée${b.qte > 1 ? 's' : ''} du ${C.dateCourte(b.debut)} au ${C.dateCourte(b.fin)}</span></div></div>`).join('')}
+        ${rs.length || bs.length ? '' : '<p class="discret">Tout le parc est libre ce jour-là.</p>'}</div>`;
+    });
+  }
+
+  /* ---------- Parc et immobilisations ---------- */
+  function parc() {
+    const a = auj();
+    const actives = donnees.reservations.filter(r => C.STATUTS_BLOQUANTS.includes(r.statut));
+    app.innerHTML = `<div class="conteneur"><h1>Parc et immobilisations</h1>
+      <div class="colonnes">
+        <section class="panneau defile"><h2>Matériel</h2><table class="tableau"><thead><tr><th>Matériel</th><th class="d">Parc</th><th class="d">Libres aujourd'hui</th><th class="d">Jour / sem.</th></tr></thead><tbody>
+          ${C.MATERIELS.map(m => { const l = C.disponibles(m.id, a, a, actives, donnees.blocages); return `<tr><td>${esc(m.nom)}<br><span class="discret">${esc(C.categorie(m.cat).nom)}</span></td><td class="d num">${m.parc}</td><td class="d num ${l ? '' : 'erreur'}">${l}</td><td class="d num">${euros(m.jour)} / ${euros(m.semaine)}</td></tr>`; }).join('')}
+        </tbody></table><p class="discret">Tarifs et quantités du parc : fichier <code>location/catalogue.js</code>.</p></section>
+        <section class="panneau"><h2>Immobiliser du matériel</h2>
+          <form class="grille-champs" id="f-bloc">
+            <label class="large">Matériel<select name="materiel">${C.MATERIELS.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('')}</select></label>
+            <label>Du<input type="date" name="debut" value="${a}" required></label>
+            <label>Au<input type="date" name="fin" value="${C.ajouterJours(a, 2)}" required></label>
+            <label>Quantité<input type="number" name="qte" min="1" value="1"></label>
+            <label>Motif<input name="motif" placeholder="Entretien, réparation, VGP…"></label>
+            <div class="large"><button class="btn btn-primaire" type="submit">Immobiliser</button></div>
+          </form>
+          <h2 style="margin-top:18px">Immobilisations</h2>
+          ${donnees.blocages.length ? donnees.blocages.slice().sort((x, y) => (x.debut < y.debut ? -1 : 1)).map(b => `<div class="mouvement"><div class="qui"><strong>${esc(C.materiel(b.materiel) ? C.materiel(b.materiel).nom : b.materiel)}</strong><span>${b.qte} u. · ${esc(b.motif)} · ${C.dateCourte(b.debut)} → ${C.dateCourte(b.fin)}</span></div><button class="btn btn-petit btn-lien" data-suppr="${b.id}">Lever</button></div>`).join('') : '<p class="discret">Aucune immobilisation.</p>'}
+        </section>
+      </div></div>`;
+    document.getElementById('f-bloc').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target.elements;
+      try {
+        const b = await api('admin/blocages', 'POST', { materiel: f.materiel.value, debut: f.debut.value, fin: f.fin.value, qte: f.qte.value, motif: f.motif.value });
+        donnees.blocages.push(b); toast('Matériel immobilisé'); parc();
+      } catch (err) { toast(err.message, true); }
+    });
+    app.querySelectorAll('[data-suppr]').forEach(b => b.addEventListener('click', async () => {
+      try { await api(`admin/blocages/${b.dataset.suppr}`, 'DELETE'); donnees.blocages = donnees.blocages.filter(x => x.id !== b.dataset.suppr); toast('Immobilisation levée'); parc(); }
+      catch (err) { toast(err.message, true); }
+    }));
+  }
+
+  /* ---------- Navigation ---------- */
+  function route() {
+    const page = location.hash.replace(/^#\/?/, '') || 'jour';
+    document.querySelectorAll('[data-onglet]').forEach(a => a.classList.toggle('actif', a.dataset.onglet === page));
+    ({ jour, reservations, planning, parc }[page] || jour)();
+  }
+  window.addEventListener('hashchange', () => { fermerVolet(); route(); });
+  async function demarrer() {
+    await charger();
+    document.getElementById('onglets').hidden = false;
+    route();
+  }
+  demarrer().catch(() => {});
+})();

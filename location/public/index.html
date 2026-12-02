@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TECNITUB Location — Matériel pour la tuyauterie et le génie climatique</title>
+<meta name="description" content="Location de matériel professionnel à la journée, au week-end ou à la semaine : sertisseuses, cintreuses, postes de soudure, nacelles, carotteuses, pompes d'épreuve. Disponibilités en ligne, retrait à Davézieux ou livraison sur chantier.">
+<link rel="icon" href="logo-tecnitub.png">
+<link rel="stylesheet" href="css/location.css">
+</head>
+<body>
+<header class="entete">
+  <div class="entete-int">
+    <a href="#/" class="marque" aria-label="Accueil TECNITUB Location">
+      <img src="logo-tecnitub.png" alt="TECNITUB" class="logo">
+      <span class="marque-sous">Location de matériel</span>
+    </a>
+    <button class="burger" type="button" aria-label="Menu" aria-expanded="false" data-action="menu"><span></span><span></span><span></span></button>
+    <nav class="nav" id="nav">
+      <a href="#/catalogue" data-nav="catalogue">Matériel</a>
+      <a href="#/comment" data-nav="comment">Comment louer</a>
+      <a href="#/suivi" data-nav="suivi">Ma réservation</a>
+      <a href="#/panier" data-nav="panier" class="nav-panier">Réserver <span class="badge vide" id="badge-panier">0</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="app" tabindex="-1"></main>
+
+<footer class="pied">
+  <div class="pied-int">
+    <div>
+      <strong>TECNITUB Location</strong><br>
+      251 rue du Ruisseau d'Aumas, Z.A. Le Mas<br>07430 Davézieux
+    </div>
+    <div>
+      <strong>Agence</strong><br>
+      <a href="tel:+33475324231">04 75 32 42 31</a><br>
+      Lundi au vendredi 7 h 30 – 12 h / 13 h 30 – 17 h 30<br>
+      Samedi 8 h – 12 h
+    </div>
+    <div>
+      <strong>Informations</strong><br>
+      <a href="#/comment">Comment louer</a><br>
+      <a href="#/conditions">Conditions générales de location</a><br>
+      <a href="#/suivi">Suivre ou annuler une réservation</a>
+    </div>
+    <div class="pied-mentions">Prix hors taxes. Location réservée aux professionnels et aux particuliers majeurs sur présentation d'une pièce d'identité. Caution non encaissée, restituée au retour du matériel.</div>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="catalogue.js"></script>
+<script src="js/pictos.js"></script>
+<script src="js/location.js"></script>
+</body>
+</html>

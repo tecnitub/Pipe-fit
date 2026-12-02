@@ -1,0 +1,209 @@
+// Location de matériel TECNITUB : site public (catalogue, disponibilités, réservation, suivi) et administration du parc
+// (réservations, sorties et retours, planning, immobilisations). Règles dans location/moteur.js, tarifs dans location/catalogue.js.
+// Aucune dépendance externe : Node.js >= 22.13 (node:sqlite).
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+const HS = require('../server/http-securite');
+const C = require('./catalogue');
+const M = require('./moteur');
+
+const PORT = +process.env.LOCATION_PORT || 3300;
+const HOST = process.env.HOST || '0.0.0.0';
+const DB_FILE = process.env.LOCATION_DB_FILE || path.join(__dirname, 'data', 'location.db');
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const PARTAGES = { '/catalogue.js': path.join(__dirname, 'catalogue.js'), '/moteur.js': path.join(__dirname, 'moteur.js'),
+  '/logo-tecnitub.png': path.join(__dirname, '..', 'doe', 'public', 'logo-tecnitub.png') };
+const MAX_JSON = 256 * 1024, SESSION_HEURES = 12;
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+
+fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+const db = new DatabaseSync(DB_FILE);
+db.exec(`PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS reservations (numero TEXT PRIMARY KEY, email TEXT, statut TEXT, data TEXT NOT NULL, created_at TEXT, updated_at TEXT);
+  CREATE TABLE IF NOT EXISTS blocages (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, created_at TEXT);
+  CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT);`);
+
+/* ---------- Mot de passe d'administration ---------- */
+// LOCATION_ADMIN_PASSWORD s'il est défini ; sinon tiré au hasard au premier démarrage et affiché une fois dans la console
+const hacher = (mdp, sel = crypto.randomBytes(16).toString('hex')) => `${sel}:${crypto.scryptSync(String(mdp), sel, 32).toString('hex')}`;
+function verifierMdp(mdp, h) {
+  const [sel, attendu] = String(h).split(':');
+  const calc = crypto.scryptSync(String(mdp), sel, 32), ref = Buffer.from(attendu || '', 'hex');
+  return calc.length === ref.length && crypto.timingSafeEqual(calc, ref);
+}
+const lireConf = k => (db.prepare('SELECT value FROM config WHERE key = ?').get(k) || {}).value;
+const ecrireConf = (k, v) => db.prepare('INSERT INTO config (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(k, v);
+let mdpInitial = null;
+if (process.env.LOCATION_ADMIN_PASSWORD) ecrireConf('admin', hacher(process.env.LOCATION_ADMIN_PASSWORD));
+else if (!lireConf('admin')) { mdpInitial = crypto.randomBytes(9).toString('base64url'); ecrireConf('admin', hacher(mdpInitial)); }
+
+/* ---------- Données ---------- */
+const versObjet = r => ({ ...JSON.parse(r.data), numero: r.numero, statut: r.statut, created_at: r.created_at, updated_at: r.updated_at });
+const toutes = () => db.prepare('SELECT * FROM reservations ORDER BY created_at DESC').all().map(versObjet);
+const actives = () => db.prepare(`SELECT * FROM reservations WHERE statut IN (${C.STATUTS_BLOQUANTS.map(() => '?').join(',')})`).all(...C.STATUTS_BLOQUANTS).map(versObjet);
+const blocages = () => db.prepare('SELECT * FROM blocages').all().map(b => ({ ...JSON.parse(b.data), id: b.id }));
+const une = numero => { const r = db.prepare('SELECT * FROM reservations WHERE numero = ?').get(numero); return r && versObjet(r); };
+function enregistrer(r, nouvelle) {
+  const { numero, statut, created_at, updated_at, ...data } = r;
+  if (nouvelle) db.prepare('INSERT INTO reservations (numero, email, statut, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(numero, r.client.email, statut, JSON.stringify(data), created_at, updated_at);
+  else db.prepare('UPDATE reservations SET statut = ?, data = ?, updated_at = ? WHERE numero = ?').run(statut, JSON.stringify(data), updated_at, numero);
+}
+// Lecture, contrôle de disponibilité et écriture dans une même transaction : deux clients ne réservent pas la même dernière unité
+function transaction(f) {
+  db.exec('BEGIN IMMEDIATE');
+  try { const r = f(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+/* ---------- Outils HTTP ---------- */
+function send(res, status, obj, headers = {}) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
+  res.end(JSON.stringify(obj));
+}
+const fail = (res, status, error) => send(res, status, { error });
+function lireJSON(req) {
+  if (!String(req.headers['content-type'] || '').includes('application/json')) return Promise.reject(M.erreur('JSON attendu', 415));
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > MAX_JSON) { reject(M.erreur('Requête trop volumineuse', 413)); req.destroy(); return; } chunks.push(c); });
+    req.on('end', () => { try { const b = Buffer.concat(chunks); resolve(b.length ? JSON.parse(b.toString('utf8')) : {}); } catch (e) { reject(M.erreur('JSON invalide')); } });
+    req.on('error', reject);
+  });
+}
+const cookies = req => Object.fromEntries(String(req.headers.cookie || '').split(';').map(c => c.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, v.join('=')]));
+const empreinte = sid => crypto.createHash('sha256').update(String(sid)).digest('hex');
+function estAdmin(req) {
+  const sid = cookies(req).loc_sid;
+  if (!sid) return false;
+  const s = db.prepare('SELECT * FROM sessions WHERE sid = ?').get(empreinte(sid));
+  if (!s) return false;
+  if (Date.now() - new Date(s.created_at) > SESSION_HEURES * 3600000) { db.prepare('DELETE FROM sessions WHERE sid = ?').run(s.sid); return false; }
+  return true;
+}
+const compteurs = new Map();
+function tropDeTentatives(req, cle, max, minutes) {
+  const k = `${cle}:${HS.ipClient(req)}`, now = Date.now();
+  const l = (compteurs.get(k) || []).filter(t => now - t < minutes * 60000);
+  l.push(now); compteurs.set(k, l);
+  if (compteurs.size > 10000) compteurs.clear();
+  return l.length > max;
+}
+
+/* ---------- API ---------- */
+async function api(req, res, url) {
+  const p = url.pathname, m = req.method, q = url.searchParams;
+
+  // Unités libres jour par jour (aucune donnée client)
+  if (p === '/api/disponibilites' && m === 'GET') {
+    const mat = C.materiel(q.get('materiel')), debut = q.get('debut'), fin = q.get('fin');
+    if (!mat) return fail(res, 404, 'Matériel inconnu');
+    if (!C.enDate(debut) || !C.enDate(fin) || fin < debut || C.ecart(debut, fin) > 400) return fail(res, 400, 'Période invalide');
+    return send(res, 200, { materiel: mat.id, parc: mat.parc, jours: C.calendrier(mat.id, debut, fin, actives(), blocages()) });
+  }
+
+  if (p === '/api/reservations' && m === 'POST') {
+    if (tropDeTentatives(req, 'resa', 20, 60)) return fail(res, 429, 'Trop de demandes envoyées : réessayez dans une heure ou appelez l\'agence.');
+    const b = await lireJSON(req);
+    const r = transaction(() => {
+      const numero = M.numero(db.prepare('SELECT numero FROM reservations').all().map(x => x.numero));
+      const r = M.creer(b, { reservations: actives(), blocages: blocages(), numero });
+      enregistrer(r, true);
+      return r;
+    });
+    return send(res, 201, M.vueClient(r));
+  }
+
+  // Suivi et annulation : numéro + e-mail de la réservation (sans compte client)
+  if ((p === '/api/suivi' || p === '/api/annuler') && m === 'POST') {
+    if (tropDeTentatives(req, 'suivi', 30, 15)) return fail(res, 429, 'Trop de recherches : réessayez dans quelques minutes.');
+    const b = await lireJSON(req);
+    const r = une(M.texte(b.numero, 20).toUpperCase());
+    if (!r || r.client.email !== M.texte(b.email, 160).toLowerCase()) return fail(res, 404, 'Aucune réservation avec ce numéro et cette adresse e-mail');
+    if (p === '/api/annuler') transaction(() => enregistrer(M.annulerParClient(r), false));
+    return send(res, 200, M.vueClient(r));
+  }
+
+  /* --- Administration --- */
+  if (p === '/api/admin/login' && m === 'POST') {
+    if (tropDeTentatives(req, 'login', 10, 15)) return fail(res, 429, 'Trop de tentatives : réessayez dans 15 minutes.');
+    const b = await lireJSON(req);
+    if (!verifierMdp(b.password || '', lireConf('admin'))) return fail(res, 401, 'Mot de passe incorrect');
+    const sid = crypto.randomBytes(32).toString('hex');
+    db.prepare('INSERT INTO sessions (sid, created_at) VALUES (?, ?)').run(empreinte(sid), new Date().toISOString());
+    return send(res, 200, { ok: true }, { 'Set-Cookie': `loc_sid=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_HEURES * 3600}${HS.estHttps(req) ? '; Secure' : ''}` });
+  }
+  if (!p.startsWith('/api/admin/')) return fail(res, 404, 'Introuvable');
+  if (!estAdmin(req)) return fail(res, 401, 'Connexion requise');
+
+  if (p === '/api/admin/logout' && m === 'POST') {
+    db.prepare('DELETE FROM sessions WHERE sid = ?').run(empreinte(cookies(req).loc_sid));
+    return send(res, 200, { ok: true }, { 'Set-Cookie': 'loc_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
+  }
+  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages() });
+  let mm;
+  if ((mm = p.match(/^\/api\/admin\/reservations\/(LOC-\d{4}-\d{4,})$/)) && m === 'PUT') {
+    const b = await lireJSON(req);
+    const r = transaction(() => {
+      const r = une(mm[1]);
+      if (!r) throw M.erreur('Réservation introuvable', 404);
+      M.modifierAdmin(r, b, { reservations: actives(), blocages: blocages() });
+      enregistrer(r, false);
+      return r;
+    });
+    return send(res, 200, r);
+  }
+  if (p === '/api/admin/blocages' && m === 'POST') {
+    const b = M.blocage(await lireJSON(req), crypto.randomUUID());
+    const { id, ...data } = b;
+    db.prepare('INSERT INTO blocages (id, data) VALUES (?, ?)').run(id, JSON.stringify(data));
+    return send(res, 201, b);
+  }
+  if ((mm = p.match(/^\/api\/admin\/blocages\/([0-9a-f-]{36})$/)) && m === 'DELETE') {
+    const r = db.prepare('DELETE FROM blocages WHERE id = ?').run(mm[1]);
+    return r.changes ? send(res, 200, { ok: true }) : fail(res, 404, 'Immobilisation introuvable');
+  }
+  return fail(res, 404, 'Introuvable');
+}
+
+/* ---------- Fichiers statiques ---------- */
+function statique(req, res, url) {
+  let f = PARTAGES[url.pathname];
+  if (!f) {
+    let rel;
+    try { rel = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname === '/admin' ? '/admin.html' : url.pathname); } catch (e) { return fail(res, 400, 'Adresse invalide'); }
+    f = path.join(PUBLIC_DIR, path.normalize(rel));
+    if (!f.startsWith(PUBLIC_DIR + path.sep)) return fail(res, 403, 'Interdit');
+  }
+  fs.readFile(f, (err, buf) => {
+    if (err) return url.pathname.includes('.') ? fail(res, 404, 'Introuvable') : statique(req, res, new URL('/', url));
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(req.method === 'HEAD' ? undefined : buf);
+  });
+}
+
+const SERVEUR = HS.creerServeur(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  try {
+    if (url.pathname.startsWith('/api/')) {
+      if (HS.origineRefusee(req)) return fail(res, 403, 'Origine refusée');
+      return await api(req, res, url);
+    }
+    if (!['GET', 'HEAD'].includes(req.method)) return fail(res, 405, 'Méthode non permise');
+    return statique(req, res, url);
+  } catch (e) {
+    if (!e.status) console.error(e);
+    if (!res.headersSent) fail(res, e.status || 500, e.status ? e.message : 'Erreur interne');
+  }
+}, { dossierDonnees: path.dirname(DB_FILE), nom: 'Location TECNITUB' });
+const server = SERVEUR.server;
+
+if (require.main === module) {
+  SERVEUR.surveiller();
+  server.listen(PORT, HOST, () => {
+    console.log(`Location TECNITUB : ${SERVEUR.etat.https ? 'https' : 'http'}://localhost:${PORT}  (administration : /admin, base : ${DB_FILE})`);
+    if (mdpInitial) console.log(`Mot de passe d'administration créé : ${mdpInitial}  (à changer avec LOCATION_ADMIN_PASSWORD)`);
+  });
+}
+module.exports = { server, db };

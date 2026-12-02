@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administration — TECNITUB Location</title>
+<link rel="icon" href="logo-tecnitub.png">
+<link rel="stylesheet" href="css/location.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin">
+<header class="entete">
+  <div class="entete-int">
+    <a href="./" class="marque"><img src="logo-tecnitub.png" alt="TECNITUB" class="logo"><span class="marque-sous">Location · administration</span></a>
+    <nav class="nav onglets" id="onglets" hidden>
+      <a href="#/jour" data-onglet="jour">Aujourd'hui</a>
+      <a href="#/reservations" data-onglet="reservations">Réservations</a>
+      <a href="#/planning" data-onglet="planning">Planning</a>
+      <a href="#/parc" data-onglet="parc">Parc</a>
+      <button class="btn-lien" type="button" id="deconnexion">Se déconnecter</button>
+    </nav>
+  </div>
+</header>
+<main id="app" tabindex="-1"></main>
+<div class="volet" id="volet" hidden><div class="volet-fond" data-fermer></div><div class="volet-corps" role="dialog" aria-modal="true" aria-labelledby="volet-titre" id="volet-corps"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="catalogue.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>
