@@ -12,6 +12,8 @@ const script = code => `<script>\n${code.replace(/<\/script/gi, '<\\/script')}\n
 const svg = f => `data:image/svg+xml;base64,${fs.readFileSync(path.join(ici, 'public', 'logo', f)).toString('base64')}`;
 const logo = svg('icone-tecniloc.svg');
 const avecLogo = s => s.replace(/(["'])logo\/([\w-]+\.svg)\1/g, (_, q, f) => `${q}${svg(f)}${q}`);
+// Photos fabricant intégrées en data: (référencées 'photos/<id>.jpg' dans catalogue.js)
+const avecPhotos = s => s.replace(/(["'])photos\/([\w-]+\.jpg)\1/g, (_, q, f) => `${q}data:image/jpeg;base64,${fs.readFileSync(path.join(ici, 'public', 'photos', f)).toString('base64')}${q}`);
 const corps = html => html.slice(html.indexOf('>', html.indexOf('<body')) + 1, html.indexOf('</body>')).replace(/<script src="[^"]+"><\/script>\s*/g, '').trim();
 
 const styleDemo = `
@@ -21,7 +23,7 @@ const styleDemo = `
 .toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }`;
 const bandeau = lien => `<div class="bandeau-demo"><span>Démonstration : les réservations restent sur cet appareil, rien n'est envoyé.</span>${lien}<button type="button" data-demo="reinitialiser">Remettre à zéro</button></div>`;
 const reinit = `document.addEventListener('click', e => { if (e.target.closest('[data-demo="reinitialiser"]')) { window.DemoLocation.reinitialiser(); try { ['tecnitub-location-panier', 'tecnitub-location-derniere', 'tecnitub-location-dates'].forEach(k => localStorage.removeItem(k)); } catch (er) {} location.reload(); } });`;
-const communs = [script(lire('catalogue.js')), script(lire('moteur.js')), script(lire('demo-backend.js')), script(reinit)];
+const communs = [script(avecPhotos(lire('catalogue.js'))), script(lire('moteur.js')), script(lire('demo-backend.js')), script(reinit)];
 
 // Site public (contenu seul : la page d'accueil de l'artefact reçoit son squelette HTML à la publication)
 const site = [

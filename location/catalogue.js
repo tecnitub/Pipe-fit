@@ -36,7 +36,7 @@
 
   const MATERIELS = [
     /* --- Sertissage --- */
-    { id: 'sertisseuse', cat: 'sertissage', picto: 'sertisseuse', nom: 'Sertisseuse à batterie REMS Akku-Press 22 V ACC', marque: 'REMS', ref: '576011 R220', parc: 2, valeur: 2384, jour: 50, poids: 3.3,
+    { id: 'sertisseuse', photo: 'photos/sertisseuse.jpg', cat: 'sertissage', picto: 'sertisseuse', nom: 'Sertisseuse à batterie REMS Akku-Press 22 V ACC', marque: 'REMS', ref: '576011 R220', parc: 2, valeur: 2384, jour: 50, poids: 3.3,
       fiche: 'https://www.rems.de/dl/10_cat/fra-BEL/sections/REMS-Akku-Press-22-V-ACC-fra-BEL.pdf', site: 'https://www.rems.de',
       resume: 'Sertisseuse radiale 32 kN, retour automatique, contrôle de la pression de sertissage.',
       plage: ['Raccords à sertir Ø 10 à 108 (110) mm, Ø ⅜ à 4"', 'Tous systèmes à sertir courants : cuivre, inox, acier, multicouche (avec la pince ou la boucle du profil du raccord)', 'Pinces REMS et pinces 32 kN d\'autres marques', 'Température de service de la batterie : −10 à +60 °C'],
@@ -66,7 +66,7 @@
       inclus: ['Coffret de rangement'], conso: [] },
 
     /* --- Coupe et préparation --- */
-    { id: 'cento', cat: 'preparation', picto: 'coupe-orbital', nom: 'Machine à couper les tubes REMS Cento Basic + 3 molettes', marque: 'REMS', ref: '845001 R220', parc: 1, valeur: 1905, jour: 45, poids: 16.8,
+    { id: 'cento', photo: 'photos/cento.jpg', cat: 'preparation', picto: 'coupe-orbital', nom: 'Machine à couper les tubes REMS Cento Basic + 3 molettes', marque: 'REMS', ref: '845001 R220', parc: 1, valeur: 1905, jour: 45, poids: 16.8,
       fiche: 'https://www.rems.de/dl/10_cat/fra-BEL/sections/REMS-Cento-fra-BEL.pdf', site: 'https://www.rems.de',
       resume: 'Coupe à angle droit, sans copeaux ni bavure extérieure, à sec : idéale pour le sertissage.',
       plage: ['Inox, acier électro-zingué, cuivre des systèmes à sertir : Ø 8 à 108 mm', 'Acier EN 10255 : DN 6 à 100 (Ø ⅛ à 4", 10 à 115 mm)', 'Fonte SML EN 877 : DN 50 à 100', 'Plastique SDR 11, paroi ≤ 10 mm : Ø 10 à 110 mm', 'Multicouche : Ø 10 à 110 mm', 'Tubes Ø 8 à 22 mm : en posant deux tronçons Ø 28 sur les rouleaux'],
@@ -144,7 +144,7 @@
       plage: ['Tubes PE de l\'ordre de Ø 63 à 250 mm selon modèle'],
       caracs: ['Châssis hydraulique, rabot électrique, miroir chauffant', GENERIQUE], inclus: ['Mâchoires de réduction', 'Rabot', 'Miroir'],
       conso: [{ nom: 'Lingettes de nettoyage du miroir', prix: 12, unite: 'boîte' }] },
-    { id: 'filiere', cat: 'assemblage', picto: 'filiere', nom: 'Filière électroportative Virax Phénix IV 230 V + 6 têtes', marque: 'Virax', ref: '137570', parc: 1, valeur: 1400, jour: 45, poids: 12,
+    { id: 'filiere', photo: 'photos/filiere.jpg', cat: 'assemblage', picto: 'filiere', nom: 'Filière électroportative Virax Phénix IV 230 V + 6 têtes', marque: 'Virax', ref: '137570', parc: 1, valeur: 1400, jour: 45, poids: 12,
       fiche: 'https://bati-avenue.com/media/akeneo_connector/media_files/F/R/FR___1375XX_PHENIX_IV_230V_87df.pdf', site: 'https://www.virax.com',
       resume: 'Filetage jusqu\'au 2" en continu, tête décalée pour fileter au ras des murs.',
       plage: ['Filetage BSPT Ø ¼" à 2"', 'Filetage NPT Ø ¼" à 2"', 'Têtes fournies : ½" – ¾" – 1" – 1¼" – 1½" – 2" (DN 15 à 50)', 'Têtes ¼" et ⅜" en option'],
@@ -152,7 +152,7 @@
       inclus: ['6 têtes ½" à 2"', 'Adaptateur pour têtes ¼" à 1¼"', 'Étau de blocage avec barre anti-couple'],
       conso: [{ nom: 'Huile de coupe minérale, bidon 1 L', prix: 14, unite: 'bidon' }, { nom: 'Huile de coupe, bidon 5 L', prix: 48, unite: 'bidon' },
         { nom: 'Pâte d\'étanchéité + filasse', prix: 9, unite: 'lot' }], usure: 'Peignes usés au-delà de l\'usure normale : facturés sur devis.' },
-    { id: 'cintreuse', cat: 'assemblage', picto: 'cintreuse', nom: 'Cintreuse hydraulique électrique Virax 2408, tube acier ⅜" à 2"', marque: 'Virax', ref: '240843', parc: 1, valeur: 4500, jour: 70, poids: 87,
+    { id: 'cintreuse', photo: 'photos/cintreuse.jpg', cat: 'assemblage', picto: 'cintreuse', nom: 'Cintreuse hydraulique électrique Virax 2408, tube acier ⅜" à 2"', marque: 'Virax', ref: '240843', parc: 1, valeur: 4500, jour: 70, poids: 87,
       fiche: 'https://www.richardson.fr/files/richardson/technical_document/0e5/1235372_2408_cintreuse_hydra.pdf', site: 'https://www.virax.com',
       resume: 'Cintrage des tubes gaz série moyenne et forte, sur chantier ou en préfabrication.',
       plage: ['Tubes acier (gaz) NF A 49-115 / EN 10255, séries moyenne et forte', 'Formes ⅜" – ½" – ¾" – 1" – 1¼" – 1½" – 2" (17,2 à 60,3 mm)', 'Angle de cintrage 0 à 90°'],
@@ -166,7 +166,7 @@
       conso: [{ nom: 'Lubrifiant pour joints de raccords rainurés', prix: 16, unite: 'pot' }] },
 
     /* --- Essais et contrôle --- */
-    { id: 'pompe-epreuve', cat: 'essais', picto: 'pompe-epreuve', nom: 'Pompe d\'épreuve électrique Virax 2620, 40 bar', marque: 'Virax', ref: '262070', parc: 2, valeur: 1300, jour: 30, poids: 18,
+    { id: 'pompe-epreuve', photo: 'photos/pompe-epreuve.jpg', cat: 'essais', picto: 'pompe-epreuve', nom: 'Pompe d\'épreuve électrique Virax 2620, 40 bar', marque: 'Virax', ref: '262070', parc: 2, valeur: 1300, jour: 30, poids: 18,
       fiche: 'https://medias.groupe-samse.fr/Fiche_technique/Fiche_technique_1127077.pdf', site: 'https://www.virax.com',
       resume: 'Essais d\'étanchéité des installations d\'eau : sanitaire, chauffage.',
       plage: ['Pression jusqu\'à 40 bar', 'Débit 6 L/min', 'Liquides : eau, eau glycolée (rinçage après usage)', 'Auto-aspirante jusqu\'à 1 m sans arrivée d\'eau'],
@@ -183,7 +183,7 @@
       plage: ['Canalisations de l\'ordre de Ø 40 à 150 mm', 'Câble de poussée environ 30 m'],
       caracs: ['Tête autonivelante, sonde de localisation', 'Enregistrement photo et vidéo', GENERIQUE], inclus: ['Écran', 'Clé USB', 'Patins de centrage'],
       conso: [{ nom: 'Remise en état de la tête (choc, casse)', prix: 0, unite: 'sur devis' }] },
-    { id: 'frigo', cat: 'essais', picto: 'frigo', nom: 'Appareil à congeler les tubes REMS Frigo 2 F-Zero + adaptateurs 2"', marque: 'REMS', ref: '131012 R220 + 131160 R', parc: 1, valeur: 2207, jour: 45, poids: 23,
+    { id: 'frigo', photo: 'photos/frigo.jpg', cat: 'essais', picto: 'frigo', nom: 'Appareil à congeler les tubes REMS Frigo 2 F-Zero + adaptateurs 2"', marque: 'REMS', ref: '131012 R220 + 131160 R', parc: 1, valeur: 2207, jour: 45, poids: 23,
       fiche: 'https://www.rems.de/dl/10_cat/fra-FRA/sections/REMS-Frigo-2-F-Zero-fra-FRA.pdf', site: 'https://www.rems.de',
       resume: 'Intervenir sans vidanger : bouchon de glace dans le tube en quelques minutes.',
       plage: ['Tubes acier, cuivre, plastique et multicouche Ø ⅛" à 2", Ø 10 à 60 mm', 'Têtes de congélation monoblocs Ø ¼" à 1" (15 à 35 mm) sans réduction', 'Adaptateurs fournis jusqu\'à 2" (54 – 60 mm)'],
@@ -220,7 +220,7 @@
       inclus: ['MP 210', 'Sonde à hélice Ø 100 SH100', 'Tube de Pitot', 'Sondes et tuyaux de pression', 'Mallette'],
       note: 'Page produit du fabricant non consultable automatiquement : caractéristiques détaillées (précision, plages exactes) à vérifier.',
       conso: [{ nom: 'Tuyau silicone de pression, 1 m', prix: 4, unite: 'mètre' }, { nom: 'Piles (jeu)', prix: 6, unite: 'jeu' }] },
-    { id: 'cones', cat: 'mesure', picto: 'cones', nom: 'Kit de cônes de débit Kimo Si-CONESKIT1 (Si-K25 + Si-K85)', marque: 'Kimo (Sauermann)', ref: '28113', parc: 1, valeur: 700, jour: 25, poids: 2.2, accessoireDe: 'valise-aeraulique',
+    { id: 'cones', photo: 'photos/cones.jpg', cat: 'mesure', picto: 'cones', nom: 'Kit de cônes de débit Kimo Si-CONESKIT1 (Si-K25 + Si-K85)', marque: 'Kimo (Sauermann)', ref: '28113', parc: 1, valeur: 700, jour: 25, poids: 2.2, accessoireDe: 'valise-aeraulique',
       fiche: 'https://chevrierinstruments.com/wp-content/uploads/2024/07/FT_KIMO-Cones_Vane_FR_02-07-24_0.pdf', site: 'https://fr.rs-online.com/web/b/kimo',
       resume: 'Débit d\'air direct aux bouches, conforme au protocole ventilation RE2020.',
       plage: ['Débit 10 à 400 m³/h, en soufflage et en extraction', 'Cône circulaire Si-K25 : Ø intérieur 260 mm', 'Cône rectangulaire Si-K85 : 350 × 350 mm intérieur', 'Pour anémomètres à hélice Ø 100 mm Kimo classes 110, 210 et 310', 'Conforme protocole ventilation RE2020 sur tout profil de bouche'],

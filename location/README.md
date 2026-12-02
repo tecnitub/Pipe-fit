@@ -85,6 +85,12 @@ Chaque matériel a une **fiche produit imprimable** (`#/fiche-produit/<id>`, bou
 page) : tarifs, plage d'utilisation, caractéristiques, contenu, accessoires à louer avec, consommables et options avec
 leurs prix, lien vers la fiche technique du fabricant. Impression A4 ou enregistrement PDF depuis le navigateur.
 
+**Photos** : `location/public/photos/<id>.jpg`, extraites des fiches techniques des fabricants (images des PDF,
+détourées sur fond blanc). Elles sont déclarées par le champ `photo` du matériel dans `catalogue.js` et remplacent le
+pictogramme sur la carte du catalogue, la page du matériel et la fiche produit (avec la mention de la source). Sans
+photo, le pictogramme reste affiché. Pour en ajouter une : déposer le JPEG (fond blanc, 800 px max) et renseigner
+`photo: 'photos/<id>.jpg'`. La démo intègre les photos directement dans la page.
+
 - Fiches relevées sur la documentation du fabricant : sertisseuse REMS Akku-Press 22 V ACC (et ses pinces), REMS Cento,
   REMS Frigo 2 F-Zero, Virax Phénix IV, Virax 2408, Virax 2620, cônes Kimo Si-CONESKIT1. Prix d'accessoires marqués ¹ :
   prix publics HT conseillés REMS.

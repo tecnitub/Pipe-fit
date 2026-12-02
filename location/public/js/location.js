@@ -92,11 +92,16 @@
     return { debut, fin };
   }
 
+  /* ---------- Visuels : photo du fabricant si disponible, sinon pictogramme ---------- */
+  const imgPhoto = m => `<img src="${esc(m.photo)}" alt="${esc(m.nom)}">`;
+  const visuel = m => m.photo ? `<span class="picto a-photo">${imgPhoto(m)}</span>` : `<span class="picto">${P.html(m.picto || m.id, m.nom)}</span>`;
+  const creditPhoto = m => m.photo ? `<p class="credit-photo">Photo : ${esc(m.marque)}, extraite de la fiche technique du fabricant.</p>` : '';
+
   /* ---------- Accueil ---------- */
   function carteMateriel(m, d) {
     const prix = d ? C.prixUnitaire(m, d.debut, d.fin) : null;
     return `<a class="carte" href="#/materiel/${m.id}">
-      <span class="picto">${P.html(m.picto || m.id, m.nom)}</span>
+      ${visuel(m)}
       <span class="carte-corps">
         <h3>${esc(m.nom)}</h3>
         <p>${esc(m.resume)}</p>
@@ -200,7 +205,7 @@
       <div class="fil"><a href="#/">Accueil</a> › <a href="#/catalogue?cat=${cat.id}">${esc(cat.nom)}</a> › ${esc(m.nom)}</div>
       <div class="fiche">
         <div>
-          <div class="fiche-visuel"><span class="picto">${P.html(m.picto || m.id, m.nom)}</span></div>
+          <div class="fiche-visuel">${visuel(m)}${creditPhoto(m)}</div>
           <h1>${esc(m.nom)}</h1>
           <p>${esc(m.resume)}</p>
           <p class="liens-fiche"><a class="btn btn-secondaire btn-petit" href="#/fiche-produit/${m.id}">📄 Fiche produit à imprimer</a>${m.fiche ? ` <a class="btn btn-lien" href="${esc(m.fiche)}" target="_blank" rel="noopener">Fiche technique du fabricant (PDF)</a>` : ''}</p>
@@ -356,7 +361,7 @@
       <article class="feuille">
         <header class="feuille-tete"><img src="logo/logo-tecniloc.svg" alt="Tecniloc" class="feuille-logo"><div class="discret">Fiche produit location<br>Édition du ${new Date().toLocaleDateString('fr-FR')}</div></header>
         <div class="feuille-titre">
-          <span class="picto">${P.html(m.picto || m.id, m.nom)}</span>
+          <div>${visuel(m)}${creditPhoto(m)}</div>
           <div><div class="discret">${esc(C.categorie(m.cat).nom)} · ${esc(m.marque)}${m.ref ? ` · réf. ${esc(m.ref)}` : ''}</div><h1>${esc(m.nom)}</h1><p>${esc(m.resume)}</p></div>
         </div>
         <h2>Tarifs de location HT</h2>
@@ -440,7 +445,7 @@
         try { C.controlerPeriode(l.debut, l.fin); p = C.prixUnitaire(m, l.debut, l.fin); } catch (e) { err = e.message; }
         const k = `${l.materiel}|${l.debut}|${l.fin}`;
         return `<div class="ligne-resa ${err || indispos.has(k) ? 'indispo' : ''}">
-          <a class="picto" href="#/materiel/${m.id}">${P.html(m.picto || m.id, m.nom)}</a>
+          <a class="picto${m.photo ? ' a-photo' : ''}" href="#/materiel/${m.id}">${m.photo ? imgPhoto(m) : P.html(m.picto || m.id, m.nom)}</a>
           <div><h3>${esc(m.nom)}</h3>
             <div class="discret">${plage(l.debut, l.fin)} · ${nbJours(l.debut, l.fin)}${p ? ` · ${esc(p.formule)}` : ''}</div>
             ${err ? `<div class="erreur">${esc(err)} : <a href="#/materiel/${m.id}">changer les dates</a></div>` : ''}
