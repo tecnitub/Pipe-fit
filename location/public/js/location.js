@@ -64,7 +64,7 @@
     const [page, arg] = chemin.split('/');
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === page || (page === 'materiel' && a.dataset.nav === 'catalogue')));
     document.getElementById('nav').classList.remove('ouvert');
-    const vues = { '': accueil, catalogue, materiel: fiche, panier: reserver, confirmation, suivi, comment, conditions };
+    const vues = { '': accueil, catalogue, materiel: fiche, 'fiche-produit': ficheProduit, panier: reserver, confirmation, suivi, comment, conditions };
     (vues[page] || accueil)(arg ? decodeURIComponent(arg) : '', params);
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
@@ -96,7 +96,7 @@
   function carteMateriel(m, d) {
     const prix = d ? C.prixUnitaire(m, d.debut, d.fin) : null;
     return `<a class="carte" href="#/materiel/${m.id}">
-      <span class="picto">${P.html(m.id, m.nom)}</span>
+      <span class="picto">${P.html(m.picto || m.id, m.nom)}</span>
       <span class="carte-corps">
         <h3>${esc(m.nom)}</h3>
         <p>${esc(m.resume)}</p>
@@ -107,12 +107,12 @@
   }
   function accueil() {
     document.title = 'Tecniloc — Matériel pour la tuyauterie et le génie climatique';
-    const vedettes = ['sertisseuse', 'nacelle', 'carotteuse', 'tig'].map(C.materiel);
+    const vedettes = ['sertisseuse', 'cento', 'frigo', 'chaufferie-150'].map(C.materiel);
     app.innerHTML = `
       <section class="hero"><div class="hero-int">
         <div>
           <h1>Louez le bon matériel, pour la bonne durée.</h1>
-          <p>Outillage de tuyauterie, soudage, élévation, perçage et essais : le parc de l'atelier TECNITUB, entretenu et contrôlé après chaque location. Voyez les disponibilités en direct et réservez en quelques minutes.</p>
+          <p>Sertissage, coupe, soudage, essais, mesure, levage et chaufferies mobiles : le parc de l'atelier TECNITUB, entretenu et contrôlé après chaque location. Voyez les disponibilités en direct et réservez en quelques minutes.</p>
           <ul class="hero-points"><li>Tarifs jour, week-end et semaine</li><li>Retrait à Davézieux ou livraison sur chantier</li><li>Confirmation par l'agence sous 2 h ouvrées</li></ul>
         </div>
         <form class="recherche" id="recherche">
@@ -200,9 +200,10 @@
       <div class="fil"><a href="#/">Accueil</a> › <a href="#/catalogue?cat=${cat.id}">${esc(cat.nom)}</a> › ${esc(m.nom)}</div>
       <div class="fiche">
         <div>
-          <div class="fiche-visuel"><span class="picto">${P.html(m.id, m.nom)}</span></div>
+          <div class="fiche-visuel"><span class="picto">${P.html(m.picto || m.id, m.nom)}</span></div>
           <h1>${esc(m.nom)}</h1>
           <p>${esc(m.resume)}</p>
+          <p class="liens-fiche"><a class="btn btn-secondaire btn-petit" href="#/fiche-produit/${m.id}">📄 Fiche produit à imprimer</a>${m.fiche ? ` <a class="btn btn-lien" href="${esc(m.fiche)}" target="_blank" rel="noopener">Fiche technique du fabricant (PDF)</a>` : ''}</p>
           <div class="tarifs">
             <div class="tarif"><small>Jour</small><strong class="num">${euros(m.jour)}</strong><small>HT</small></div>
             <div class="tarif"><small>Week-end</small><strong class="num">${euros(m.weekend)}</strong><small>ven. soir → lun. matin</small></div>
@@ -213,10 +214,7 @@
           ${m.caces ? `<div class="alerte">${esc(m.caces)}</div>` : ''}
           ${m.note ? `<div class="alerte info">${esc(m.note)}</div>` : ''}
           ${m.formation ? `<div class="alerte info">${esc(m.formation)}</div>` : ''}
-          <h2>Caractéristiques</h2>
-          <ul class="liste-caracs">${m.caracs.map(c => `<li>${esc(c)}</li>`).join('')}<li>Poids : ${m.poids >= 1000 ? `${(m.poids / 1000).toLocaleString('fr-FR')} t` : `${m.poids.toLocaleString('fr-FR')} kg`}</li></ul>
-          <h2>Fourni avec</h2>
-          <ul class="liste-caracs">${m.inclus.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
+          ${detailsTechniques(m)}
           ${m.porteEngin ? `<p class="discret">Livraison par camion porte-engin : supplément de ${euros(C.PORTE_ENGIN)} HT.</p>` : ''}
         </div>
         <aside class="resa" id="resa" aria-label="Réserver">
@@ -322,6 +320,64 @@
     chargerMois().then(periodeChangee);
   }
 
+
+  /* ---------- Fiche technique : plage, caractéristiques, contenu, consommables ---------- */
+  const poidsTexte = p => (p >= 1000 ? `${(p / 1000).toLocaleString('fr-FR')} t` : `${p.toLocaleString('fr-FR')} kg`);
+  function tableConso(m) {
+    if (!m.conso.length) return '<p class="discret">Aucun consommable : le matériel est rendu tel qu\'il a été remis.</p>';
+    const fab = m.conso.some(c => c.fab), indic = m.conso.some(c => !c.fab);
+    return `<div class="defile-x"><table class="tableau conso"><thead><tr><th>Désignation</th><th class="d">Prix HT</th></tr></thead><tbody>
+      ${m.conso.map(c => `<tr><td>${esc(c.nom)}${c.ref ? `<br><span class="discret">Réf. ${esc(c.ref)}</span>` : ''}</td><td class="d prix">${c.prix ? `${euros(c.prix)} / ${esc(c.unite)}` : esc(c.unite)}${c.fab ? ' <sup>¹</sup>' : ''}</td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="discret">${fab ? '¹ Prix public HT conseillé par le fabricant. ' : ''}${indic ? 'Autres prix : indicatifs, confirmés à la réservation. ' : ''}Consommables vendus à l'usage, accessoires optionnels loués à la journée.${m.usure ? ` ${esc(m.usure)}` : ''}</p>`;
+  }
+  function detailsTechniques(m) {
+    const parent = m.accessoireDe && C.materiel(m.accessoireDe);
+    const lies = C.MATERIELS.filter(x => x.accessoireDe === m.id);
+    return `
+      ${m.modeleAConfirmer ? `<div class="alerte info">Caractéristiques types de la catégorie (${esc(m.marque)}) : la marque et le modèle exacts vous sont indiqués à la réservation.</div>` : ''}
+      ${parent ? `<p class="discret">S'utilise avec : <a href="#/materiel/${parent.id}">${esc(parent.nom)}</a>.</p>` : ''}
+      <h2>Plage d'utilisation</h2>
+      <ul class="liste-caracs">${m.plage.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
+      <h2>Caractéristiques</h2>
+      <ul class="liste-caracs">${m.caracs.filter(c => !c.startsWith('Caractéristiques types')).map(c => `<li>${esc(c)}</li>`).join('')}<li>Poids : ${poidsTexte(m.poids)}</li>${m.ref ? `<li>Référence fabricant : ${esc(m.ref)}</li>` : ''}</ul>
+      <h2>Fourni avec</h2>
+      <ul class="liste-caracs">${m.inclus.length ? m.inclus.map(c => `<li>${esc(c)}</li>`).join('') : '<li>Matériel seul</li>'}</ul>
+      ${lies.length ? `<h2>Accessoires à louer avec</h2><ul class="liste-caracs">${lies.map(x => `<li><a href="#/materiel/${x.id}">${esc(x.nom)}</a> — ${euros(x.jour)} HT / jour</li>`).join('')}</ul>` : ''}
+      <h2>Consommables et options</h2>
+      ${tableConso(m)}`;
+  }
+  function ficheProduit(id) {
+    const m = C.materiel(id);
+    if (!m) { location.hash = '#/catalogue'; return; }
+    document.title = `Fiche produit — ${m.nom} — Tecniloc`;
+    app.innerHTML = `<div class="conteneur fiche-produit">
+      <div class="barre-fiche no-print"><a class="btn btn-lien" href="#/materiel/${m.id}">‹ Retour au matériel</a><button class="btn btn-primaire btn-petit" type="button" id="imprimer">Imprimer / enregistrer en PDF</button></div>
+      <article class="feuille">
+        <header class="feuille-tete"><img src="logo/logo-tecniloc.svg" alt="Tecniloc" class="feuille-logo"><div class="discret">Fiche produit location<br>Édition du ${new Date().toLocaleDateString('fr-FR')}</div></header>
+        <div class="feuille-titre">
+          <span class="picto">${P.html(m.picto || m.id, m.nom)}</span>
+          <div><div class="discret">${esc(C.categorie(m.cat).nom)} · ${esc(m.marque)}${m.ref ? ` · réf. ${esc(m.ref)}` : ''}</div><h1>${esc(m.nom)}</h1><p>${esc(m.resume)}</p></div>
+        </div>
+        <h2>Tarifs de location HT</h2>
+        <table class="tableau tarifs-fiche"><tbody>
+          <tr><td>Jour</td><td class="d num">${euros(m.jour)}</td></tr>
+          <tr><td>Week-end (ven. soir → lun. matin)</td><td class="d num">${euros(m.weekend)}</td></tr>
+          <tr><td>Semaine (7 jours)</td><td class="d num">${euros(m.semaine)}</td></tr>
+          <tr><td>Dès 4 semaines</td><td class="d num">−${C.REMISE_LONGUE.taux * 100} %</td></tr>
+          <tr><td>Caution (non encaissée)</td><td class="d num">${euros(m.caution)}</td></tr>
+          <tr><td>Garantie casse-vol (facultative)</td><td class="d">${C.ASSURANCE * 100} % du montant de la location</td></tr>
+        </tbody></table>
+        ${m.caces ? `<div class="alerte">${esc(m.caces)}</div>` : ''}${m.note ? `<div class="alerte info">${esc(m.note)}</div>` : ''}${m.formation ? `<div class="alerte info">${esc(m.formation)}</div>` : ''}
+        ${detailsTechniques(m)}
+        <footer class="feuille-pied">${m.fiche ? `Fiche technique du fabricant : <a href="${esc(m.fiche)}" target="_blank" rel="noopener">${esc(m.fiche.replace(/^https?:\/\//, '').slice(0, 70))}…</a><br>` : ''}
+          Tecniloc · un service de TECNITUB SARL · 251 rue du Ruisseau d'Aumas, 07430 Davézieux · 04 75 32 42 31 · Prix hors taxes, susceptibles d'évoluer.</footer>
+      </article>
+      <p class="no-print"><a class="btn btn-primaire" href="#/materiel/${m.id}">Réserver ce matériel</a></p>
+    </div>`;
+    document.getElementById('imprimer').addEventListener('click', () => window.print());
+  }
+
   /* ---------- Réservation ---------- */
   function reserver() {
     document.title = 'Ma réservation — Tecniloc';
@@ -384,7 +440,7 @@
         try { C.controlerPeriode(l.debut, l.fin); p = C.prixUnitaire(m, l.debut, l.fin); } catch (e) { err = e.message; }
         const k = `${l.materiel}|${l.debut}|${l.fin}`;
         return `<div class="ligne-resa ${err || indispos.has(k) ? 'indispo' : ''}">
-          <a class="picto" href="#/materiel/${m.id}">${P.html(m.id, m.nom)}</a>
+          <a class="picto" href="#/materiel/${m.id}">${P.html(m.picto || m.id, m.nom)}</a>
           <div><h3>${esc(m.nom)}</h3>
             <div class="discret">${plage(l.debut, l.fin)} · ${nbJours(l.debut, l.fin)}${p ? ` · ${esc(p.formule)}` : ''}</div>
             ${err ? `<div class="erreur">${esc(err)} : <a href="#/materiel/${m.id}">changer les dates</a></div>` : ''}
@@ -532,11 +588,11 @@
       <p><strong>Week-end</strong> : retrait le vendredi après 16 h (ou le samedi matin), retour le lundi avant 9 h. Le forfait s'applique automatiquement quand vos dates vont du vendredi ou samedi au dimanche ou lundi.</p>
       <p><strong>Semaine</strong> : 7 jours consécutifs. Au-delà, chaque semaine complète est au tarif semaine et les jours restants au tarif jour, sans jamais dépasser le prix d'une semaine. Dès 4 semaines, −${C.REMISE_LONGUE.taux * 100} % sur l'ensemble.</p>
       <h2>Livraison sur chantier</h2>
-      <p>${C.LIVRAISONS.filter(z => z.prix).map(z => `${esc(z.nom)} : ${euros(z.prix)} HT`).join(' ; ')}, aller et retour compris. Supplément porte-engin pour les nacelles : ${euros(C.PORTE_ENGIN)} HT.</p>
+      <p>${C.LIVRAISONS.filter(z => z.prix).map(z => `${esc(z.nom)} : ${euros(z.prix)} HT`).join(' ; ')}, aller et retour compris. Supplément porte-engin pour les engins lourds (portique, gerbeur, chaufferies…) : ${euros(C.PORTE_ENGIN)} HT.</p>
       <h2>Caution et assurance</h2>
       <p>Une caution est demandée au retrait (empreinte bancaire ou chèque) ; elle n'est pas encaissée et vous est rendue au retour du matériel en bon état. Avec la <strong>garantie casse-vol</strong> (${C.ASSURANCE * 100} % du montant de la location), votre franchise en cas de casse ou de vol est limitée à 10 % de la valeur à neuf. Sans elle, apportez l'attestation de votre assurance.</p>
       <h2>Au retrait</h2>
-      <p>Pièce d'identité, et pour certains matériels une autorisation de conduite (CACES R486 pour les nacelles) ou l'attestation de capacité fluides frigorigènes. Le matériel est contrôlé devant vous et sa prise en main vous est expliquée.</p>
+      <p>Pièce d'identité, et pour certains matériels une autorisation de conduite (CACES R485 pour le gerbeur) ou l'attestation de capacité fluides frigorigènes. Le matériel est contrôlé devant vous et sa prise en main vous est expliquée.</p>
       <h2>Prolonger, annuler</h2>
       <p>Prolongation sur simple appel, selon les disponibilités. Annulation gratuite en ligne jusqu'à la veille du retrait (rubrique « Ma réservation »).</p>
       <p><a class="btn btn-primaire" href="#/catalogue">Voir le matériel</a></p></div>`;

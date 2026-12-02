@@ -33,7 +33,7 @@ const site = [
   avecLogo(corps(lire('public/index.html'))),
   ...communs,
   script(lire('public/js/pictos.js')),
-  script(lire('public/js/location.js')),
+  script(avecLogo(lire('public/js/location.js'))),
 ].join('\n');
 
 // Administration : document complet (servi tel quel à côté du site)

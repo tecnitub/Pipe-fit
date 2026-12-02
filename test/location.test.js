@@ -25,12 +25,12 @@ const client = { nom: 'Test', email: 'test@exemple.fr', tel: '06 00 00 00 00' };
 
 test('tarifs : jour, plafond semaine, forfait week-end, longue durée', () => {
   const m = C.materiel('sertisseuse'), l = lundi();
-  assert.strictEqual(C.prixUnitaire(m, l, C.ajouterJours(l, 2)).montant, 3 * 45);
-  assert.strictEqual(C.prixUnitaire(m, l, C.ajouterJours(l, 5)).montant, 180); // 6 j × 45 = 270 plafonné à la semaine
-  assert.strictEqual(C.prixUnitaire(m, l, C.ajouterJours(l, 8)).montant, 180 + 90);
+  assert.strictEqual(C.prixUnitaire(m, l, C.ajouterJours(l, 2)).montant, 3 * 50);
+  assert.strictEqual(C.prixUnitaire(m, l, C.ajouterJours(l, 5)).montant, 200); // 6 j × 50 = 300 plafonné à la semaine (4 jours)
+  assert.strictEqual(C.prixUnitaire(m, l, C.ajouterJours(l, 8)).montant, 200 + 100);
   const vendredi = C.ajouterJours(l, 4);
   assert.strictEqual(C.prixUnitaire(m, vendredi, C.ajouterJours(vendredi, 3)).formule, 'Forfait week-end');
-  assert.strictEqual(C.prixUnitaire(m, l, C.ajouterJours(l, 27)).montant, 4 * 180 * 0.9);
+  assert.strictEqual(C.prixUnitaire(m, l, C.ajouterJours(l, 27)).montant, 4 * 200 * 0.9);
 });
 
 test('réservation : prix recalculé, dernière unité protégée, suivi et annulation', async () => {
@@ -38,7 +38,7 @@ test('réservation : prix recalculé, dernière unité protégée, suivi et annu
   const corps = { lignes: [{ materiel: 'rainureuse', qte: 1, debut: l, fin }], assurance: true, cgl: true, livraison: { zone: 'agence' }, client, montant: 1 };
   const r1 = await json('/api/reservations', corps);
   assert.strictEqual(r1.status, 201);
-  assert.strictEqual(r1.body.ht, 198); // 3 j × 60 € + 10 % de garantie
+  assert.strictEqual(r1.body.ht, 165); // 3 j × 50 € + 10 % de garantie
   const r2 = await json('/api/reservations', { ...corps, lignes: [{ materiel: 'rainureuse', qte: 1, debut: fin, fin: C.ajouterJours(fin, 1) }] });
   assert.strictEqual(r2.status, 409);
   const d = await json(`/api/disponibilites?materiel=rainureuse&debut=${l}&fin=${fin}`);
@@ -49,13 +49,25 @@ test('réservation : prix recalculé, dernière unité protégée, suivi et annu
   assert.strictEqual((await json('/api/reservations', { ...corps, lignes: [{ materiel: 'rainureuse', qte: 1, debut: fin, fin }] })).status, 201);
 });
 
+test('catalogue : 51 matériels du fichier, chaufferies livrées obligatoirement', () => {
+  assert.strictEqual(C.MATERIELS.length, 51);
+  assert.strictEqual(C.MATERIELS.reduce((s, m) => s + m.parc, 0), 63);
+  const l = lundi();
+  assert.throws(() => C.totaliser([{ materiel: 'chaufferie-50', qte: 1, debut: l, fin: l }], { livraison: 'agence' }), /livraison/);
+  assert.ok(C.totaliser([{ materiel: 'chaufferie-50', qte: 1, debut: l, fin: l }], { livraison: 'z1' }).porteEngin > 0);
+  for (const m of C.MATERIELS) {
+    assert.ok(m.plage.length && m.resume && m.jour > 0 && m.caution >= 100, m.id);
+    if (m.accessoireDe) assert.ok(C.materiel(m.accessoireDe), m.id);
+  }
+});
+
 test('réservation refusée : dates passées, sans assurance ni attestation, livraison sans adresse', async () => {
   const l = lundi();
-  const ok = { lignes: [{ materiel: 'perforateur', qte: 1, debut: l, fin: l }], assurance: true, cgl: true, livraison: { zone: 'agence' }, client };
-  assert.strictEqual((await json('/api/reservations', { ...ok, lignes: [{ materiel: 'perforateur', qte: 1, debut: C.aujourdhui(), fin: l }] })).status, 400);
+  const ok = { lignes: [{ materiel: 'cric', qte: 1, debut: l, fin: l }], assurance: true, cgl: true, livraison: { zone: 'agence' }, client };
+  assert.strictEqual((await json('/api/reservations', { ...ok, lignes: [{ materiel: 'cric', qte: 1, debut: C.aujourdhui(), fin: l }] })).status, 400);
   assert.strictEqual((await json('/api/reservations', { ...ok, assurance: false })).status, 400);
   assert.strictEqual((await json('/api/reservations', { ...ok, livraison: { zone: 'z1' } })).status, 400);
-  assert.strictEqual((await json('/api/reservations', { ...ok, lignes: [{ materiel: 'perforateur', qte: 9, debut: l, fin: l }] })).status, 400);
+  assert.strictEqual((await json('/api/reservations', { ...ok, lignes: [{ materiel: 'cric', qte: 9, debut: l, fin: l }] })).status, 400);
 });
 
 test('administration : connexion, statut, prolongation, immobilisation', async () => {

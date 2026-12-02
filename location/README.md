@@ -1,6 +1,6 @@
 # Tecniloc — site de location de matériel (TECNITUB)
 
-Site public de location de matériel (outillage de tuyauterie, soudage, élévation, perçage, essais, énergie) avec
+Site public de location de matériel (sertissage, coupe, soudage, assemblage, essais, mesure, froid, levage, chaufferies mobiles) avec
 disponibilités en direct, et administration de l'agence (réservations, départs et retours, planning du parc,
 immobilisations).
 
@@ -29,7 +29,7 @@ une seule fois dans la console.
   demandées (CACES…), **calendrier des disponibilités** (libre / peu d'unités / complet), choix des dates au calendrier,
   quantité et prix calculé en direct.
 - **Réservation** : plusieurs matériels avec des dates différentes, retrait à l'agence ou livraison par zone
-  (supplément porte-engin pour la nacelle), garantie casse-vol (10 %) ou attestation d'assurance, coordonnées,
+  (supplément porte-engin pour les engins lourds, livraison obligatoire pour les chaufferies), garantie casse-vol (10 %) ou attestation d'assurance, coordonnées,
   conditions générales. Aucun paiement en ligne : la demande bloque le matériel, l'agence confirme.
 - **Ma réservation** : suivi par numéro + e-mail, historique, annulation en ligne jusqu'à la veille du retrait.
 
@@ -73,3 +73,21 @@ Fichiers dans `location/public/logo/` :
 Couleurs : bleu marine `#1F3864` et orange `#E0701B` (celles de TECNITUB). Police : Inter Display ExtraBold, en tracés
 (aucune police à installer). Le pictogramme est un « T » dessiné en tuyauterie : barre à brides et jambe coudée.
 Les SVG se régénèrent avec `python3 location/outils/logo.py location/public/logo` (paquet `fonttools`, police Inter).
+
+## Parc et fiches produit
+
+Le parc reprend le fichier « Materiel_location_liens_achat.xlsx » (51 matériels, 63 unités, 9 catégories) :
+quantité, valeur d'achat et tarif jour. Week-end = 1,5 jour, semaine = 4 jours, caution = 30 % de la valeur
+(arrondie, 100 € au moins). Tout se règle matériel par matériel dans `location/catalogue.js` (`jour`, `weekend`,
+`semaine`, `caution` peuvent être fixés à la main).
+
+Chaque matériel a une **fiche produit imprimable** (`#/fiche-produit/<id>`, bouton « Fiche produit à imprimer » sur sa
+page) : tarifs, plage d'utilisation, caractéristiques, contenu, accessoires à louer avec, consommables et options avec
+leurs prix, lien vers la fiche technique du fabricant. Impression A4 ou enregistrement PDF depuis le navigateur.
+
+- Fiches relevées sur la documentation du fabricant : sertisseuse REMS Akku-Press 22 V ACC (et ses pinces), REMS Cento,
+  REMS Frigo 2 F-Zero, Virax Phénix IV, Virax 2408, Virax 2620, cônes Kimo Si-CONESKIT1. Prix d'accessoires marqués ¹ :
+  prix publics HT conseillés REMS.
+- Autres matériels (`modeleAConfirmer`) : caractéristiques types de la catégorie, en attendant le choix du modèle acheté.
+  Les prix de consommables non marqués ¹ sont indicatifs.
+- Chaufferies mobiles : livraison et mise en service par l'agence obligatoires (`livraisonObligatoire`).

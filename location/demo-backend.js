@@ -24,19 +24,19 @@
     return {
       reservations: [
         faire(`LOC-${an}-0001`, 'sortie', 6, { societe: 'Exemple — Thermique Ardèche', nom: 'Client exemple', email: 'exemple@exemple.fr', tel: '04 00 00 00 01' },
-          [{ materiel: 'nacelle', qte: 1, debut: j(-4), fin: j(0) }, { materiel: 'perforateur', qte: 2, debut: j(-4), fin: j(0) }],
+          [{ materiel: 'chaufferie-150', qte: 1, debut: j(-4), fin: j(0) }, { materiel: 'palan', qte: 2, debut: j(-4), fin: j(0) }],
           { zone: 'z2', adresse: '12 avenue de l\'Exemple', cp: '07100', ville: 'Annonay', contact: 'Chef de chantier exemple' }, { chantier: 'Exemple — Collège' }),
         faire(`LOC-${an}-0002`, 'confirmee', 3, { societe: 'Exemple — Plomberie du Haut-Vivarais', nom: 'Client exemple', email: 'exemple@exemple.fr', tel: '04 00 00 00 02' },
           [{ materiel: 'sertisseuse', qte: 2, debut: j(0), fin: j(4) }], { zone: 'agence' }),
         faire(`LOC-${an}-0003`, 'demande', 0.2, { societe: '', nom: 'Particulier exemple', email: 'exemple@exemple.fr', tel: '06 00 00 00 03' },
-          [{ materiel: 'carotteuse', qte: 1, debut: j(2), fin: j(3) }], { zone: 'agence' }, { message: 'Exemple : trois carottages Ø 110 dans une dalle de 20 cm.' }),
+          [{ materiel: 'frigo', qte: 1, debut: j(2), fin: j(3) }], { zone: 'agence' }, { message: 'Exemple : intervention sur une vanne 1½" sans vidanger le réseau.' }),
         faire(`LOC-${an}-0004`, 'sortie', 10, { societe: 'Exemple — Froid Service', nom: 'Client exemple', email: 'exemple@exemple.fr', tel: '04 00 00 00 04' },
           [{ materiel: 'recuperation', qte: 1, debut: j(-9), fin: j(-1) }], { zone: 'agence' }),
         faire(`LOC-${an}-0005`, 'confirmee', 2, { societe: 'Exemple — Inox Process', nom: 'Client exemple', email: 'exemple@exemple.fr', tel: '04 00 00 00 05' },
-          [{ materiel: 'orbital', qte: 1, debut: j(1), fin: j(14) }, { materiel: 'coupe-orbital', qte: 1, debut: j(1), fin: j(14) }],
+          [{ materiel: 'orbital', qte: 1, debut: j(1), fin: j(14) }, { materiel: 'chanfreineuse', qte: 1, debut: j(1), fin: j(14) }],
           { zone: 'z3', adresse: '3 rue de l\'Exemple', cp: '26000', ville: 'Valence' }),
       ],
-      blocages: [{ id: 'exemple-vgp', materiel: 'nacelle', qte: 1, debut: j(5), fin: j(7), motif: 'Vérification générale périodique (exemple)' }],
+      blocages: [{ id: 'exemple-vgp', materiel: 'gerbeur', qte: 1, debut: j(5), fin: j(7), motif: 'Vérification générale périodique (exemple)' }],
       session: false,
     };
   }
