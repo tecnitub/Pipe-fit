@@ -89,7 +89,7 @@ leurs prix, lien vers la fiche technique du fabricant. Impression A4 ou enregist
 détourées sur fond blanc). Elles sont déclarées par le champ `photo` du matériel dans `catalogue.js` et remplacent le
 pictogramme sur la carte du catalogue, la page du matériel et la fiche produit (avec la mention de la source). Sans
 photo, le pictogramme reste affiché. Pour en ajouter une : déposer le JPEG (fond blanc, 800 px max) et renseigner
-`photo: 'photos/<id>.jpg'`. La démo intègre les photos directement dans la page.
+`photo: 'photos/<id>.jpg'`. Une galerie de photos complémentaires (`galerie: [{ src, legende }]`) s'affiche sous la fiche : c'est le cas des machines de coupe Axxair (8 photos du catalogue). La démo intègre les photos directement dans la page.
 
 - Fiches relevées sur la documentation du fabricant : sertisseuse REMS Akku-Press 22 V ACC (et ses pinces), REMS Cento,
   REMS Frigo 2 F-Zero, Virax Phénix IV, Virax 2408, Virax 2620, cônes Kimo Si-CONESKIT1, coupe orbitale Axxair 222 et 322. Prix d'accessoires marqués ¹ :

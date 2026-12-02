@@ -134,6 +134,12 @@ textarea { min-height: 80px; resize: vertical; }
 .picto.a-photo img { width: 100%; height: 100%; object-fit: contain; display: block; padding: 6px; box-sizing: border-box; }
 .carte .picto.a-photo { box-shadow: none; border-bottom: 1px solid var(--ligne); padding: 10px 0; }
 .fiche-visuel .picto.a-photo { aspect-ratio: 16 / 10; padding: 12px 0; }
+.galerie { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.galerie figure { margin: 0; }
+.galerie a { display: block; aspect-ratio: 4 / 3; border: 1px solid var(--ligne); border-radius: 8px; overflow: hidden; background: #fff; }
+.galerie img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.galerie figcaption { font-size: .78rem; color: var(--texte-doux); margin-top: 4px; line-height: 1.3; }
+@media print { .galerie { grid-template-columns: repeat(4, 1fr); } .galerie-bloc { break-inside: avoid; } }
 .credit-photo { font-size: .74rem; color: var(--texte-doux); margin: 6px 0 0; }
 .tarifs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0; }
 .tarif { border: 1px solid var(--ligne); border-radius: var(--rayon); padding: 12px; text-align: center; }

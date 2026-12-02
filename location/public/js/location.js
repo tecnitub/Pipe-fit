@@ -95,6 +95,9 @@
   /* ---------- Visuels : photo du fabricant si disponible, sinon pictogramme ---------- */
   const imgPhoto = m => `<img src="${esc(m.photo)}" alt="${esc(m.nom)}">`;
   const visuel = m => m.photo ? `<span class="picto a-photo">${imgPhoto(m)}</span>` : `<span class="picto">${P.html(m.picto || m.id, m.nom)}</span>`;
+  const galerie = m => m.galerie && m.galerie.length ? `<section class="galerie-bloc"><h2>Photos du fabricant</h2>
+      <div class="galerie">${m.galerie.map(g => `<figure><a href="${esc(g.src)}" target="_blank" rel="noopener"><img src="${esc(g.src)}" alt="${esc(g.legende)}"></a><figcaption>${esc(g.legende)}</figcaption></figure>`).join('')}</div>
+      <p class="credit-photo">Photos : ${esc(m.marque)}, extraites de la documentation du fabricant.</p></section>` : '';
   const creditPhoto = m => m.photo ? `<p class="credit-photo">Photo : ${esc(m.marque)}${m.photoNote ? ` (${esc(m.photoNote)})` : ''}, extraite de la fiche technique du fabricant.</p>` : '';
 
   /* ---------- Accueil ---------- */
@@ -220,6 +223,7 @@
           ${m.note ? `<div class="alerte info">${esc(m.note)}</div>` : ''}
           ${m.formation ? `<div class="alerte info">${esc(m.formation)}</div>` : ''}
           ${detailsTechniques(m)}
+          ${galerie(m)}
           ${m.porteEngin ? `<p class="discret">Livraison par camion porte-engin : supplément de ${euros(C.PORTE_ENGIN)} HT.</p>` : ''}
         </div>
         <aside class="resa" id="resa" aria-label="Réserver">
@@ -375,6 +379,7 @@
         </tbody></table>
         ${m.caces ? `<div class="alerte">${esc(m.caces)}</div>` : ''}${m.note ? `<div class="alerte info">${esc(m.note)}</div>` : ''}${m.formation ? `<div class="alerte info">${esc(m.formation)}</div>` : ''}
         ${detailsTechniques(m)}
+        ${galerie(m)}
         <footer class="feuille-pied">${m.fiche ? `Fiche technique du fabricant : <a href="${esc(m.fiche)}" target="_blank" rel="noopener">${esc(m.fiche.replace(/^https?:\/\//, '').slice(0, 70))}…</a><br>` : ''}
           Tecniloc · un service de TECNITUB SARL · 251 rue du Ruisseau d'Aumas, 07430 Davézieux · 04 75 32 42 31 · Prix hors taxes, susceptibles d'évoluer.</footer>
       </article>

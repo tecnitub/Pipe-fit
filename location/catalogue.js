@@ -34,6 +34,18 @@
   const VGP = 'Matériel de levage : vérification générale périodique à jour, rapport fourni.';
   const GENERIQUE = 'Caractéristiques types de la catégorie : marque et modèle exacts indiqués à la réservation.';
 
+  // Photos du catalogue Axxair (coupe orbitale 122 à 322), communes aux machines 222 et 322
+  const GALERIE_AXXAIR = [
+    { src: 'photos/axxair-atelier.jpg', legende: 'Machine en place sur son support, en atelier' },
+    { src: 'photos/axxair-serrage.jpg', legende: 'Mise en place du tube : serrage concentrique' },
+    { src: 'photos/axxair-coupe.jpg', legende: 'Coupe d\'équerre, sans déformation ni bavure' },
+    { src: 'photos/axxair-mors.jpg', legende: 'Mors de serrage en inox' },
+    { src: 'photos/axxair-lame.jpg', legende: 'Lame au plus près des mors : moins de vibrations' },
+    { src: 'photos/axxair-arriere.jpg', legende: 'Arrière fermé : aucune pièce tournante apparente' },
+    { src: 'photos/axxair-valise.jpg', legende: 'Moteur livré en valise avec son outillage' },
+    { src: 'photos/axxair-caisse.jpg', legende: 'Caisse bois de transport' },
+  ];
+
   const MATERIELS = [
     /* --- Sertissage --- */
     { id: 'sertisseuse', photo: 'photos/sertisseuse.jpg', cat: 'sertissage', picto: 'sertisseuse', nom: 'Sertisseuse à batterie REMS Akku-Press 22 V ACC', marque: 'REMS', ref: '576011 R220', parc: 2, valeur: 2384, jour: 50, poids: 3.3,
@@ -79,7 +91,7 @@
         { nom: 'Ébavureur intérieur REG 28-108, location', ref: '113840 R', prix: 8, unite: 'jour' },
         { nom: 'Appareil de marquage de profondeur d\'emboîtement, location', ref: '845530 R', prix: 4, unite: 'jour' }],
       usure: 'Molette rendue usée ou cassée : facturée au prix ci-dessous.' },
-    { id: 'coupe-orbitale-222', photo: 'photos/coupe-orbitale-222.jpg', photoNote: 'gamme 122 à 322, modèle 172 représenté', cat: 'preparation', picto: 'coupe-orbital', nom: 'Machine de coupe orbitale Axxair 222, tubes jusqu\'à Ø 219 (DN 200)', marque: 'Axxair', ref: '222FS29', parc: 1, valeur: 9500, jour: 110, poids: 59,
+    { id: 'coupe-orbitale-222', photo: 'photos/axxair-machine.jpg', galerie: GALERIE_AXXAIR, photoNote: 'gamme 122 à 322, modèle 172 représenté', cat: 'preparation', picto: 'coupe-orbital', nom: 'Machine de coupe orbitale Axxair 222, tubes jusqu\'à Ø 219 (DN 200)', marque: 'Axxair', ref: '222FS29', parc: 1, valeur: 9500, jour: 110, poids: 59,
       fiche: 'fiches/axxair-coupe-orbitale.pdf', site: 'https://www.axxair.com',
       resume: 'Coupe orbitale à froid par lame scie tournant autour du tube : coupe d\'équerre sans déformation, prête à souder (inox fine paroi, acier).',
       plage: ['Ouverture avec mors de base : Ø 128 à 228 mm', 'Ouverture avec mors supplémentaires (fournis) : Ø 55 à 155 mm', 'Épaisseur coupée : jusqu\'à 5 mm selon la matière', 'Inox, acier, tubes fine paroi'],
@@ -90,7 +102,7 @@
         { nom: 'Graisse pour serrage (cartouche)', prix: 12, unite: 'pièce' }],
       usure: 'Lame rendue émoussée ou cassée : facturée au prix ci-dessous.',
       note: 'Machine de 59 kg : prévoir deux personnes ou un moyen de levage pour la mise en place.' },
-    { id: 'coupe-orbitale-322', photo: 'photos/coupe-orbitale-322.jpg', photoNote: 'gamme 122 à 322, modèle 172 représenté', cat: 'preparation', picto: 'coupe-orbital', nom: 'Machine de coupe orbitale Axxair 322, tubes jusqu\'à Ø 323 (DN 300)', marque: 'Axxair', ref: '322FS29', parc: 1, valeur: 12500, jour: 140, poids: 71,
+    { id: 'coupe-orbitale-322', photo: 'photos/axxair-machine.jpg', galerie: GALERIE_AXXAIR, photoNote: 'gamme 122 à 322, modèle 172 représenté', cat: 'preparation', picto: 'coupe-orbital', nom: 'Machine de coupe orbitale Axxair 322, tubes jusqu\'à Ø 323 (DN 300)', marque: 'Axxair', ref: '322FS29', parc: 1, valeur: 12500, jour: 140, poids: 71,
       fiche: 'fiches/axxair-coupe-orbitale.pdf', site: 'https://www.axxair.com',
       resume: 'Coupe orbitale à froid par lame scie tournant autour du tube : coupe d\'équerre sans déformation, prête à souder (inox fine paroi, acier).',
       plage: ['Ouverture avec mors de base : Ø 230 à 328 mm', 'Ouverture avec mors supplémentaires (fournis) : Ø 141 à 239 mm', 'Épaisseur coupée : jusqu\'à 5 mm selon la matière', 'Inox, acier, tubes fine paroi'],
