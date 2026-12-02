@@ -1,4 +1,4 @@
-"""Génère les logos Tecnologie (SVG, texte vectorisé avec Inter Display, licence OFL)."""
+"""Génère les logos Tecniloc (SVG, texte vectorisé avec Inter Display, licence OFL)."""
 import sys, os
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -40,12 +40,12 @@ def icone(fond, tube, coude, x=0, y=0, s=1.0):
 
 
 def logo(fichier, c1, c2, c3, fond_icone, tube, coude, fond=None):
-    d1, l1 = texte('Tecno', 'InterDisplay-ExtraBold.otf', 46, 82, 42, -0.02)
-    d2, l2 = texte('logie', 'InterDisplay-ExtraBold.otf', 46, 82 + l1 + 0.5, 42, -0.02)
+    d1, l1 = texte('Tecni', 'InterDisplay-ExtraBold.otf', 46, 82, 42, -0.02)
+    d2, l2 = texte('loc', 'InterDisplay-ExtraBold.otf', 46, 82 + l1 + 0.5, 42, -0.02)
     d3, l3 = texte('LOCATION DE MATÉRIEL', 'InterDisplay-SemiBold.otf', 10.5, 84, 60, 0.16)
     largeur = round(max(82 + l1 + l2, 84 + l3) + 4)
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} 64" width="{largeur * 2}" height="128" role="img" aria-label="Tecnologie, location de matériel">'
-           f'<title>Tecnologie — location de matériel</title>'
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {largeur} 64" width="{largeur * 2}" height="128" role="img" aria-label="Tecniloc, location de matériel">'
+           f'<title>Tecniloc — location de matériel</title>'
            + (f'<rect width="{largeur}" height="64" fill="{fond}"/>' if fond else '')
            + icone(fond_icone, tube, coude)
            + f'<path d="{d1}" fill="{c1}"/><path d="{d2}" fill="{c2}"/><path d="{d3}" fill="{c3}"/></svg>')
@@ -53,9 +53,9 @@ def logo(fichier, c1, c2, c3, fond_icone, tube, coude, fond=None):
     return largeur
 
 
-logo('logo-tecnologie.svg', MARINE, ACCENT, GRIS, MARINE, '#FFFFFF', ACCENT)
-logo('logo-tecnologie-blanc.svg', '#FFFFFF', '#FF9A4D', '#C9D3E3', '#FFFFFF', MARINE, ACCENT)
-for nom, fond, tube in [('icone-tecnologie.svg', MARINE, '#FFFFFF'), ('icone-tecnologie-blanc.svg', '#FFFFFF', MARINE)]:
+logo('logo-tecniloc.svg', MARINE, ACCENT, GRIS, MARINE, '#FFFFFF', ACCENT)
+logo('logo-tecniloc-blanc.svg', '#FFFFFF', '#FF9A4D', '#C9D3E3', '#FFFFFF', MARINE, ACCENT)
+for nom, fond, tube in [('icone-tecniloc.svg', MARINE, '#FFFFFF'), ('icone-tecniloc-blanc.svg', '#FFFFFF', MARINE)]:
     open(os.path.join(OUT, nom), 'w').write(
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-label="Tecnologie"><title>Tecnologie</title>{icone(fond, tube, ACCENT)}</svg>')
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" role="img" aria-label="Tecniloc"><title>Tecniloc</title>{icone(fond, tube, ACCENT)}</svg>')
 print('ok')

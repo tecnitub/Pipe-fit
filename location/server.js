@@ -196,13 +196,13 @@ const SERVEUR = HS.creerServeur(async (req, res) => {
     if (!e.status) console.error(e);
     if (!res.headersSent) fail(res, e.status || 500, e.status ? e.message : 'Erreur interne');
   }
-}, { dossierDonnees: path.dirname(DB_FILE), nom: 'Tecnologie' });
+}, { dossierDonnees: path.dirname(DB_FILE), nom: 'Tecniloc' });
 const server = SERVEUR.server;
 
 if (require.main === module) {
   SERVEUR.surveiller();
   server.listen(PORT, HOST, () => {
-    console.log(`Tecnologie (location) : ${SERVEUR.etat.https ? 'https' : 'http'}://localhost:${PORT}  (administration : /admin, base : ${DB_FILE})`);
+    console.log(`Tecniloc (location) : ${SERVEUR.etat.https ? 'https' : 'http'}://localhost:${PORT}  (administration : /admin, base : ${DB_FILE})`);
     if (mdpInitial) console.log(`Mot de passe d'administration créé : ${mdpInitial}  (à changer avec LOCATION_ADMIN_PASSWORD)`);
   });
 }

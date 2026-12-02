@@ -1,4 +1,4 @@
-// Tecnologie (location de matériel TECNITUB) : site public (accueil, catalogue, fiche avec calendrier des disponibilités, réservation, suivi).
+// Tecniloc (location de matériel TECNITUB) : site public (accueil, catalogue, fiche avec calendrier des disponibilités, réservation, suivi).
 // Navigation par l'adresse (#/...). Les prix affichés sont calculés avec catalogue.js ; le serveur les recalcule à l'envoi.
 (function () {
   'use strict';
@@ -106,7 +106,7 @@
       </span></a>`;
   }
   function accueil() {
-    document.title = 'Tecnologie — Matériel pour la tuyauterie et le génie climatique';
+    document.title = 'Tecniloc — Matériel pour la tuyauterie et le génie climatique';
     const vedettes = ['sertisseuse', 'nacelle', 'carotteuse', 'tig'].map(C.materiel);
     app.innerHTML = `
       <section class="hero"><div class="hero-int">
@@ -150,7 +150,7 @@
     const cat = C.categorie(params.get('cat') || '') ? params.get('cat') : '';
     const d = datesChoisies;
     const liste = C.MATERIELS.filter(m => !cat || m.cat === cat);
-    document.title = `${cat ? C.categorie(cat).nom : 'Tout le matériel'} — Tecnologie`;
+    document.title = `${cat ? C.categorie(cat).nom : 'Tout le matériel'} — Tecniloc`;
     app.innerHTML = `<div class="conteneur">
       <div class="fil"><a href="#/">Accueil</a> › Matériel</div>
       <h1>${esc(cat ? C.categorie(cat).nom : 'Tout le matériel en location')}</h1>
@@ -190,7 +190,7 @@
   function fiche(id) {
     const m = C.materiel(id);
     if (!m) { app.innerHTML = '<div class="conteneur vide-etat"><h1>Matériel introuvable</h1><a class="btn btn-secondaire" href="#/catalogue">Voir tout le matériel</a></div>'; return; }
-    document.title = `${m.nom} — Tecnologie`;
+    document.title = `${m.nom} — Tecniloc`;
     const cat = C.categorie(m.cat);
     const etat = { debut: datesChoisies ? datesChoisies.debut : '', fin: datesChoisies ? datesChoisies.fin : '', qte: 1, mois: null, jours: {} };
     const base = (etat.debut || demain()).slice(0, 7) + '-01';
@@ -324,7 +324,7 @@
 
   /* ---------- Réservation ---------- */
   function reserver() {
-    document.title = 'Ma réservation — Tecnologie';
+    document.title = 'Ma réservation — Tecniloc';
     if (!panier.length) {
       app.innerHTML = `<div class="conteneur vide-etat"><h1>Votre réservation est vide</h1><p>Choisissez du matériel et vos dates sur sa fiche.</p><a class="btn btn-primaire" href="#/catalogue">Voir le matériel</a></div>`;
       return;
@@ -478,7 +478,7 @@
   }
   function confirmation(numero) {
     const r = relire(CLE_DERNIERE, null);
-    document.title = 'Demande envoyée — Tecnologie';
+    document.title = 'Demande envoyée — Tecniloc';
     if (!r || r.numero !== numero) { location.hash = '#/suivi'; return; }
     app.innerHTML = `<div class="conteneur"><div class="carte-confirm">
       <div class="coche" aria-hidden="true">✓</div>
@@ -490,7 +490,7 @@
     </div></div>`;
   }
   function suivi(_, params) {
-    document.title = 'Suivre ma réservation — Tecnologie';
+    document.title = 'Suivre ma réservation — Tecniloc';
     const der = relire(CLE_DERNIERE, {}) || {};
     const num = params.get('numero') || der.numero || '';
     app.innerHTML = `<div class="conteneur" style="max-width:820px">
@@ -524,7 +524,7 @@
 
   /* ---------- Pages d'information ---------- */
   function comment() {
-    document.title = 'Comment louer — Tecnologie';
+    document.title = 'Comment louer — Tecniloc';
     app.innerHTML = `<div class="conteneur texte-long">
       <h1>Comment louer</h1>
       <h2>Tarifs</h2>
@@ -542,7 +542,7 @@
       <p><a class="btn btn-primaire" href="#/catalogue">Voir le matériel</a></p></div>`;
   }
   function conditions() {
-    document.title = 'Conditions générales de location — Tecnologie';
+    document.title = 'Conditions générales de location — Tecniloc';
     app.innerHTML = `<div class="conteneur texte-long">
       <h1>Conditions générales de location</h1>
       <p class="discret">Modèle à faire valider par votre conseil avant mise en ligne.</p>
