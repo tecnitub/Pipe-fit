@@ -76,7 +76,7 @@ Les SVG se régénèrent avec `python3 location/outils/logo.py location/public/l
 
 ## Parc et fiches produit
 
-Le parc reprend le fichier « Materiel_location_liens_achat.xlsx » (51 matériels, 63 unités, 9 catégories) :
+Le parc reprend le fichier « Materiel_location_liens_achat.xlsx » (51 matériels), complété des machines de coupe orbitale Axxair 222 et 322 (catalogue Axxair, `public/fiches/`) : 53 matériels, 65 unités, 9 catégories :
 quantité, valeur d'achat et tarif jour. Week-end = 1,5 jour, semaine = 4 jours, caution = 30 % de la valeur
 (arrondie, 100 € au moins). Tout se règle matériel par matériel dans `location/catalogue.js` (`jour`, `weekend`,
 `semaine`, `caution` peuvent être fixés à la main).
@@ -92,7 +92,7 @@ photo, le pictogramme reste affiché. Pour en ajouter une : déposer le JPEG (fo
 `photo: 'photos/<id>.jpg'`. La démo intègre les photos directement dans la page.
 
 - Fiches relevées sur la documentation du fabricant : sertisseuse REMS Akku-Press 22 V ACC (et ses pinces), REMS Cento,
-  REMS Frigo 2 F-Zero, Virax Phénix IV, Virax 2408, Virax 2620, cônes Kimo Si-CONESKIT1. Prix d'accessoires marqués ¹ :
+  REMS Frigo 2 F-Zero, Virax Phénix IV, Virax 2408, Virax 2620, cônes Kimo Si-CONESKIT1, coupe orbitale Axxair 222 et 322. Prix d'accessoires marqués ¹ :
   prix publics HT conseillés REMS.
 - Autres matériels (`modeleAConfirmer`) : caractéristiques types de la catégorie, en attendant le choix du modèle acheté.
   Les prix de consommables non marqués ¹ sont indicatifs.

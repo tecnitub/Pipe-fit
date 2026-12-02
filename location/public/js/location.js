@@ -95,7 +95,7 @@
   /* ---------- Visuels : photo du fabricant si disponible, sinon pictogramme ---------- */
   const imgPhoto = m => `<img src="${esc(m.photo)}" alt="${esc(m.nom)}">`;
   const visuel = m => m.photo ? `<span class="picto a-photo">${imgPhoto(m)}</span>` : `<span class="picto">${P.html(m.picto || m.id, m.nom)}</span>`;
-  const creditPhoto = m => m.photo ? `<p class="credit-photo">Photo : ${esc(m.marque)}, extraite de la fiche technique du fabricant.</p>` : '';
+  const creditPhoto = m => m.photo ? `<p class="credit-photo">Photo : ${esc(m.marque)}${m.photoNote ? ` (${esc(m.photoNote)})` : ''}, extraite de la fiche technique du fabricant.</p>` : '';
 
   /* ---------- Accueil ---------- */
   function carteMateriel(m, d) {
