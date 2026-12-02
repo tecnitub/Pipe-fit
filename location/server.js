@@ -14,7 +14,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const DB_FILE = process.env.LOCATION_DB_FILE || path.join(__dirname, 'data', 'location.db');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PARTAGES = { '/catalogue.js': path.join(__dirname, 'catalogue.js'), '/moteur.js': path.join(__dirname, 'moteur.js'),
-  '/logo-tecnitub.png': path.join(__dirname, '..', 'doe', 'public', 'logo-tecnitub.png') };
+ };
 const MAX_JSON = 256 * 1024, SESSION_HEURES = 12;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
@@ -196,13 +196,13 @@ const SERVEUR = HS.creerServeur(async (req, res) => {
     if (!e.status) console.error(e);
     if (!res.headersSent) fail(res, e.status || 500, e.status ? e.message : 'Erreur interne');
   }
-}, { dossierDonnees: path.dirname(DB_FILE), nom: 'Location TECNITUB' });
+}, { dossierDonnees: path.dirname(DB_FILE), nom: 'Tecnologie' });
 const server = SERVEUR.server;
 
 if (require.main === module) {
   SERVEUR.surveiller();
   server.listen(PORT, HOST, () => {
-    console.log(`Location TECNITUB : ${SERVEUR.etat.https ? 'https' : 'http'}://localhost:${PORT}  (administration : /admin, base : ${DB_FILE})`);
+    console.log(`Tecnologie (location) : ${SERVEUR.etat.https ? 'https' : 'http'}://localhost:${PORT}  (administration : /admin, base : ${DB_FILE})`);
     if (mdpInitial) console.log(`Mot de passe d'administration créé : ${mdpInitial}  (à changer avec LOCATION_ADMIN_PASSWORD)`);
   });
 }

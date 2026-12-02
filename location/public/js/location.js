@@ -1,4 +1,4 @@
-// TECNITUB Location : site public (accueil, catalogue, fiche avec calendrier des disponibilités, réservation, suivi).
+// Tecnologie (location de matériel TECNITUB) : site public (accueil, catalogue, fiche avec calendrier des disponibilités, réservation, suivi).
 // Navigation par l'adresse (#/...). Les prix affichés sont calculés avec catalogue.js ; le serveur les recalcule à l'envoi.
 (function () {
   'use strict';
@@ -106,7 +106,7 @@
       </span></a>`;
   }
   function accueil() {
-    document.title = 'TECNITUB Location — Matériel pour la tuyauterie et le génie climatique';
+    document.title = 'Tecnologie — Matériel pour la tuyauterie et le génie climatique';
     const vedettes = ['sertisseuse', 'nacelle', 'carotteuse', 'tig'].map(C.materiel);
     app.innerHTML = `
       <section class="hero"><div class="hero-int">
@@ -150,7 +150,7 @@
     const cat = C.categorie(params.get('cat') || '') ? params.get('cat') : '';
     const d = datesChoisies;
     const liste = C.MATERIELS.filter(m => !cat || m.cat === cat);
-    document.title = `${cat ? C.categorie(cat).nom : 'Tout le matériel'} — TECNITUB Location`;
+    document.title = `${cat ? C.categorie(cat).nom : 'Tout le matériel'} — Tecnologie`;
     app.innerHTML = `<div class="conteneur">
       <div class="fil"><a href="#/">Accueil</a> › Matériel</div>
       <h1>${esc(cat ? C.categorie(cat).nom : 'Tout le matériel en location')}</h1>
@@ -190,7 +190,7 @@
   function fiche(id) {
     const m = C.materiel(id);
     if (!m) { app.innerHTML = '<div class="conteneur vide-etat"><h1>Matériel introuvable</h1><a class="btn btn-secondaire" href="#/catalogue">Voir tout le matériel</a></div>'; return; }
-    document.title = `${m.nom} — TECNITUB Location`;
+    document.title = `${m.nom} — Tecnologie`;
     const cat = C.categorie(m.cat);
     const etat = { debut: datesChoisies ? datesChoisies.debut : '', fin: datesChoisies ? datesChoisies.fin : '', qte: 1, mois: null, jours: {} };
     const base = (etat.debut || demain()).slice(0, 7) + '-01';
@@ -324,7 +324,7 @@
 
   /* ---------- Réservation ---------- */
   function reserver() {
-    document.title = 'Ma réservation — TECNITUB Location';
+    document.title = 'Ma réservation — Tecnologie';
     if (!panier.length) {
       app.innerHTML = `<div class="conteneur vide-etat"><h1>Votre réservation est vide</h1><p>Choisissez du matériel et vos dates sur sa fiche.</p><a class="btn btn-primaire" href="#/catalogue">Voir le matériel</a></div>`;
       return;
@@ -478,7 +478,7 @@
   }
   function confirmation(numero) {
     const r = relire(CLE_DERNIERE, null);
-    document.title = 'Demande envoyée — TECNITUB Location';
+    document.title = 'Demande envoyée — Tecnologie';
     if (!r || r.numero !== numero) { location.hash = '#/suivi'; return; }
     app.innerHTML = `<div class="conteneur"><div class="carte-confirm">
       <div class="coche" aria-hidden="true">✓</div>
@@ -490,7 +490,7 @@
     </div></div>`;
   }
   function suivi(_, params) {
-    document.title = 'Suivre ma réservation — TECNITUB Location';
+    document.title = 'Suivre ma réservation — Tecnologie';
     const der = relire(CLE_DERNIERE, {}) || {};
     const num = params.get('numero') || der.numero || '';
     app.innerHTML = `<div class="conteneur" style="max-width:820px">
@@ -524,7 +524,7 @@
 
   /* ---------- Pages d'information ---------- */
   function comment() {
-    document.title = 'Comment louer — TECNITUB Location';
+    document.title = 'Comment louer — Tecnologie';
     app.innerHTML = `<div class="conteneur texte-long">
       <h1>Comment louer</h1>
       <h2>Tarifs</h2>
@@ -542,7 +542,7 @@
       <p><a class="btn btn-primaire" href="#/catalogue">Voir le matériel</a></p></div>`;
   }
   function conditions() {
-    document.title = 'Conditions générales de location — TECNITUB Location';
+    document.title = 'Conditions générales de location — Tecnologie';
     app.innerHTML = `<div class="conteneur texte-long">
       <h1>Conditions générales de location</h1>
       <p class="discret">Modèle à faire valider par votre conseil avant mise en ligne.</p>

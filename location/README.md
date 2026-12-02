@@ -1,4 +1,4 @@
-# TECNITUB Location — site de location de matériel
+# Tecnologie — site de location de matériel (TECNITUB)
 
 Site public de location de matériel (outillage de tuyauterie, soudage, élévation, perçage, essais, énergie) avec
 disponibilités en direct, et administration de l'agence (réservations, départs et retours, planning du parc,
@@ -58,3 +58,18 @@ Le parc (modèles, quantités, tarifs, cautions) et les zones de livraison se mo
 `node location/build-demo.js` produit `dist/location-demo/index.html` (site) et `admin.html` (administration, mot de
 passe au choix) : tout fonctionne dans le navigateur, les réservations restent sur l'appareil. Des réservations
 d'exemple datées autour d'aujourd'hui remplissent l'administration.
+
+## Logo
+
+Fichiers dans `location/public/logo/` :
+
+| Fichier | Usage |
+|---|---|
+| `logo-tecnologie.svg` / `.png` (1600 px) | Logo complet sur fond clair (site, devis, e-mails, impression) |
+| `logo-tecnologie-blanc.svg` / `.png` | Logo complet sur fond foncé (pied de page, véhicules, vêtements) |
+| `icone-tecnologie.svg`, `-512.png`, `-180.png` | Pictogramme seul : icône d'onglet, téléphone, réseaux sociaux |
+| `icone-tecnologie-blanc.svg` | Pictogramme sur fond foncé |
+
+Couleurs : bleu marine `#1F3864` et orange `#E0701B` (celles de TECNITUB). Police : Inter Display ExtraBold, en tracés
+(aucune police à installer). Le pictogramme est un « T » dessiné en tuyauterie : barre à brides et jambe coudée.
+Les SVG se régénèrent avec `python3 location/outils/logo.py location/public/logo` (paquet `fonttools`, police Inter).

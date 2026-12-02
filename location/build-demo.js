@@ -8,8 +8,10 @@ const ici = __dirname;
 const sortie = path.resolve(process.argv[2] || path.join(ici, '..', 'dist', 'location-demo'));
 const lire = f => fs.readFileSync(path.join(ici, f), 'utf8');
 const script = code => `<script>\n${code.replace(/<\/script/gi, '<\\/script')}\n</script>`;
-const logo = `data:image/png;base64,${fs.readFileSync(path.join(ici, '..', 'doe', 'public', 'logo-tecnitub.png')).toString('base64')}`;
-const avecLogo = s => s.replace(/(["'])logo-tecnitub\.png\1/g, `$1${logo}$1`);
+// Logos SVG intégrés en data: (le site publié n'a pas de dossier logo/)
+const svg = f => `data:image/svg+xml;base64,${fs.readFileSync(path.join(ici, 'public', 'logo', f)).toString('base64')}`;
+const logo = svg('icone-tecnologie.svg');
+const avecLogo = s => s.replace(/(["'])logo\/([\w-]+\.svg)\1/g, (_, q, f) => `${q}${svg(f)}${q}`);
 const corps = html => html.slice(html.indexOf('>', html.indexOf('<body')) + 1, html.indexOf('</body>')).replace(/<script src="[^"]+"><\/script>\s*/g, '').trim();
 
 const styleDemo = `
@@ -24,7 +26,7 @@ const communs = [script(lire('catalogue.js')), script(lire('moteur.js')), script
 // Site public (contenu seul : la page d'accueil de l'artefact reçoit son squelette HTML à la publication)
 const site = [
   '<meta charset="utf-8">',
-  '<title>TECNITUB Location démo</title>',
+  '<title>Tecnologie démo</title>',
   `<link rel="icon" href="${logo}">`,
   `<style>\n${lire('public/css/location.css')}\n${styleDemo}\n</style>`,
   bandeau('<a href="admin.html">Ouvrir l\'administration</a>'),
@@ -40,7 +42,7 @@ const admin = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Administration location démo</title>
+<title>Administration Tecnologie démo</title>
 <link rel="icon" href="${logo}">
 <style>\n${lire('public/css/location.css')}\n${lire('public/css/admin.css')}\n${styleDemo}\nbody { margin: 0; }\n</style>
 </head>
