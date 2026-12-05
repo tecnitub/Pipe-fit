@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<base href="/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tecniloc — Matériel pour la tuyauterie et le génie climatique</title>
 <meta name="description" content="Location de matériel professionnel à la journée, au week-end ou à la semaine : sertisseuses REMS, coupe-tubes, filières et cintreuses Virax, postes de soudure, appareils de mesure, levage, chaufferies mobiles. Disponibilités en ligne, retrait à Davézieux ou livraison sur chantier.">
@@ -12,18 +13,18 @@
 <body>
 <header class="entete">
   <div class="entete-int">
-    <a href="#/" class="marque" aria-label="Accueil Tecniloc, location de matériel">
+    <a href="/" class="marque" aria-label="Accueil Tecniloc, location de matériel">
       <img src="logo/logo-tecniloc.svg" alt="Tecniloc — location de matériel" class="logo">
     </a>
     <button class="burger" type="button" aria-label="Menu" aria-expanded="false" data-action="menu"><span></span><span></span><span></span></button>
     <nav class="nav" id="nav">
-      <a href="#/catalogue" data-nav="catalogue">Matériel</a>
-      <a href="#/besoin" data-nav="besoin">Trouver par besoin</a>
-      <a href="#/kits" data-nav="kits">Kits</a>
-      <a href="#/comment" data-nav="comment">Comment louer</a>
-      <a href="#/suivi" data-nav="suivi">Ma réservation</a>
-      <a href="#/panier" data-nav="panier" class="nav-panier">Réserver <span class="badge vide" id="badge-panier">0</span></a>
-      <a href="#/urgence" data-nav="urgence" class="nav-urgence">Urgence chauffage</a>
+      <a href="/location" data-nav="location">Matériel</a>
+      <a href="/besoin" data-nav="besoin">Trouver par besoin</a>
+      <a href="/kits" data-nav="kits">Kits</a>
+      <a href="/comment-louer" data-nav="comment-louer">Comment louer</a>
+      <a href="/suivi" data-nav="suivi">Ma réservation</a>
+      <a href="/reservation" data-nav="reservation" class="nav-panier">Réserver <span class="badge vide" id="badge-panier">0</span></a>
+      <a href="/urgence-chauffage" data-nav="urgence-chauffage" class="nav-urgence">Urgence chauffage</a>
     </nav>
   </div>
 </header>
@@ -45,12 +46,13 @@
     </div>
     <div>
       <strong>Informations</strong><br>
-      <a href="#/comment">Comment louer</a><br>
-      <a href="#/besoin">Trouver le bon matériel</a><br>
-      <a href="#/kits">Kits chantier</a><br>
-      <a href="#/urgence">Urgence chauffage</a><br>
-      <a href="#/conditions">Conditions générales de location</a><br>
-      <a href="#/suivi">Suivre ou annuler une réservation</a>
+      <a href="/comment-louer">Comment louer</a><br>
+      <a href="/besoin">Trouver le bon matériel</a><br>
+      <a href="/kits">Kits chantier</a><br>
+      <a href="/urgence-chauffage">Urgence chauffage</a><br>
+      <a href="/zones">Secteurs desservis</a><br>
+      <a href="/conditions">Conditions générales de location</a><br>
+      <a href="/suivi">Suivre ou annuler une réservation</a>
     </div>
     <div class="pied-mentions">Prix hors taxes. Location réservée aux professionnels et aux particuliers majeurs sur présentation d'une pièce d'identité. Caution non encaissée, restituée au retour du matériel.</div>
   </div>
@@ -60,6 +62,8 @@
 
 <script src="catalogue.js"></script>
 <script src="besoins.js"></script>
+<script src="zones.js"></script>
+<script src="pages.js"></script>
 <script src="js/pictos.js"></script>
 <script src="js/location.js"></script>
 </body>

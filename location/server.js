@@ -8,12 +8,18 @@ const { DatabaseSync } = require('node:sqlite');
 const HS = require('../server/http-securite');
 const C = require('./catalogue');
 const M = require('./moteur');
+const Pages = require('./pages');
 
 const PORT = +process.env.LOCATION_PORT || 3300;
 const HOST = process.env.HOST || '0.0.0.0';
 const DB_FILE = process.env.LOCATION_DB_FILE || path.join(__dirname, 'data', 'location.db');
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const PARTAGES = { '/catalogue.js': path.join(__dirname, 'catalogue.js'), '/moteur.js': path.join(__dirname, 'moteur.js'), '/besoins.js': path.join(__dirname, 'besoins.js') };
+const PARTAGES = { '/catalogue.js': path.join(__dirname, 'catalogue.js'), '/moteur.js': path.join(__dirname, 'moteur.js'), '/besoins.js': path.join(__dirname, 'besoins.js'),
+  '/zones.js': path.join(__dirname, 'zones.js'), '/pages.js': path.join(__dirname, 'pages.js') };
+// Adresse publique du site (adresses canoniques, plan du site) : https://www.exemple.fr ; à défaut, déduite de la requête
+// Lien vers le formulaire d'avis Google de la fiche d'établissement (Google Business Profile > « Demander des avis »)
+const AVIS_URL = /^https:\/\//.test(process.env.LOCATION_AVIS_URL || '') ? process.env.LOCATION_AVIS_URL : '';
+const SITE_URL = String(process.env.LOCATION_SITE_URL || '').replace(/\/+$/, '');
 const MAX_JSON = 256 * 1024, SESSION_HEURES = 12;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
@@ -159,7 +165,7 @@ async function api(req, res, url) {
     db.prepare('DELETE FROM sessions WHERE sid = ?').run(empreinte(cookies(req).loc_sid));
     return send(res, 200, { ok: true }, { 'Set-Cookie': 'loc_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
   }
-  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages(), urgences: urgences() });
+  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages(), urgences: urgences(), config: { avisUrl: AVIS_URL } });
   let mm;
   if ((mm = p.match(/^\/api\/admin\/urgences\/(URG-\d{4}-\d{4,})$/)) && m === 'PUT') {
     const b = await lireJSON(req);
@@ -196,6 +202,40 @@ async function api(req, res, url) {
   return fail(res, 404, 'Introuvable');
 }
 
+/* ---------- Pages du site (adresses lisibles, contenu complet pour les moteurs de recherche) ---------- */
+const echapper = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const baseSite = req => SITE_URL || `${HS.estHttps(req) ? 'https' : 'http'}://${String(req.headers.host || 'localhost').replace(/[^\w.:-]/g, '')}`;
+function pageSite(req, res, url) {
+  const base = baseSite(req);
+  const trouvee = Pages.page(url.pathname, base), p = trouvee || Pages.introuvable();
+  const gabarit = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+  const image = Pages.absolue(base, p.image || 'logo/logo-tecniloc.png');
+  const tete = [
+    p.canonique ? `<link rel="canonical" href="${echapper(base + p.canonique)}">` : '',
+    `<meta name="robots" content="${p.index ? 'index, follow' : 'noindex, follow'}">`,
+    '<meta property="og:type" content="website">', '<meta property="og:site_name" content="Tecniloc">', '<meta property="og:locale" content="fr_FR">',
+    `<meta property="og:title" content="${echapper(p.titre)}">`, `<meta property="og:description" content="${echapper(p.description)}">`,
+    p.canonique ? `<meta property="og:url" content="${echapper(base + p.canonique)}">` : '', `<meta property="og:image" content="${echapper(image)}">`,
+    p.jsonld ? `<script type="application/ld+json">${JSON.stringify(p.jsonld).replace(/</g, '\\u003c')}</script>` : '',
+  ].filter(Boolean).join('\n');
+  const html = gabarit
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${echapper(p.titre)}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="${echapper(p.description)}">`)
+    .replace('</head>', () => `${tete}\n</head>`)
+    .replace('<main id="app" tabindex="-1"></main>', () => `<main id="app" tabindex="-1">${p.contenu}</main>`);
+  res.writeHead(trouvee ? 200 : 404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+  res.end(req.method === 'HEAD' ? undefined : html);
+}
+function robots(req, res) {
+  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
+  res.end(['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /reservation', 'Disallow: /suivi', 'Disallow: /confirmation/', '', `Sitemap: ${baseSite(req)}/sitemap.xml`, ''].join('\n'));
+}
+function planDuSite(req, res) {
+  const base = baseSite(req);
+  res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-cache' });
+  res.end(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${Pages.adresses().map(u => `  <url><loc>${echapper(base + u)}</loc></url>`).join('\n')}\n</urlset>\n`);
+}
+
 /* ---------- Fichiers statiques ---------- */
 function statique(req, res, url) {
   let f = PARTAGES[url.pathname];
@@ -220,6 +260,11 @@ const SERVEUR = HS.creerServeur(async (req, res) => {
       return await api(req, res, url);
     }
     if (!['GET', 'HEAD'].includes(req.method)) return fail(res, 405, 'Méthode non permise');
+    if (url.pathname === '/robots.txt') return robots(req, res);
+    if (url.pathname === '/sitemap.xml') return planDuSite(req, res);
+    if (url.pathname === '/index.html') { res.writeHead(301, { Location: '/' }); return res.end(); }
+    if (url.pathname.length > 1 && url.pathname.endsWith('/')) { res.writeHead(301, { Location: url.pathname.replace(/\/+$/, '') + url.search }); return res.end(); }
+    if (url.pathname !== '/admin' && !PARTAGES[url.pathname] && !path.extname(url.pathname)) return pageSite(req, res, url);
     return statique(req, res, url);
   } catch (e) {
     if (!e.status) console.error(e);

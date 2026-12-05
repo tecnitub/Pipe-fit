@@ -93,6 +93,11 @@
       Object.assign(r, { lignes: t.lignes, location: t.location, montantAssurance: t.montantAssurance, porteEngin: t.porteEngin, ht: t.ht, tva: t.tva, ttc: t.ttc, caution: t.caution });
       r.historique.push({ statut: r.statut, date: maintenant, par: 'agence', detail: `Prolongation : ${t.lignes[i].nom} jusqu'au ${C.dateCourte(fin)} (au lieu du ${C.dateCourte(ancienne)})` });
     }
+    if (b.avisDemande) {
+      if (r.statut !== 'retournee') throw erreur('L\'avis se demande une fois le matériel rendu');
+      r.avisDemande = maintenant;
+      r.historique.push({ statut: r.statut, date: maintenant, par: 'agence', detail: 'Avis Google demandé au client' });
+    }
     if (b.etatRetour != null) r.etatRetour = texte(b.etatRetour, 1000);
     if (b.note != null) r.note = texte(b.note, 2000);
     r.updated_at = maintenant;

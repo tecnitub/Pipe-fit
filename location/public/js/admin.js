@@ -113,6 +113,7 @@
         <tr><td colspan="2"><strong>Total</strong> (${euros(r.ht)} HT)</td><td class="d num"><strong>${euros(r.ttc)}</strong></td></tr>
         <tr><td colspan="2" class="discret">Caution</td><td class="d num discret">${euros(r.caution)}</td></tr>
       </tbody></table>
+      ${r.statut === 'retournee' ? `<div class="bloc-avis"><strong>Avis Google</strong> ${r.avisDemande ? `<span class="discret">demandé le ${new Date(r.avisDemande).toLocaleDateString('fr-FR')}</span>` : '<span class="discret">pas encore demandé</span>'}<div class="actions">${liensAvis(r)}</div></div>` : ''}
       ${['sortie', 'retournee'].includes(r.statut) ? `<label>État au retour<textarea id="etat-retour" placeholder="Accessoires complets, propreté, dommages, carburant…">${esc(r.etatRetour || '')}</textarea></label>` : ''}
       <label>Note interne<textarea id="note">${esc(r.note || '')}</textarea></label>
       <button class="btn btn-secondaire" id="enreg-notes">Enregistrer les notes</button>
@@ -130,6 +131,24 @@
       changer(r.numero, corpsMaj, 'Notes enregistrées');
     });
   }
+
+  /* ---------- Demande d'avis Google après une location ---------- */
+  const dateRetour = r => { const h = r.historique.filter(x => x.statut === 'retournee').pop(); return h ? h.date : r.updated_at; };
+  const avisAFaire = r => r.statut === 'retournee' && !r.avisDemande && Date.now() - new Date(dateRetour(r)) < 14 * 86400000;
+  function liensAvis(r, petit) {
+    const url = (donnees.config || {}).avisUrl;
+    if (!url) return '<span class="discret">Lien d\'avis Google à renseigner (variable LOCATION_AVIS_URL) pour demander un avis.</span>';
+    const prenom = r.client.nom, objet = 'Votre location Tecniloc : votre avis compte';
+    const mail = `Bonjour ${prenom},\n\nMerci d'avoir loué votre matériel chez Tecniloc (${resume(r)}).\n\nSi vous êtes satisfait, pouvez-vous nous laisser un avis sur Google ? Cela prend une minute et aide les professionnels de la région à nous trouver :\n${url}\n\nMerci et à bientôt,\nL'équipe Tecniloc — 04 75 32 42 31`;
+    const sms = `Tecniloc : merci pour votre location ! Votre avis nous aide beaucoup, il prend une minute : ${url}`;
+    const c = petit ? 'btn btn-petit' : 'btn';
+    return `${r.client.email ? `<a class="${c} btn-secondaire" data-avis="${r.numero}" href="mailto:${encodeURIComponent(r.client.email)}?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(mail)}">Avis par e-mail</a>` : ''}
+      ${r.client.tel ? `<a class="${c} btn-secondaire" data-avis="${r.numero}" href="sms:${esc(r.client.tel.replace(/[^\d+]/g, ''))}?&body=${encodeURIComponent(sms)}">Avis par SMS</a>` : ''}`;
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest('[data-avis]');
+    if (a) setTimeout(() => changer(a.dataset.avis, { avisDemande: true }, 'Demande d\'avis notée'), 300);
+  });
 
   /* ---------- Demandes d'urgence chauffage ---------- */
   const STATUTS_URGENCE = { nouvelle: 'Nouvelle', rappelee: 'Client rappelé', traitee: 'Traitée', sansSuite: 'Sans suite' };
@@ -197,6 +216,7 @@
         <section class="panneau"><h2>Départs <span class="badge">${departs.length}</span></h2>${departs.map(r => ligneMvt(r, x => periode(x).debut < a ? `<span class="erreur">prévu le ${C.dateCourte(periode(x).debut)}</span>` : 'aujourd\'hui')).join('') || '<p class="discret">Aucun départ prévu.</p>'}</section>
         <section class="panneau"><h2>Retours <span class="badge">${retours.length}</span></h2>${retours.map(r => ligneMvt(r, x => enRetard(x) ? `<span class="erreur">attendu le ${C.dateCourte(periode(x).fin)}</span>` : 'aujourd\'hui')).join('') || '<p class="discret">Aucun retour attendu.</p>'}</section>
         <section class="panneau"><h2>À confirmer <span class="badge">${demandes.length}</span></h2>${demandes.map(r => ligneMvt(r, x => `retrait le ${C.dateCourte(periode(x).debut)}`)).join('') || '<p class="discret">Aucune demande en attente.</p>'}</section>
+        ${(l => (l.length ? `<section class="panneau"><h2>Avis Google à demander <span class="badge">${l.length}</span></h2>${l.map(r => `<div class="mouvement"><div class="qui"><button type="button" class="btn-lien lien-client" data-ouvrir="${r.numero}"><strong>${esc(nomClient(r))}</strong></button><span>${esc(r.numero)} · rendu le ${C.dateCourte(dateRetour(r).slice(0, 10))}</span></div><div class="actions">${liensAvis(r, true)}</div></div>`).join('')}</section>` : ''))(rs.filter(avisAFaire))}
         <section class="panneau"><h2>Départs de demain <span class="badge">${departsDemain.length}</span></h2>${departsDemain.map(r => ligneMvt(r, () => 'demain')).join('') || '<p class="discret">Rien à préparer pour demain.</p>'}</section>
       </div></div>`;
   }

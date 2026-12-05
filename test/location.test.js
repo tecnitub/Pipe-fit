@@ -121,3 +121,35 @@ test('urgence chauffage : chaufferie conseillée, enregistrement et suivi par l\
   assert.strictEqual(m.body.statut, 'rappelee');
   assert.strictEqual(m.body.historique.length, 2);
 });
+
+test('référencement : pages complètes à de vraies adresses, plan du site, robots.txt', async () => {
+  const page = async chemin => { const r = await fetch(base + chemin); return { status: r.status, html: await r.text() }; };
+  const m = await page('/location/coupe-orbitale-322');
+  assert.strictEqual(m.status, 200);
+  assert.match(m.html, /<title>Location machine de coupe orbitale Axxair 322 \| Tecniloc<\/title>/);
+  assert.match(m.html, /<link rel="canonical" href="http:\/\/127\.0\.0\.1:\d+\/location\/coupe-orbitale-322">/);
+  assert.match(m.html, /<h1>Machine de coupe orbitale Axxair 322/);
+  const ld = JSON.parse(m.html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+  const produit = ld['@graph'].find(x => x['@type'] === 'Product');
+  assert.strictEqual(produit.offers.price, 140);
+  assert.ok(ld['@graph'].some(x => x['@type'] === 'LocalBusiness' && x.address.postalCode === '07430'));
+  assert.match((await page('/zones/saint-etienne')).html, /<h1>Location de matériel à Saint-Étienne<\/h1>/);
+  assert.match((await page('/location/cento/fiche-produit')).html, /noindex/);
+  assert.strictEqual((await page('/location/inconnu')).status, 404);
+  assert.strictEqual((await fetch(base + '/kits/', { redirect: 'manual' })).status, 301);
+  const plan = await page('/sitemap.xml');
+  assert.ok(plan.html.includes('/categorie/chaufferie</loc>') && plan.html.includes('/zones/valence</loc>'));
+  assert.strictEqual((plan.html.match(/<loc>/g) || []).length, require('../location/pages').adresses().length);
+  assert.match((await page('/robots.txt')).html, /Disallow: \/admin[\s\S]*Sitemap: http/);
+  assert.strictEqual((await fetch(base + '/catalogue.js')).headers.get('content-type'), 'text/javascript; charset=utf-8');
+});
+
+test('avis Google : demandé seulement une fois le matériel rendu', () => {
+  const M = require('../location/moteur');
+  const r = { statut: 'sortie', historique: [] };
+  assert.throws(() => M.modifierAdmin(r, { avisDemande: true }, {}), /rendu/);
+  r.statut = 'retournee';
+  M.modifierAdmin(r, { avisDemande: true }, { maintenant: '2026-12-05T10:00:00.000Z' });
+  assert.strictEqual(r.avisDemande, '2026-12-05T10:00:00.000Z');
+  assert.match(r.historique[0].detail, /Avis/);
+});

@@ -19,19 +19,21 @@ une seule fois dans la console.
 | `LOCATION_PORT` | `3300` | Port d'écoute |
 | `LOCATION_DB_FILE` | `location/data/location.db` | Base SQLite (réservations, immobilisations) |
 | `LOCATION_ADMIN_PASSWORD` | — | Mot de passe de l'administration |
+| `LOCATION_SITE_URL` | adresse de la requête | Adresse publique du site (ex. `https://www.tecniloc.fr`) : liens canoniques, plan du site, données structurées |
+| `LOCATION_AVIS_URL` | — | Lien Google « Demander des avis » de la fiche d'établissement (https) envoyé aux clients après le retour |
 | `TLS_DIR`, `TLS_CERT`/`TLS_KEY`, `TLS_PFX` | — | HTTPS, comme pour Pipe-Fit |
 
 ## Site public
 
 - **Accueil** : « Que devez-vous faire ? » (travail, diamètre, matière), bandeau urgence chauffage, kits chantier,
   familles de matériel, les plus demandés, déroulé d'une location.
-- **Trouver par besoin** (`#/besoin`) : 13 travaux (couper, sertir, souder le PE, fileter, geler, éprouver, mesurer,
+- **Trouver par besoin** (`/besoin`, `/besoin/<travail>`) : 13 travaux (couper, sertir, souder le PE, fileter, geler, éprouver, mesurer,
   lever, chauffer en secours…). Avec un diamètre extérieur et une matière, le site donne le matériel qui convient, la
   raison (« mors de base », « pince profil M ») et l'accessoire à louer avec ; le matériel écarté reste consultable.
-- **Kits chantier** (`#/kits`) : 10 ensembles prêts (sertissage cuivre, tuyauterie inox DN 200 / DN 300, vanne sans
+- **Kits chantier** (`/kits`, `/kits/<kit>`) : 10 ensembles prêts (sertissage cuivre, tuyauterie inox DN 200 / DN 300, vanne sans
   vidange, épreuve avec PV, mesures RE2020…), disponibilité de chaque élément aux dates choisies et ajout du kit
   entier à la réservation. Prix = somme des matériels (pas de remise kit).
-- **Urgence chauffage** (`#/urgence`, bouton rouge du menu) : appel direct, formulaire court, chaufferie conseillée
+- **Urgence chauffage** (`/urgence-chauffage`, bouton rouge du menu) : appel direct, formulaire court, chaufferie conseillée
   d'après la puissance de la chaudière ou la surface chauffée (100 W/m², à confirmer) avec sa disponibilité ; la
   demande arrive en tête de l'administration. Numéro et engagement de rappel : constante `URGENCE` de `public/js/location.js`.
 - **Catalogue** : filtres par catégorie et par tube (diamètre, matière) ; avec des dates, prix de la période et
@@ -45,6 +47,30 @@ une seule fois dans la console.
 - **Ma réservation** : suivi par numéro + e-mail, historique, annulation en ligne jusqu'à la veille du retrait.
 
 Travaux, plages de diamètres et kits : `location/besoins.js` (partagé par le site, le serveur et la démo).
+
+## Référencement (SEO)
+
+Chaque page a sa propre adresse et le serveur envoie la page déjà écrite (titre, description, contenu, lien canonique,
+données structurées schema.org en JSON-LD) : Google la lit sans exécuter le JavaScript, puis le site reprend la main
+pour la navigation. Pages et textes : `location/pages.js` (partagé par le serveur et le site).
+
+| Adresse | Page | Données structurées |
+|---|---|---|
+| `/` | accueil | LocalBusiness (adresse, téléphone, horaires, zone desservie) |
+| `/location`, `/categorie/<famille>` | catalogue | ItemList |
+| `/location/<id>` | matériel | Product + offres de location jour / semaine, fil d'Ariane |
+| `/besoin/<travail>`, `/kits/<kit>` | trouver par besoin, kit chantier | ItemList, fil d'Ariane |
+| `/urgence-chauffage` | urgence chauffage | Service |
+| `/zones`, `/zones/<secteur>` | « Location de matériel à Annonay / Saint-Étienne / Valence… » | Service + zone desservie |
+| `/comment-louer`, `/conditions` | pages d'information | — |
+
+- `/sitemap.xml` liste les pages indexables, `/robots.txt` écarte `/admin`, `/api/`, la réservation et le suivi.
+  Déclarer `https://<domaine>/sitemap.xml` dans Google Search Console.
+- Réservation, suivi, confirmation et fiches à imprimer sont en `noindex`. Une adresse inconnue renvoie une vraie 404 ;
+  `/index.html` et les adresses finissant par `/` redirigent (301).
+- Les anciens liens `#/materiel/…` sont convertis automatiquement vers la nouvelle adresse.
+- Secteurs desservis (communes, distances, matériel mis en avant, textes) : `location/zones.js`. **Communes et
+  distances sont approximatives : à vérifier et à compléter par des exemples de chantiers réels avant la mise en ligne.**
 
 ## Règles de prix (`location/catalogue.js`)
 
@@ -66,6 +92,9 @@ Le parc (modèles, quantités, tarifs, cautions) et les zones de livraison se mo
 - **Planning** : occupation du parc jour par jour sur 4 semaines (unités occupées / parc), immobilisations hachurées.
 - **Urgences** : demandes d'urgence chauffage (aussi en tête de « Aujourd'hui » tant qu'elles sont ouvertes) :
   coordonnées, site, puissance, chaufferie conseillée, note interne, statuts nouvelle / client rappelé / traitée / sans suite.
+- **Avis Google** : pour une location rendue depuis moins de 14 jours, « Aujourd'hui » liste les clients à qui
+  demander un avis ; boutons « Avis par e-mail » / « Avis par SMS » (message prêt avec le lien `LOCATION_AVIS_URL`)
+  dans le volet de la réservation. La demande est notée dans l'historique et le client sort de la liste.
 - **Parc** : unités libres aujourd'hui ; immobilisations (entretien, réparation, VGP) qui retirent du matériel de la location.
 
 ## Démonstration sans serveur
@@ -96,7 +125,7 @@ quantité, valeur d'achat et tarif jour. Week-end = 1,5 jour, semaine = 4 jours,
 (arrondie, 100 € au moins). Tout se règle matériel par matériel dans `location/catalogue.js` (`jour`, `weekend`,
 `semaine`, `caution` peuvent être fixés à la main).
 
-Chaque matériel a une **fiche produit imprimable** (`#/fiche-produit/<id>`, bouton « Fiche produit à imprimer » sur sa
+Chaque matériel a une **fiche produit imprimable** (`/location/<id>/fiche-produit`, bouton « Fiche produit à imprimer » sur sa
 page) : tarifs, plage d'utilisation, caractéristiques, contenu, accessoires à louer avec, consommables et options avec
 leurs prix, lien vers la fiche technique du fabricant. Impression A4 ou enregistrement PDF depuis le navigateur.
 

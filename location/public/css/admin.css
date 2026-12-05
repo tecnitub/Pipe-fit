@@ -76,3 +76,5 @@ body.admin { background: var(--fond-gris); }
 .statut-urg.traitee { background: var(--ok-fond); color: var(--ok); }
 .urgence-note textarea { min-height: 0; }
 .urgence-carte .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.bloc-avis { background: var(--fond-gris); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.bloc-avis .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }

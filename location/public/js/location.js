@@ -1,5 +1,6 @@
 // Tecniloc (location de matériel TECNITUB) : site public (accueil, catalogue, fiche avec calendrier des disponibilités, réservation, suivi).
-// Navigation par l'adresse (#/...). Les prix affichés sont calculés avec catalogue.js ; le serveur les recalcule à l'envoi.
+// Navigation par de vraies adresses (/location/sertisseuse, /kits/…) avec l'historique du navigateur ; la démonstration
+// sans serveur garde des adresses #/… (même chemin après le #). Les prix affichés sont calculés avec catalogue.js ; le serveur les recalcule à l'envoi.
 (function () {
   'use strict';
   const C = window.Catalogue, P = window.Pictos, B = window.Besoins;
@@ -59,19 +60,81 @@
   }
 
   /* ---------- Navigation ---------- */
+  // Mode « dièse » pour la démonstration (une seule page sans serveur) : /location/x devient #/location/x
+  const MODE_DIESE = !!window.DemoLocation;
+  const cheminActuel = () => (MODE_DIESE ? location.hash.replace(/^#/, '') || '/' : location.pathname + location.search);
+  function aller(url, remplacer) {
+    if (MODE_DIESE) { if (remplacer) location.replace(`#${url}`); else location.hash = url; return; }
+    history[remplacer ? 'replaceState' : 'pushState'](null, '', url);
+    route();
+  }
+  // Anciennes adresses #/… (favoris, liens déjà envoyés) : converties vers les nouvelles
+  function convertirAncienne(h) {
+    const [chemin, qs] = h.replace(/^#\/?/, '').split('?'), [page, arg] = chemin.split('/'), q = new URLSearchParams(qs || '');
+    const cat = q.get('cat'); q.delete('cat');
+    const suite = q.toString() ? `?${q}` : '';
+    const table = { '': '/', catalogue: cat ? `/categorie/${cat}` : '/location', materiel: `/location/${arg}`, 'fiche-produit': `/location/${arg}/fiche-produit`,
+      panier: '/reservation', kit: `/kits/${arg}`, urgence: '/urgence-chauffage', comment: '/comment-louer' };
+    return (table[page] != null ? table[page] : `/${chemin}`) + suite;
+  }
+  const NAV = { location: 'location', categorie: 'location', besoin: 'besoin', kits: 'kits', 'urgence-chauffage': 'urgence-chauffage', reservation: 'reservation', suivi: 'suivi', 'comment-louer': 'comment-louer' };
   function route() {
-    const h = location.hash.replace(/^#\/?/, '');
-    const [chemin, qs] = h.split('?');
-    const params = new URLSearchParams(qs || '');
-    const [page, arg] = chemin.split('/');
-    document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === page || (page === 'materiel' && a.dataset.nav === 'catalogue') || (page === 'kit' && a.dataset.nav === 'kits') || (page === 'besoin' && a.dataset.nav === 'besoin')));
+    const u = new URL(cheminActuel(), 'http://site');
+    const seg = u.pathname.split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
+    const params = u.searchParams, [a, b, c] = seg;
+    document.querySelectorAll('[data-nav]').forEach(l => l.classList.toggle('actif', l.dataset.nav === NAV[a]));
     document.getElementById('nav').classList.remove('ouvert');
-    const vues = { '': accueil, catalogue, besoin: besoinPage, kits, kit: kitPage, urgence: urgencePage, materiel: fiche, 'fiche-produit': ficheProduit, panier: reserver, confirmation, suivi, comment, conditions };
-    (vues[page] || accueil)(arg ? decodeURIComponent(arg) : '', params);
+    if (!a) accueil();
+    else if (a === 'location' && !b) catalogue('', params);
+    else if (a === 'location' && c === 'fiche-produit') ficheProduit(b);
+    else if (a === 'location') fiche(b);
+    else if (a === 'categorie') catalogue(b, params);
+    else if (a === 'besoin') besoinPage(b || '', params);
+    else if (a === 'kits' && b) kitPage(b);
+    else if (a === 'kits') kits();
+    else if (a === 'urgence-chauffage') urgencePage();
+    else if (a === 'zones') pageFixe(u.pathname);
+    else if (a === 'reservation') reserver();
+    else if (a === 'confirmation') confirmation(b || '');
+    else if (a === 'suivi') suivi('', params);
+    else if (a === 'comment-louer') comment();
+    else if (a === 'conditions') conditions();
+    else pageFixe(u.pathname);
+    // Même titre que la page envoyée par le serveur (lu par les moteurs de recherche)
+    const ref = window.Pages.page(u.pathname);
+    if (ref) document.title = ref.titre;
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
   }
-  window.addEventListener('hashchange', route);
+  // Pages sans interaction : même contenu que celui envoyé par le serveur (pages.js)
+  function pageFixe(chemin) {
+    const p = window.Pages.page(chemin) || window.Pages.introuvable();
+    document.title = p.titre;
+    app.innerHTML = p.contenu;
+  }
+  if (MODE_DIESE) {
+    const ancienne = () => { if (/^#\/(catalogue|materiel|fiche-produit|panier|kit|urgence|comment)\b/.test(location.hash)) { location.replace(`#${convertirAncienne(location.hash)}`); return true; } return false; };
+    ancienne();
+    window.addEventListener('hashchange', () => { if (!ancienne()) route(); });
+    // Liens /… réécrits en #/… (la démonstration n'a qu'une page)
+    const reecrire = racine => racine.querySelectorAll('a[href^="/"]').forEach(l => l.setAttribute('href', `#${l.getAttribute('href')}`));
+    new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && (n.matches('a[href^="/"]') ? reecrire(n.parentNode) : reecrire(n))))).observe(document.body, { childList: true, subtree: true });
+    reecrire(document);
+  } else {
+    window.addEventListener('popstate', route);
+    // Liens internes : navigation sans recharger la page
+    document.addEventListener('click', e => {
+      const l = e.target.closest('a[href^="/"]');
+      if (!l || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || l.target || l.hasAttribute('download')) return;
+      const href = l.getAttribute('href');
+      if (/^\/(admin|api\/)|\.[a-z0-9]+(\?|$)/i.test(href)) return;
+      e.preventDefault();
+      if (href !== cheminActuel()) aller(href); else route();
+    });
+    const ancienne = () => { if (/^#\//.test(location.hash)) { history.replaceState(null, '', convertirAncienne(location.hash)); return true; } return false; };
+    ancienne();
+    window.addEventListener('hashchange', () => { if (ancienne()) route(); });
+  }
   document.addEventListener('click', e => {
     const m = e.target.closest('[data-action="menu"]');
     if (m) { const n = document.getElementById('nav'); n.classList.toggle('ouvert'); m.setAttribute('aria-expanded', n.classList.contains('ouvert')); }
@@ -105,7 +168,7 @@
   /* ---------- Accueil ---------- */
   function carteMateriel(m, d) {
     const prix = d ? C.prixUnitaire(m, d.debut, d.fin) : null;
-    return `<a class="carte" href="#/materiel/${m.id}">
+    return `<a class="carte" href="/location/${m.id}">
       ${visuel(m)}
       <span class="carte-corps">
         <h3>${esc(m.nom)}</h3>
@@ -134,14 +197,14 @@
           </div>
           ${listeDiametres()}
           <button class="btn btn-primaire btn-large" type="submit">Trouver le bon matériel</button>
-          <span class="discret">Ou parcourez <a href="#/catalogue">tout le matériel</a> et nos <a href="#/kits">kits chantier</a>.</span>
+          <span class="discret">Ou parcourez <a href="/location">tout le matériel</a> et nos <a href="/kits">kits chantier</a>.</span>
         </form>
       </div></section>
-      <section class="section"><a class="bandeau-urgence" href="#/urgence"><span class="bandeau-urgence-icone" aria-hidden="true">!</span><span><strong>Chauffage en panne ?</strong> Chaufferie mobile de secours de 50 à 1 000 kW, livrée et mise en service par nos techniciens.</span><span class="btn btn-urgence btn-petit">Demande d'urgence</span></a></section>
-      <section class="section"><div class="titre-section"><h2>Kits prêts pour le chantier</h2><a href="#/kits">Tous les kits (${B.KITS.length}) ›</a></div><div class="cartes">${['sertissage-metal', 'inox-dn200', 'vanne-sans-vidange', 'epreuve-pv'].map(B.kit).map(carteKit).join('')}</div></section>
+      <section class="section"><a class="bandeau-urgence" href="/urgence-chauffage"><span class="bandeau-urgence-icone" aria-hidden="true">!</span><span><strong>Chauffage en panne ?</strong> Chaufferie mobile de secours de 50 à 1 000 kW, livrée et mise en service par nos techniciens.</span><span class="btn btn-urgence btn-petit">Demande d'urgence</span></a></section>
+      <section class="section"><div class="titre-section"><h2>Kits prêts pour le chantier</h2><a href="/kits">Tous les kits (${B.KITS.length}) ›</a></div><div class="cartes">${['sertissage-metal', 'inox-dn200', 'vanne-sans-vidange', 'epreuve-pv'].map(B.kit).map(carteKit).join('')}</div></section>
       <section class="section"><h2>Notre parc</h2><div class="cats">${C.CATEGORIES.map(c => {
         const n = C.MATERIELS.filter(m => m.cat === c.id).length;
-        return `<a class="cat" href="#/catalogue?cat=${c.id}"><span class="picto">${P.categorie(c.id)}</span><span><strong>${esc(c.nom)}</strong><span>${esc(c.desc)} ${n} modèle${n > 1 ? 's' : ''}.</span></span></a>`;
+        return `<a class="cat" href="/categorie/${c.id}"><span class="picto">${P.categorie(c.id)}</span><span><strong>${esc(c.nom)}</strong><span>${esc(c.desc)} ${n} modèle${n > 1 ? 's' : ''}.</span></span></a>`;
       }).join('')}</div></section>
       <section class="section"><h2>Les plus demandés</h2><div class="cartes">${vedettes.map(m => carteMateriel(m)).join('')}</div></section>
       <section class="section"><h2>Comment ça marche</h2><div class="etapes">
@@ -161,21 +224,21 @@
         if (saisie.trim() && !dv) return toast('Indiquez le diamètre en millimètres, par exemple 219,1', true);
         if (dv) qs.set('d', dv); if (mv) qs.set('mat', mv);
       }
-      location.hash = `#/besoin/${b.id}${qs.toString() ? `?${qs}` : ''}`;
+      aller(`/besoin/${b.id}${qs.toString() ? `?${qs}` : ''}`);
     });
   }
 
   /* ---------- Catalogue ---------- */
-  function catalogue(_, params) {
-    const cat = C.categorie(params.get('cat') || '') ? params.get('cat') : '';
+  function catalogue(idCat, params) {
+    const cat = C.categorie(idCat || params.get('cat') || '') ? idCat || params.get('cat') : '';
     const d = datesChoisies;
     const dia = B.nombre(params.get('d')), mat = B.MATIERES.some(x => x.id === params.get('mat')) ? params.get('mat') : '';
     const tube = dia || mat ? B.materielsPour(dia, mat) : null;
     const liste = C.MATERIELS.filter(m => (!cat || m.cat === cat) && (!tube || tube.has(m.id)));
-    const lien = (c, avecTube = true) => { const q = new URLSearchParams(); if (c) q.set('cat', c); if (avecTube && dia) q.set('d', dia); if (avecTube && mat) q.set('mat', mat); return `#/catalogue${q.toString() ? `?${q}` : ''}`; };
+    const lien = (c, avecTube = true) => { const q = new URLSearchParams(); if (avecTube && dia) q.set('d', dia); if (avecTube && mat) q.set('mat', mat); return `${c ? `/categorie/${c}` : '/location'}${q.toString() ? `?${q}` : ''}`; };
     document.title = `${cat ? C.categorie(cat).nom : 'Tout le matériel'} — Tecniloc`;
     app.innerHTML = `<div class="conteneur">
-      <div class="fil"><a href="#/">Accueil</a> › Matériel</div>
+      <div class="fil"><a href="/">Accueil</a> › Matériel</div>
       <h1>${esc(cat ? C.categorie(cat).nom : 'Tout le matériel en location')}</h1>
       <div class="catalogue">
         <aside class="filtres">
@@ -199,7 +262,7 @@
           </form>
         </aside>
         <div>
-          ${tube ? `<p class="resultat-besoin"><strong>${liste.length} matériel${liste.length > 1 ? 's' : ''}</strong> pour ${esc(critere(dia, mat))}${cat ? ` dans « ${esc(C.categorie(cat).nom)} »` : ''}. Pour un conseil selon le travail à faire : <a href="#/besoin">trouver le bon matériel</a>.</p>` : ''}
+          ${tube ? `<p class="resultat-besoin"><strong>${liste.length} matériel${liste.length > 1 ? 's' : ''}</strong> pour ${esc(critere(dia, mat))}${cat ? ` dans « ${esc(C.categorie(cat).nom)} »` : ''}. Pour un conseil selon le travail à faire : <a href="/besoin">trouver le bon matériel</a>.</p>` : ''}
           ${tube && !liste.length ? `<div class="alerte">Rien dans notre parc pour ce tube. Appelez l'agence au <a href="tel:+33475324231">04 75 32 42 31</a>.</div>` : ''}
           ${d ? `<p class="discret">Prix et disponibilités ${plage(d.debut, d.fin)} (${nbJours(d.debut, d.fin)}${C.estWeekend(d.debut, d.fin) ? ', forfait week-end' : ''}).</p>` : ''}
           <div class="cartes">${liste.map(m => carteMateriel(m, d)).join('')}</div>
@@ -217,11 +280,11 @@
       e.preventDefault();
       const saisie = document.getElementById('c-d').value, dv = B.nombre(saisie), mv = document.getElementById('c-mat').value;
       if (saisie.trim() && !dv) return toast('Indiquez le diamètre en millimètres, par exemple 54', true);
-      const q = new URLSearchParams(); if (cat) q.set('cat', cat); if (dv) q.set('d', dv); if (mv) q.set('mat', mv);
-      location.hash = `#/catalogue${q.toString() ? `?${q}` : ''}`;
+      const q = new URLSearchParams(); if (dv) q.set('d', dv); if (mv) q.set('mat', mv);
+      aller(`${cat ? `/categorie/${cat}` : '/location'}${q.toString() ? `?${q}` : ''}`);
     });
     const st = document.getElementById('sans-tube');
-    if (st) st.addEventListener('click', () => { location.hash = lien(cat, false); });
+    if (st) st.addEventListener('click', () => { aller(lien(cat, false)); });
     if (d) liste.forEach(m => dispo(m.id, d.debut, d.fin).then(j => {
       const el = app.querySelector(`[data-dispo="${m.id}"]`);
       if (el) el.innerHTML = pastille(libresSur(j), m.parc);
@@ -236,11 +299,11 @@
   const critere = (d, mat) => [d ? `Ø ${dTexte(d)} mm` : '', mat ? nomMatiere(mat).toLowerCase() : ''].filter(Boolean).join(' en ');
 
   function tuilesBesoins() {
-    return `<div class="besoins">${B.BESOINS.map(b => `<a class="besoin-tuile" href="#/besoin/${b.id}"><span class="picto">${P.html(b.picto, b.titre)}</span><span><strong>${esc(b.titre)}</strong><span>${esc(b.desc)}</span></span></a>`).join('')}</div>`;
+    return `<div class="besoins">${B.BESOINS.map(b => `<a class="besoin-tuile" href="/besoin/${b.id}"><span class="picto">${P.html(b.picto, b.titre)}</span><span><strong>${esc(b.titre)}</strong><span>${esc(b.desc)}</span></span></a>`).join('')}</div>`;
   }
   function carteKit(k) {
     const p = B.prixKit(k);
-    return `<a class="carte carte-kit" href="#/kit/${k.id}">
+    return `<a class="carte carte-kit" href="/kits/${k.id}">
       <span class="kit-visuels">${k.lignes.map(l => visuel(C.materiel(l.materiel))).join('')}</span>
       <span class="carte-corps"><span class="etiquette">Kit chantier · ${k.lignes.length} matériels</span><h3>${esc(k.nom)}</h3><p>${esc(k.desc)}</p>
         <span class="carte-prix"><span><strong class="num">${euros(p.jour)}</strong> HT / jour</span><span class="discret">${euros(p.semaine)} la semaine</span></span></span></a>`;
@@ -250,7 +313,7 @@
     const b = B.besoin(id);
     if (!b) {
       document.title = 'Trouver le bon matériel — Tecniloc';
-      app.innerHTML = `<div class="conteneur"><div class="fil"><a href="#/">Accueil</a> › Trouver le bon matériel</div>
+      app.innerHTML = `<div class="conteneur"><div class="fil"><a href="/">Accueil</a> › Trouver le bon matériel</div>
         <h1>Que devez-vous faire ?</h1><p class="discret">Choisissez le travail : nous vous indiquons le matériel adapté à votre diamètre et à votre matière.</p>${tuilesBesoins()}</div>`;
       return;
     }
@@ -261,20 +324,20 @@
     const solution = s => {
       const m = s.materiel;
       return `<div class="solution">
-        <a class="solution-visuel" href="#/materiel/${m.id}">${visuel(m)}</a>
-        <div><h3><a href="#/materiel/${m.id}">${esc(m.nom)}</a></h3>
+        <a class="solution-visuel" href="/location/${m.id}">${visuel(m)}</a>
+        <div><h3><a href="/location/${m.id}">${esc(m.nom)}</a></h3>
           ${s.plage ? `<div class="discret">${esc(s.plage)}</div>` : ''}
           ${s.detail ? `<div>${esc(s.detail)}</div>` : ''}
-          ${s.avec ? `<div class="avec">À louer avec : <a href="#/materiel/${s.avec.id}">${esc(s.avec.nom)}</a> (${euros(s.avec.jour)} HT / jour)</div>` : ''}
+          ${s.avec ? `<div class="avec">À louer avec : <a href="/location/${s.avec.id}">${esc(s.avec.nom)}</a> (${euros(s.avec.jour)} HT / jour)</div>` : ''}
           ${s.manque ? `<div class="erreur">${esc(s.manque)}</div>` : ''}</div>
-        <div class="solution-prix"><span>dès <strong class="num">${euros(m.jour + (s.avec ? s.avec.jour : 0))}</strong> HT / jour</span><a class="btn btn-primaire btn-petit" href="#/materiel/${m.id}">Voir et réserver</a></div>
+        <div class="solution-prix"><span>dès <strong class="num">${euros(m.jour + (s.avec ? s.avec.jour : 0))}</strong> HT / jour</span><a class="btn btn-primaire btn-petit" href="/location/${m.id}">Voir et réserver</a></div>
       </div>`;
     };
     app.innerHTML = `<div class="conteneur">
-      <div class="fil"><a href="#/">Accueil</a> › <a href="#/besoin">Trouver le bon matériel</a> › ${esc(b.titre)}</div>
+      <div class="fil"><a href="/">Accueil</a> › <a href="/besoin">Trouver le bon matériel</a> › ${esc(b.titre)}</div>
       <h1>${esc(b.titre)}</h1>
       <p>${esc(b.desc)}</p>
-      ${b.urgence ? `<div class="alerte"><strong>Chaudière en panne ?</strong> <a href="#/urgence">Faites une demande d'urgence</a> : nous vous rappelons en priorité et organisons livraison, raccordement et mise en service.</div>` : ''}
+      ${b.urgence ? `<div class="alerte"><strong>Chaudière en panne ?</strong> <a href="/urgence-chauffage">Faites une demande d'urgence</a> : nous vous rappelons en priorité et organisons livraison, raccordement et mise en service.</div>` : ''}
       ${b.diametre ? `<form class="filtre-besoin" id="f-besoin">
         <label>Diamètre extérieur du tube (mm)<input id="b-d" inputmode="decimal" list="diametres" placeholder="ex. 219,1" value="${d ? esc(dTexte(d)) : ''}"></label>
         <label>Matière${selectMatiere('b-mat', mat)}</label>
@@ -284,7 +347,7 @@
       ${filtre ? `<p class="resultat-besoin">${res.ok.length ? `<strong>${res.ok.length} solution${res.ok.length > 1 ? 's' : ''}</strong> pour ${esc(critere(d, mat))}` : `Aucun matériel de notre parc pour ${esc(critere(d, mat))}`}</p>` : ''}
       ${res.ok.length ? `<div class="solutions">${res.ok.map(solution).join('')}</div>`
         : `<div class="alerte">Appelez l'agence au <a href="tel:+33475324231">04 75 32 42 31</a> : nous cherchons avec vous une solution adaptée.</div>`}
-      ${filtre && res.horsPlage.length ? `<details class="hors-plage"><summary>Matériel écarté (${res.horsPlage.length})</summary><ul>${res.horsPlage.map(h => `<li><a href="#/materiel/${h.materiel.id}">${esc(h.materiel.nom)}</a> : ${esc([h.plage, h.matieres ? h.matieres.map(nomMatiere).join(', ').toLowerCase() : ''].filter(Boolean).join(' · '))}</li>`).join('')}</ul></details>` : ''}
+      ${filtre && res.horsPlage.length ? `<details class="hors-plage"><summary>Matériel écarté (${res.horsPlage.length})</summary><ul>${res.horsPlage.map(h => `<li><a href="/location/${h.materiel.id}">${esc(h.materiel.nom)}</a> : ${esc([h.plage, h.matieres ? h.matieres.map(nomMatiere).join(', ').toLowerCase() : ''].filter(Boolean).join(' · '))}</li>`).join('')}</ul></details>` : ''}
       ${kits.length ? `<h2>Kits pour ce travail</h2><div class="cartes">${kits.map(carteKit).join('')}</div>` : ''}
       <h2>Autre travail ?</h2>${tuilesBesoins()}
     </div>`;
@@ -295,10 +358,10 @@
         const qs = new URLSearchParams(), dv = B.nombre(document.getElementById('b-d').value), mv = document.getElementById('b-mat').value;
         if (document.getElementById('b-d').value.trim() && !dv) return toast('Indiquez le diamètre en millimètres, par exemple 219,1', true);
         if (dv) qs.set('d', dv); if (mv) qs.set('mat', mv);
-        location.hash = `#/besoin/${b.id}${qs.toString() ? `?${qs}` : ''}`;
+        aller(`/besoin/${b.id}${qs.toString() ? `?${qs}` : ''}`);
       });
       const eff = document.getElementById('b-effacer');
-      if (eff) eff.addEventListener('click', () => { location.hash = `#/besoin/${b.id}`; });
+      if (eff) eff.addEventListener('click', () => { aller(`/besoin/${b.id}`); });
     }
   }
 
@@ -306,19 +369,19 @@
   function kits() {
     document.title = 'Kits chantier — Tecniloc';
     app.innerHTML = `<div class="conteneur">
-      <div class="fil"><a href="#/">Accueil</a> › Kits chantier</div>
+      <div class="fil"><a href="/">Accueil</a> › Kits chantier</div>
       <h1>Kits prêts pour le chantier</h1>
       <p>Le matériel qui va ensemble, réservé en une fois aux mêmes dates : vous ne repartez pas sans la pince ou l'accessoire qui manque. Prix = somme des matériels du kit.</p>
       <div class="cartes">${B.KITS.map(carteKit).join('')}</div></div>`;
   }
   function kitPage(id) {
     const k = B.kit(id);
-    if (!k) { location.hash = '#/kits'; return; }
+    if (!k) { aller('/kits'); return; }
     document.title = `${k.nom} — Kit chantier — Tecniloc`;
     const ms = k.lignes.map(l => C.materiel(l.materiel)), p = B.prixKit(k);
     const d = datesChoisies;
     app.innerHTML = `<div class="conteneur">
-      <div class="fil"><a href="#/">Accueil</a> › <a href="#/kits">Kits chantier</a> › ${esc(k.nom)}</div>
+      <div class="fil"><a href="/">Accueil</a> › <a href="/kits">Kits chantier</a> › ${esc(k.nom)}</div>
       <div class="fiche">
         <div>
           <span class="etiquette">Kit chantier · ${ms.length} matériels</span>
@@ -332,8 +395,8 @@
           <p class="discret">Caution totale : ${euros(p.caution)} (non encaissée). Dès 4 semaines : −${C.REMISE_LONGUE.taux * 100} %.</p>
           <h2>Contenu du kit</h2>
           <div class="solutions">${ms.map(m => `<div class="solution">
-            <a class="solution-visuel" href="#/materiel/${m.id}">${visuel(m)}</a>
-            <div><h3><a href="#/materiel/${m.id}">${esc(m.nom)}</a></h3><div class="discret">${esc(m.resume)}</div><a class="btn-lien" href="#/fiche-produit/${m.id}">Fiche produit</a></div>
+            <a class="solution-visuel" href="/location/${m.id}">${visuel(m)}</a>
+            <div><h3><a href="/location/${m.id}">${esc(m.nom)}</a></h3><div class="discret">${esc(m.resume)}</div><a class="btn-lien" href="/location/${m.id}/fiche-produit">Fiche produit</a></div>
             <div class="solution-prix"><span><strong class="num">${euros(m.jour)}</strong> HT / jour</span><span class="discret">${euros(m.semaine)} la semaine</span></div></div>`).join('')}</div>
         </div>
         <aside class="resa" id="resa" aria-label="Réserver le kit">
@@ -366,7 +429,7 @@
       if (!periode) return;
       ms.forEach(m => ajouter({ materiel: m.id, qte: 1, debut: periode.debut, fin: periode.fin }));
       toast(`Kit ajouté à votre réservation (${ms.length} matériels)`);
-      $('k-ajouter').outerHTML = `<div class="grille-champs"><a class="btn btn-primaire" href="#/panier">Finaliser la réservation</a><a class="btn btn-secondaire" href="#/kits">Voir les autres kits</a></div>`;
+      $('k-ajouter').outerHTML = `<div class="grille-champs"><a class="btn btn-primaire" href="/reservation">Finaliser la réservation</a><a class="btn btn-secondaire" href="/kits">Voir les autres kits</a></div>`;
     });
     if (d) calculer();
   }
@@ -375,7 +438,7 @@
   function urgencePage() {
     document.title = 'Urgence chauffage : chaufferie mobile de secours — Tecniloc';
     app.innerHTML = `<div class="conteneur">
-      <div class="fil"><a href="#/">Accueil</a> › Urgence chauffage</div>
+      <div class="fil"><a href="/">Accueil</a> › Urgence chauffage</div>
       <section class="urgence-tete">
         <div><h1>Chauffage en panne ?</h1>
           <p>Chaufferie mobile de secours de 50 à 1 000 kW, livrée, raccordée sur votre réseau et mise en service par nos techniciens. Pour les logements collectifs, écoles, EHPAD, bureaux et sites industriels.</p>
@@ -447,7 +510,7 @@
           <p>Numéro <strong>${esc(r.numero)}</strong>. ${esc(URGENCE.rappel)} au <strong>${esc(val('tel'))}</strong>.</p>
           ${c ? `<p>Chaufferie envisagée : <strong>${esc(c.nom)}</strong>.</p>` : ''}
           <p>Pour aller plus vite, appelez-nous en donnant ce numéro.</p>
-          <p><a class="btn btn-urgence" href="tel:${URGENCE.telLien}">Appeler : ${esc(URGENCE.tel)}</a> <a class="btn btn-lien" href="#/">Retour à l'accueil</a></p>
+          <p><a class="btn btn-urgence" href="tel:${URGENCE.telLien}">Appeler : ${esc(URGENCE.tel)}</a> <a class="btn btn-lien" href="/">Retour à l'accueil</a></p>
         </div></div>`;
         window.scrollTo(0, 0);
       } catch (err) {
@@ -461,7 +524,7 @@
   /* ---------- Fiche matériel avec calendrier ---------- */
   function fiche(id) {
     const m = C.materiel(id);
-    if (!m) { app.innerHTML = '<div class="conteneur vide-etat"><h1>Matériel introuvable</h1><a class="btn btn-secondaire" href="#/catalogue">Voir tout le matériel</a></div>'; return; }
+    if (!m) { app.innerHTML = '<div class="conteneur vide-etat"><h1>Matériel introuvable</h1><a class="btn btn-secondaire" href="/location">Voir tout le matériel</a></div>'; return; }
     document.title = `${m.nom} — Tecniloc`;
     const cat = C.categorie(m.cat);
     const etat = { debut: datesChoisies ? datesChoisies.debut : '', fin: datesChoisies ? datesChoisies.fin : '', qte: 1, mois: null, jours: {} };
@@ -469,13 +532,13 @@
     etat.mois = base;
 
     app.innerHTML = `<div class="conteneur">
-      <div class="fil"><a href="#/">Accueil</a> › <a href="#/catalogue?cat=${cat.id}">${esc(cat.nom)}</a> › ${esc(m.nom)}</div>
+      <div class="fil"><a href="/">Accueil</a> › <a href="/categorie/${cat.id}">${esc(cat.nom)}</a> › ${esc(m.nom)}</div>
       <div class="fiche">
         <div>
           <div class="fiche-visuel">${visuel(m)}${creditPhoto(m)}</div>
           <h1>${esc(m.nom)}</h1>
           <p>${esc(m.resume)}</p>
-          <p class="liens-fiche"><a class="btn btn-secondaire btn-petit" href="#/fiche-produit/${m.id}">📄 Fiche produit à imprimer</a>${m.fiche ? ` <a class="btn btn-lien" href="${esc(m.fiche)}" target="_blank" rel="noopener">Fiche technique du fabricant (PDF)</a>` : ''}</p>
+          <p class="liens-fiche"><a class="btn btn-secondaire btn-petit" href="/location/${m.id}/fiche-produit">📄 Fiche produit à imprimer</a>${m.fiche ? ` <a class="btn btn-lien" href="${esc(m.fiche)}" target="_blank" rel="noopener">Fiche technique du fabricant (PDF)</a>` : ''}</p>
           <div class="tarifs">
             <div class="tarif"><small>Jour</small><strong class="num">${euros(m.jour)}</strong><small>HT</small></div>
             <div class="tarif"><small>Week-end</small><strong class="num">${euros(m.weekend)}</strong><small>ven. soir → lun. matin</small></div>
@@ -486,8 +549,8 @@
           ${m.caces ? `<div class="alerte">${esc(m.caces)}</div>` : ''}
           ${m.note ? `<div class="alerte info">${esc(m.note)}</div>` : ''}
           ${m.formation ? `<div class="alerte info">${esc(m.formation)}</div>` : ''}
-          ${m.cat === 'chaufferie' ? `<div class="alerte"><strong>Chaudière en panne ?</strong> <a href="#/urgence">Demande d'urgence</a> : rappel prioritaire, livraison et mise en service par nos techniciens.</div>` : ''}
-          ${(kitsAvec => kitsAvec.length ? `<p class="kits-lies">Existe en kit : ${kitsAvec.map(k => `<a href="#/kit/${k.id}">${esc(k.nom)}</a>`).join(' · ')}</p>` : '')(B.KITS.filter(k => k.lignes.some(l => l.materiel === m.id)))}
+          ${m.cat === 'chaufferie' ? `<div class="alerte"><strong>Chaudière en panne ?</strong> <a href="/urgence-chauffage">Demande d'urgence</a> : rappel prioritaire, livraison et mise en service par nos techniciens.</div>` : ''}
+          ${(kitsAvec => kitsAvec.length ? `<p class="kits-lies">Existe en kit : ${kitsAvec.map(k => `<a href="/kits/${k.id}">${esc(k.nom)}</a>`).join(' · ')}</p>` : '')(B.KITS.filter(k => k.lignes.some(l => l.materiel === m.id)))}
           ${detailsTechniques(m)}
           ${galerie(m)}
           ${m.porteEngin ? `<p class="discret">Livraison par camion porte-engin : supplément de ${euros(C.PORTE_ENGIN)} HT.</p>` : ''}
@@ -589,7 +652,7 @@
     $('ajouter').addEventListener('click', () => {
       ajouter({ materiel: m.id, qte: etat.qte, debut: etat.debut, fin: etat.fin });
       toast(`${m.nom} ajouté à votre réservation`);
-      $('ajouter').outerHTML = `<div class="grille-champs"><a class="btn btn-primaire" href="#/panier">Finaliser la réservation</a><a class="btn btn-secondaire" href="#/catalogue">Ajouter du matériel</a></div>`;
+      $('ajouter').outerHTML = `<div class="grille-champs"><a class="btn btn-primaire" href="/reservation">Finaliser la réservation</a><a class="btn btn-secondaire" href="/location">Ajouter du matériel</a></div>`;
     });
     app.querySelector('[data-vers-resa]').addEventListener('click', e => { e.preventDefault(); $('resa').scrollIntoView({ behavior: 'smooth' }); });
     chargerMois().then(periodeChangee);
@@ -611,23 +674,23 @@
     const lies = C.MATERIELS.filter(x => x.accessoireDe === m.id);
     return `
       ${m.modeleAConfirmer ? `<div class="alerte info">Caractéristiques types de la catégorie (${esc(m.marque)}) : la marque et le modèle exacts vous sont indiqués à la réservation.</div>` : ''}
-      ${parent ? `<p class="discret">S'utilise avec : <a href="#/materiel/${parent.id}">${esc(parent.nom)}</a>.</p>` : ''}
+      ${parent ? `<p class="discret">S'utilise avec : <a href="/location/${parent.id}">${esc(parent.nom)}</a>.</p>` : ''}
       <h2>Plage d'utilisation</h2>
       <ul class="liste-caracs">${m.plage.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
       <h2>Caractéristiques</h2>
       <ul class="liste-caracs">${m.caracs.filter(c => !c.startsWith('Caractéristiques types')).map(c => `<li>${esc(c)}</li>`).join('')}<li>Poids : ${poidsTexte(m.poids)}</li>${m.ref ? `<li>Référence fabricant : ${esc(m.ref)}</li>` : ''}</ul>
       <h2>Fourni avec</h2>
       <ul class="liste-caracs">${m.inclus.length ? m.inclus.map(c => `<li>${esc(c)}</li>`).join('') : '<li>Matériel seul</li>'}</ul>
-      ${lies.length ? `<h2>Accessoires à louer avec</h2><ul class="liste-caracs">${lies.map(x => `<li><a href="#/materiel/${x.id}">${esc(x.nom)}</a> — ${euros(x.jour)} HT / jour</li>`).join('')}</ul>` : ''}
+      ${lies.length ? `<h2>Accessoires à louer avec</h2><ul class="liste-caracs">${lies.map(x => `<li><a href="/location/${x.id}">${esc(x.nom)}</a> — ${euros(x.jour)} HT / jour</li>`).join('')}</ul>` : ''}
       <h2>Consommables et options</h2>
       ${tableConso(m)}`;
   }
   function ficheProduit(id) {
     const m = C.materiel(id);
-    if (!m) { location.hash = '#/catalogue'; return; }
+    if (!m) { aller('/location'); return; }
     document.title = `Fiche produit — ${m.nom} — Tecniloc`;
     app.innerHTML = `<div class="conteneur fiche-produit">
-      <div class="barre-fiche no-print"><a class="btn btn-lien" href="#/materiel/${m.id}">‹ Retour au matériel</a><button class="btn btn-primaire btn-petit" type="button" id="imprimer">Imprimer / enregistrer en PDF</button></div>
+      <div class="barre-fiche no-print"><a class="btn btn-lien" href="/location/${m.id}">‹ Retour au matériel</a><button class="btn btn-primaire btn-petit" type="button" id="imprimer">Imprimer / enregistrer en PDF</button></div>
       <article class="feuille">
         <header class="feuille-tete"><img src="logo/logo-tecniloc.svg" alt="Tecniloc" class="feuille-logo"><div class="discret">Fiche produit location<br>Édition du ${new Date().toLocaleDateString('fr-FR')}</div></header>
         <div class="feuille-titre">
@@ -649,7 +712,7 @@
         <footer class="feuille-pied">${m.fiche ? `Fiche technique du fabricant : <a href="${esc(m.fiche)}" target="_blank" rel="noopener">${esc(m.fiche.replace(/^https?:\/\//, '').slice(0, 70))}…</a><br>` : ''}
           Tecniloc · un service de TECNITUB SARL · 251 rue du Ruisseau d'Aumas, 07430 Davézieux · 04 75 32 42 31 · Prix hors taxes, susceptibles d'évoluer.</footer>
       </article>
-      <p class="no-print"><a class="btn btn-primaire" href="#/materiel/${m.id}">Réserver ce matériel</a></p>
+      <p class="no-print"><a class="btn btn-primaire" href="/location/${m.id}">Réserver ce matériel</a></p>
     </div>`;
     document.getElementById('imprimer').addEventListener('click', () => window.print());
   }
@@ -658,18 +721,18 @@
   function reserver() {
     document.title = 'Ma réservation — Tecniloc';
     if (!panier.length) {
-      app.innerHTML = `<div class="conteneur vide-etat"><h1>Votre réservation est vide</h1><p>Choisissez du matériel et vos dates sur sa fiche.</p><a class="btn btn-primaire" href="#/catalogue">Voir le matériel</a></div>`;
+      app.innerHTML = `<div class="conteneur vide-etat"><h1>Votre réservation est vide</h1><p>Choisissez du matériel et vos dates sur sa fiche.</p><a class="btn btn-primaire" href="/location">Voir le matériel</a></div>`;
       return;
     }
     const cl = relire(CLE_CLIENT, {});
     const v = k => esc(cl[k] || '');
     app.innerHTML = `<div class="conteneur">
-      <div class="fil"><a href="#/">Accueil</a> › Réservation</div>
+      <div class="fil"><a href="/">Accueil</a> › Réservation</div>
       <h1>Ma réservation</h1>
       <form class="reserver" id="f-resa" novalidate>
         <div>
           <div class="lignes" id="lignes"></div>
-          <a class="btn-lien" href="#/catalogue">+ Ajouter du matériel</a>
+          <a class="btn-lien" href="/location">+ Ajouter du matériel</a>
 
           <div class="encart"><h2>Retrait ou livraison</h2>
             <div class="choix">${C.LIVRAISONS.map((z, i) => `<label><span class="gauche"><input type="radio" name="zone" value="${z.id}" ${(cl.zone || 'agence') === z.id ? 'checked' : ''}>${esc(z.nom)}</span><span class="num">${z.prix ? `${euros(z.prix)} HT` : 'Gratuit'}</span></label>`).join('')}</div>
@@ -716,11 +779,11 @@
         try { C.controlerPeriode(l.debut, l.fin); p = C.prixUnitaire(m, l.debut, l.fin); } catch (e) { err = e.message; }
         const k = `${l.materiel}|${l.debut}|${l.fin}`;
         return `<div class="ligne-resa ${err || indispos.has(k) ? 'indispo' : ''}">
-          <a class="picto${m.photo ? ' a-photo' : ''}" href="#/materiel/${m.id}">${m.photo ? imgPhoto(m) : P.html(m.picto || m.id, m.nom)}</a>
+          <a class="picto${m.photo ? ' a-photo' : ''}" href="/location/${m.id}">${m.photo ? imgPhoto(m) : P.html(m.picto || m.id, m.nom)}</a>
           <div><h3>${esc(m.nom)}</h3>
             <div class="discret">${plage(l.debut, l.fin)} · ${nbJours(l.debut, l.fin)}${p ? ` · ${esc(p.formule)}` : ''}</div>
-            ${err ? `<div class="erreur">${esc(err)} : <a href="#/materiel/${m.id}">changer les dates</a></div>` : ''}
-            ${indispos.has(k) ? `<div class="erreur">Plus assez d'unités libres : <a href="#/materiel/${m.id}">changer les dates</a></div>` : ''}
+            ${err ? `<div class="erreur">${esc(err)} : <a href="/location/${m.id}">changer les dates</a></div>` : ''}
+            ${indispos.has(k) ? `<div class="erreur">Plus assez d'unités libres : <a href="/location/${m.id}">changer les dates</a></div>` : ''}
             <div class="qte"><button type="button" data-i="${i}" data-d="-1" aria-label="Moins">−</button><output>${l.qte}</output><button type="button" data-i="${i}" data-d="1" aria-label="Plus">+</button>
               <button type="button" class="btn-lien" data-retirer="${i}">Retirer</button></div>
           </div>
@@ -747,7 +810,7 @@
           <div class="ligne"><strong>Total TTC</strong><strong class="num">${euros(t.ttc)}</strong></div>
           <div class="ligne discret"><span>Caution (non encaissée)</span><span class="num">${euros(t.caution)}</span></div>
         </div>
-        <label class="case"><input type="checkbox" name="cgl" form="f-resa"><span>J'accepte les <a href="#/conditions" target="_blank">conditions générales de location</a>.</span></label>
+        <label class="case"><input type="checkbox" name="cgl" form="f-resa"><span>J'accepte les <a href="/conditions" target="_blank">conditions générales de location</a>.</span></label>
         <button class="btn btn-primaire btn-large" type="submit" form="f-resa" id="envoyer">Envoyer la demande</button>
         <span class="discret">Aucun paiement en ligne : l'agence vous confirme la réservation par téléphone ou e-mail, et la facture est établie au retour.</span>`
         : `<h2>Récapitulatif</h2><p class="erreur">${esc(err)}</p>`;
@@ -789,7 +852,7 @@
         });
         stocker(CLE_DERNIERE, { ...r, email: val('email') });
         panier = []; majPanier(); cacheDispo.clear();
-        location.hash = `#/confirmation/${r.numero}`;
+        aller(`/confirmation/${r.numero}`);
       } catch (err) {
         toast(err.message, true);
         btn.disabled = false; btn.textContent = 'Envoyer la demande';
@@ -811,14 +874,14 @@
   function confirmation(numero) {
     const r = relire(CLE_DERNIERE, null);
     document.title = 'Demande envoyée — Tecniloc';
-    if (!r || r.numero !== numero) { location.hash = '#/suivi'; return; }
+    if (!r || r.numero !== numero) { aller('/suivi'); return; }
     app.innerHTML = `<div class="conteneur"><div class="carte-confirm">
       <div class="coche" aria-hidden="true">✓</div>
       <h1>Demande de réservation envoyée</h1>
       <p>Numéro <strong>${esc(r.numero)}</strong>. Le matériel est bloqué pour vous ; l'agence vous confirme la réservation sous 2 h ouvrées à <strong>${esc(r.email)}</strong>.</p>
       ${detailReservation(r)}
       <p class="discret">Le jour du retrait : pièce d'identité, caution par empreinte bancaire ou chèque${r.lignes.some(l => C.materiel(l.materiel) && C.materiel(l.materiel).caces) ? ', et les autorisations demandées sur la fiche du matériel' : ''}.</p>
-      <p><a class="btn btn-secondaire" href="#/suivi?numero=${encodeURIComponent(r.numero)}">Suivre ma réservation</a> <a class="btn btn-lien" href="#/catalogue">Louer autre chose</a></p>
+      <p><a class="btn btn-secondaire" href="/suivi?numero=${encodeURIComponent(r.numero)}">Suivre ma réservation</a> <a class="btn btn-lien" href="/location">Louer autre chose</a></p>
     </div></div>`;
   }
   function suivi(_, params) {
@@ -871,7 +934,7 @@
       <p>Pièce d'identité, et pour certains matériels une autorisation de conduite (CACES R485 pour le gerbeur) ou l'attestation de capacité fluides frigorigènes. Le matériel est contrôlé devant vous et sa prise en main vous est expliquée.</p>
       <h2>Prolonger, annuler</h2>
       <p>Prolongation sur simple appel, selon les disponibilités. Annulation gratuite en ligne jusqu'à la veille du retrait (rubrique « Ma réservation »).</p>
-      <p><a class="btn btn-primaire" href="#/catalogue">Voir le matériel</a></p></div>`;
+      <p><a class="btn btn-primaire" href="/location">Voir le matériel</a></p></div>`;
   }
   function conditions() {
     document.title = 'Conditions générales de location — Tecniloc';

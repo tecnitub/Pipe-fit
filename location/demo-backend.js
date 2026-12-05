@@ -83,7 +83,7 @@
       if (chemin === '/api/admin/login') { db.session = true; ecrire(); return reponse(200, { ok: true }); }
       if (!db.session) return reponse(401, { error: 'Connexion requise' });
       if (chemin === '/api/admin/logout') { db.session = false; ecrire(); return reponse(200, { ok: true }); }
-      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages, urgences: db.urgences }));
+      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages, urgences: db.urgences, config: { avisUrl: 'https://g.page/r/EXEMPLE/review' } }));
       let mm;
       if ((mm = chemin.match(/^\/api\/admin\/reservations\/(LOC-\d{4}-\d{4,})$/)) && m === 'PUT') {
         const r = db.reservations.find(x => x.numero === mm[1]);
