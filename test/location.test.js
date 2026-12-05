@@ -85,3 +85,39 @@ test('administration : connexion, statut, prolongation, immobilisation', async (
   const prol = await json(`/api/admin/reservations/${r.numero}`, { prolonger: { index: 0, fin: C.ajouterJours(l, 2) } }, { method: 'PUT', ...h });
   assert.strictEqual(prol.status, 409);
 });
+
+const B = require('../location/besoins');
+
+test('trouver par besoin : diamètre et matière', () => {
+  const ids = r => r.ok.map(x => x.materiel.id);
+  assert.deepStrictEqual(ids(B.trouver('couper', 219.1, 'inox')), ['coupe-orbitale-222', 'coupe-orbitale-322']);
+  assert.deepStrictEqual(ids(B.trouver('couper', '323,9', 'acier')), ['coupe-orbitale-322']);
+  assert.deepStrictEqual(ids(B.trouver('couper', 400)), []);
+  assert.strictEqual(B.trouver('sertir', 22, 'cuivre').ok[0].avec.id, 'pinces-m');
+  assert.strictEqual(B.trouver('sertir', 26, 'multicouche').ok[0].avec.id, 'pinces-th');
+  assert.strictEqual(B.trouver('sertir', 76.1, 'inox').ok[0].avec.id, 'boucles-m');
+  assert.ok(B.trouver('sertir', 60.3, 'acier').ok[0].manque);
+  assert.ok(B.materielsPour(22, 'cuivre').has('frigo'));
+  assert.ok(!B.materielsPour(219.1, 'inox').has('cento'));
+  for (const k of B.KITS) for (const l of k.lignes) assert.ok(C.materiel(l.materiel), `${k.id} : ${l.materiel}`);
+  for (const b of B.BESOINS) for (const s of b.solutions) assert.ok(C.materiel(s.materiel), `${b.id} : ${s.materiel}`);
+});
+
+test('urgence chauffage : chaufferie conseillée, enregistrement et suivi par l\'agence', async () => {
+  assert.strictEqual(B.chaufferiePour(120).materiel.id, 'chaufferie-150');
+  assert.strictEqual(B.chaufferiePour(1500).plusieurs, true);
+  assert.deepStrictEqual(B.puissanceBesoin('', '2500'), { kw: 250, source: 'surface' });
+  const demande = { nom: 'Gardien', tel: '06 00 00 00 00', typeSite: 'Logements collectifs', cp: '07100', ville: 'Annonay', surface: 2500 };
+  assert.strictEqual((await json('/api/urgences', { ...demande, cp: '' })).status, 400);
+  const r = await json('/api/urgences', demande);
+  assert.strictEqual(r.status, 201);
+  assert.match(r.body.numero, /^URG-\d{4}-0001$/);
+  assert.strictEqual(r.body.besoin.conseil, 'chaufferie-300');
+  const login = await json('/api/admin/login', { password: 'mot-de-passe-test' });
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const d = await json('/api/admin/donnees', null, { headers: { Cookie: cookie } });
+  assert.strictEqual(d.body.urgences[0].statut, 'nouvelle');
+  const m = await json(`/api/admin/urgences/${r.body.numero}`, { statut: 'rappelee', note: 'Livraison demain 8 h' }, { method: 'PUT', headers: { Cookie: cookie } });
+  assert.strictEqual(m.body.statut, 'rappelee');
+  assert.strictEqual(m.body.historique.length, 2);
+});

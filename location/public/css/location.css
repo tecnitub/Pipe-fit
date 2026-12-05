@@ -259,6 +259,62 @@ textarea { min-height: 80px; resize: vertical; }
   .conteneur { padding: 20px 16px; }
 }
 
+/* Trouver par besoin, kits chantier, urgence chauffage */
+.nav-urgence { color: #fff !important; background: var(--erreur); }
+.nav-urgence:hover, .nav-urgence.actif { background: #8f1c13 !important; color: #fff !important; }
+.btn-urgence { background: var(--erreur); color: #fff; }
+.btn-urgence:hover:not(:disabled) { background: #8f1c13; }
+.recherche [hidden] { display: none; }
+.titre-section { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.titre-section a { font-weight: 600; }
+.bandeau-urgence { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: var(--rayon); background: var(--complet-fond); border: 1px solid #f3b8b2; color: var(--texte); text-decoration: none; }
+.bandeau-urgence:hover { border-color: var(--erreur); }
+.bandeau-urgence > span:nth-child(2) { flex: 1; }
+.bandeau-urgence strong { color: var(--erreur); }
+.bandeau-urgence-icone { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--erreur); color: #fff; font-weight: 800; font-size: 1.3rem; display: grid; place-items: center; }
+.besoins { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.besoin-tuile { display: flex; gap: 14px; align-items: center; padding: 14px; border: 1px solid var(--ligne); border-radius: var(--rayon); background: #fff; color: var(--texte); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.besoin-tuile:hover { border-color: var(--marine); box-shadow: var(--ombre); }
+.besoin-tuile .picto { width: 64px; height: 50px; flex: none; padding: 4px; }
+.besoin-tuile strong { display: block; color: var(--marine-fonce); }
+.besoin-tuile span span { font-size: .86rem; color: var(--texte-doux); }
+.filtre-besoin { display: grid; grid-template-columns: minmax(180px, 260px) minmax(180px, 260px) auto auto; gap: 12px; align-items: end; background: var(--fond-gris); border-radius: var(--rayon); padding: 14px; margin: 16px 0; }
+.resultat-besoin { margin: 12px 0; }
+.solutions { display: grid; gap: 10px; margin: 12px 0 20px; }
+.solution { display: grid; grid-template-columns: 120px 1fr auto; gap: 16px; align-items: center; padding: 12px; border: 1px solid var(--ligne); border-radius: var(--rayon); background: #fff; }
+.solution h3 { margin: 0 0 4px; font-size: 1rem; }
+.solution h3 a { color: var(--marine-fonce); text-decoration: none; }
+.solution-visuel .picto { aspect-ratio: 4 / 3; padding: 6px 0; }
+.solution .btn-lien { padding-left: 0; }
+.solution .avec { margin-top: 4px; font-size: .92rem; }
+.solution-prix { display: grid; gap: 8px; justify-items: end; text-align: right; font-size: .92rem; }
+.conteneur > h2 { margin-top: 32px; }
+.hors-plage { margin: 0 0 20px; color: var(--texte-doux); font-size: .92rem; }
+.hors-plage summary { cursor: pointer; }
+.etiquette { display: inline-block; font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent-fonce); }
+.carte-kit .kit-visuels { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 1px; background: var(--ligne); border-bottom: 1px solid var(--ligne); }
+.carte-kit .kit-visuels { height: 120px; }
+.carte-kit .kit-visuels .picto { border-radius: 0; aspect-ratio: auto; height: 120px; padding: 10px 0; box-shadow: none; }
+.carte-kit .kit-visuels .picto.a-photo { padding: 4px 0; border: 0; }
+.kits-lies { font-size: .92rem; }
+.urgence-tete { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; background: var(--complet-fond); border: 1px solid #f3b8b2; border-radius: 14px; padding: 22px 24px; margin-bottom: 22px; }
+.urgence-tete h1 { color: var(--erreur); margin-top: 0; }
+.urgence-tete p { margin: 6px 0; }
+.urgence-tete .btn-large { width: auto; }
+.conseil { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: start; margin-bottom: 8px; }
+.conseil .picto { aspect-ratio: 1; padding: 6px 0; }
+.conseil .ligne { display: flex; justify-content: space-between; font-size: .92rem; }
+@media (max-width: 760px) {
+  .filtre-besoin { grid-template-columns: 1fr; }
+  .solution { grid-template-columns: 72px 1fr; }
+  .solution-prix { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; justify-items: start; text-align: left; }
+  .solution-prix .btn { justify-self: end; }
+  .urgence-tete { grid-template-columns: 1fr; padding: 18px; }
+  .urgence-tete .btn-large { width: 100%; }
+  .bandeau-urgence { flex-wrap: wrap; }
+  .nav-urgence { text-align: center; margin-top: 6px; }
+}
+
 /* Fiche technique et fiche produit imprimable */
 .liens-fiche { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
 .defile-x { overflow-x: auto; }

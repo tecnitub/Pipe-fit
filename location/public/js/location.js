@@ -2,7 +2,9 @@
 // Navigation par l'adresse (#/...). Les prix affichés sont calculés avec catalogue.js ; le serveur les recalcule à l'envoi.
 (function () {
   'use strict';
-  const C = window.Catalogue, P = window.Pictos;
+  const C = window.Catalogue, P = window.Pictos, B = window.Besoins;
+  // Urgence chauffage : numéro affiché et engagement de rappel (à ajuster selon l'organisation de l'astreinte)
+  const URGENCE = { tel: '04 75 32 42 31', telLien: '+33475324231', rappel: 'Aux heures d\'ouverture, nous vous rappelons dans l\'heure' };
   const app = document.getElementById('app');
   const CLE_PANIER = 'tecnitub-location-panier', CLE_CLIENT = 'tecnitub-location-client', CLE_DERNIERE = 'tecnitub-location-derniere';
 
@@ -62,9 +64,9 @@
     const [chemin, qs] = h.split('?');
     const params = new URLSearchParams(qs || '');
     const [page, arg] = chemin.split('/');
-    document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === page || (page === 'materiel' && a.dataset.nav === 'catalogue')));
+    document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('actif', a.dataset.nav === page || (page === 'materiel' && a.dataset.nav === 'catalogue') || (page === 'kit' && a.dataset.nav === 'kits') || (page === 'besoin' && a.dataset.nav === 'besoin')));
     document.getElementById('nav').classList.remove('ouvert');
-    const vues = { '': accueil, catalogue, materiel: fiche, 'fiche-produit': ficheProduit, panier: reserver, confirmation, suivi, comment, conditions };
+    const vues = { '': accueil, catalogue, besoin: besoinPage, kits, kit: kitPage, urgence: urgencePage, materiel: fiche, 'fiche-produit': ficheProduit, panier: reserver, confirmation, suivi, comment, conditions };
     (vues[page] || accueil)(arg ? decodeURIComponent(arg) : '', params);
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
@@ -124,13 +126,19 @@
           <ul class="hero-points"><li>Tarifs jour, week-end et semaine</li><li>Retrait à Davézieux ou livraison sur chantier</li><li>Confirmation par l'agence sous 2 h ouvrées</li></ul>
         </div>
         <form class="recherche" id="recherche">
-          <h2>De quoi avez-vous besoin ?</h2>
-          <label>Matériel<select id="r-cat"><option value="">Tout le matériel</option>${C.CATEGORIES.map(c => `<option value="${c.id}">${esc(c.nom)}</option>`).join('')}</select></label>
-          ${champsDates('r', datesChoisies && datesChoisies.debut, datesChoisies && datesChoisies.fin)}
-          <button class="btn btn-primaire btn-large" type="submit">Voir les disponibilités</button>
-          <span class="discret">Dates facultatives : vous pourrez les choisir sur chaque fiche.</span>
+          <h2>Que devez-vous faire ?</h2>
+          <label>Travail<select id="r-besoin">${B.BESOINS.map(b => `<option value="${b.id}">${esc(b.titre)}</option>`).join('')}</select></label>
+          <div class="dates" id="r-tube">
+            <label>Ø extérieur (mm)<input id="r-d" inputmode="decimal" list="diametres" placeholder="ex. 219,1"></label>
+            <label>Matière${selectMatiere('r-mat', '')}</label>
+          </div>
+          ${listeDiametres()}
+          <button class="btn btn-primaire btn-large" type="submit">Trouver le bon matériel</button>
+          <span class="discret">Ou parcourez <a href="#/catalogue">tout le matériel</a> et nos <a href="#/kits">kits chantier</a>.</span>
         </form>
       </div></section>
+      <section class="section"><a class="bandeau-urgence" href="#/urgence"><span class="bandeau-urgence-icone" aria-hidden="true">!</span><span><strong>Chauffage en panne ?</strong> Chaufferie mobile de secours de 50 à 1 000 kW, livrée et mise en service par nos techniciens.</span><span class="btn btn-urgence btn-petit">Demande d'urgence</span></a></section>
+      <section class="section"><div class="titre-section"><h2>Kits prêts pour le chantier</h2><a href="#/kits">Tous les kits (${B.KITS.length}) ›</a></div><div class="cartes">${['sertissage-metal', 'inox-dn200', 'vanne-sans-vidange', 'epreuve-pv'].map(B.kit).map(carteKit).join('')}</div></section>
       <section class="section"><h2>Notre parc</h2><div class="cats">${C.CATEGORIES.map(c => {
         const n = C.MATERIELS.filter(m => m.cat === c.id).length;
         return `<a class="cat" href="#/catalogue?cat=${c.id}"><span class="picto">${P.categorie(c.id)}</span><span><strong>${esc(c.nom)}</strong><span>${esc(c.desc)} ${n} modèle${n > 1 ? 's' : ''}.</span></span></a>`;
@@ -142,14 +150,18 @@
         <div class="etape"><h3>Récupérez</h3><p>Matériel vérifié, chargé et expliqué. Caution par empreinte bancaire ou chèque, non encaissée.</p></div>
         <div class="etape"><h3>Rendez</h3><p>Contrôle au retour avec vous, facture le jour même. Besoin de plus de temps ? Appelez, on prolonge.</p></div>
       </div></section>`;
+    const rb = document.getElementById('r-besoin');
+    const majTube = () => { document.getElementById('r-tube').hidden = !B.besoin(rb.value).diametre; };
+    rb.addEventListener('change', majTube); majTube();
     document.getElementById('recherche').addEventListener('submit', e => {
       e.preventDefault();
-      const d = lireDates('r'); if (d === null) return;
-      if ((d.debut || d.fin) && !(d.debut && d.fin)) return toast('Indiquez les deux dates, ou aucune', true);
-      retenirDates(d.debut, d.fin);
-      const qs = new URLSearchParams(); const cat = document.getElementById('r-cat').value;
-      if (cat) qs.set('cat', cat);
-      location.hash = `#/catalogue${qs.toString() ? `?${qs}` : ''}`;
+      const b = B.besoin(rb.value), qs = new URLSearchParams();
+      if (b.diametre) {
+        const saisie = document.getElementById('r-d').value, dv = B.nombre(saisie), mv = document.getElementById('r-mat').value;
+        if (saisie.trim() && !dv) return toast('Indiquez le diamètre en millimètres, par exemple 219,1', true);
+        if (dv) qs.set('d', dv); if (mv) qs.set('mat', mv);
+      }
+      location.hash = `#/besoin/${b.id}${qs.toString() ? `?${qs}` : ''}`;
     });
   }
 
@@ -157,7 +169,10 @@
   function catalogue(_, params) {
     const cat = C.categorie(params.get('cat') || '') ? params.get('cat') : '';
     const d = datesChoisies;
-    const liste = C.MATERIELS.filter(m => !cat || m.cat === cat);
+    const dia = B.nombre(params.get('d')), mat = B.MATIERES.some(x => x.id === params.get('mat')) ? params.get('mat') : '';
+    const tube = dia || mat ? B.materielsPour(dia, mat) : null;
+    const liste = C.MATERIELS.filter(m => (!cat || m.cat === cat) && (!tube || tube.has(m.id)));
+    const lien = (c, avecTube = true) => { const q = new URLSearchParams(); if (c) q.set('cat', c); if (avecTube && dia) q.set('d', dia); if (avecTube && mat) q.set('mat', mat); return `#/catalogue${q.toString() ? `?${q}` : ''}`; };
     document.title = `${cat ? C.categorie(cat).nom : 'Tout le matériel'} — Tecniloc`;
     app.innerHTML = `<div class="conteneur">
       <div class="fil"><a href="#/">Accueil</a> › Matériel</div>
@@ -165,9 +180,17 @@
       <div class="catalogue">
         <aside class="filtres">
           <nav class="filtres-cats" aria-label="Catégories">
-            <a href="#/catalogue" class="${cat ? '' : 'actif'}">Tout <small>${C.MATERIELS.length}</small></a>
-            ${C.CATEGORIES.map(c => `<a href="#/catalogue?cat=${c.id}" class="${c.id === cat ? 'actif' : ''}">${esc(c.nom)} <small>${C.MATERIELS.filter(m => m.cat === c.id).length}</small></a>`).join('')}
+            <a href="${lien('')}" class="${cat ? '' : 'actif'}">Tout <small>${C.MATERIELS.filter(m => !tube || tube.has(m.id)).length}</small></a>
+            ${C.CATEGORIES.map(c => `<a href="${lien(c.id)}" class="${c.id === cat ? 'actif' : ''}">${esc(c.nom)} <small>${C.MATERIELS.filter(m => m.cat === c.id && (!tube || tube.has(m.id))).length}</small></a>`).join('')}
           </nav>
+          <form class="bloc-dates" id="f-tube">
+            <h3>Votre tube</h3>
+            <label>Ø extérieur (mm)<input id="c-d" inputmode="decimal" list="diametres" placeholder="ex. 54" value="${dia ? esc(dTexte(dia)) : ''}"></label>
+            <label>Matière${selectMatiere('c-mat', mat)}</label>
+            ${listeDiametres()}
+            <button class="btn btn-secondaire btn-petit" type="submit">Filtrer</button>
+            ${tube ? '<button class="btn-lien" type="button" id="sans-tube">Retirer ce filtre</button>' : ''}
+          </form>
           <form class="bloc-dates" id="f-dates">
             <h3>Vos dates</h3>
             ${champsDates('c', d && d.debut, d && d.fin)}
@@ -176,6 +199,8 @@
           </form>
         </aside>
         <div>
+          ${tube ? `<p class="resultat-besoin"><strong>${liste.length} matériel${liste.length > 1 ? 's' : ''}</strong> pour ${esc(critere(dia, mat))}${cat ? ` dans « ${esc(C.categorie(cat).nom)} »` : ''}. Pour un conseil selon le travail à faire : <a href="#/besoin">trouver le bon matériel</a>.</p>` : ''}
+          ${tube && !liste.length ? `<div class="alerte">Rien dans notre parc pour ce tube. Appelez l'agence au <a href="tel:+33475324231">04 75 32 42 31</a>.</div>` : ''}
           ${d ? `<p class="discret">Prix et disponibilités ${plage(d.debut, d.fin)} (${nbJours(d.debut, d.fin)}${C.estWeekend(d.debut, d.fin) ? ', forfait week-end' : ''}).</p>` : ''}
           <div class="cartes">${liste.map(m => carteMateriel(m, d)).join('')}</div>
         </div>
@@ -188,10 +213,249 @@
     });
     const eff = document.getElementById('sans-dates');
     if (eff) eff.addEventListener('click', () => { retenirDates(); route(); });
+    document.getElementById('f-tube').addEventListener('submit', e => {
+      e.preventDefault();
+      const saisie = document.getElementById('c-d').value, dv = B.nombre(saisie), mv = document.getElementById('c-mat').value;
+      if (saisie.trim() && !dv) return toast('Indiquez le diamètre en millimètres, par exemple 54', true);
+      const q = new URLSearchParams(); if (cat) q.set('cat', cat); if (dv) q.set('d', dv); if (mv) q.set('mat', mv);
+      location.hash = `#/catalogue${q.toString() ? `?${q}` : ''}`;
+    });
+    const st = document.getElementById('sans-tube');
+    if (st) st.addEventListener('click', () => { location.hash = lien(cat, false); });
     if (d) liste.forEach(m => dispo(m.id, d.debut, d.fin).then(j => {
       const el = app.querySelector(`[data-dispo="${m.id}"]`);
       if (el) el.innerHTML = pastille(libresSur(j), m.parc);
     }).catch(() => {}));
+  }
+
+  /* ---------- Trouver par travail à faire (diamètre, matière) ---------- */
+  const dTexte = d => String(d).replace('.', ',');
+  const listeDiametres = () => `<datalist id="diametres">${B.DIAMETRES.map(x => `<option value="${dTexte(x.d)}">${esc(x.nom)}</option>`).join('')}</datalist>`;
+  const selectMatiere = (id, valeur) => `<select id="${id}"><option value="">Toutes matières</option>${B.MATIERES.map(x => `<option value="${x.id}" ${x.id === valeur ? 'selected' : ''}>${esc(x.nom)}</option>`).join('')}</select>`;
+  const nomMatiere = id => (B.MATIERES.find(x => x.id === id) || {}).nom || '';
+  const critere = (d, mat) => [d ? `Ø ${dTexte(d)} mm` : '', mat ? nomMatiere(mat).toLowerCase() : ''].filter(Boolean).join(' en ');
+
+  function tuilesBesoins() {
+    return `<div class="besoins">${B.BESOINS.map(b => `<a class="besoin-tuile" href="#/besoin/${b.id}"><span class="picto">${P.html(b.picto, b.titre)}</span><span><strong>${esc(b.titre)}</strong><span>${esc(b.desc)}</span></span></a>`).join('')}</div>`;
+  }
+  function carteKit(k) {
+    const p = B.prixKit(k);
+    return `<a class="carte carte-kit" href="#/kit/${k.id}">
+      <span class="kit-visuels">${k.lignes.map(l => visuel(C.materiel(l.materiel))).join('')}</span>
+      <span class="carte-corps"><span class="etiquette">Kit chantier · ${k.lignes.length} matériels</span><h3>${esc(k.nom)}</h3><p>${esc(k.desc)}</p>
+        <span class="carte-prix"><span><strong class="num">${euros(p.jour)}</strong> HT / jour</span><span class="discret">${euros(p.semaine)} la semaine</span></span></span></a>`;
+  }
+
+  function besoinPage(id, params) {
+    const b = B.besoin(id);
+    if (!b) {
+      document.title = 'Trouver le bon matériel — Tecniloc';
+      app.innerHTML = `<div class="conteneur"><div class="fil"><a href="#/">Accueil</a> › Trouver le bon matériel</div>
+        <h1>Que devez-vous faire ?</h1><p class="discret">Choisissez le travail : nous vous indiquons le matériel adapté à votre diamètre et à votre matière.</p>${tuilesBesoins()}</div>`;
+      return;
+    }
+    const d = B.nombre(params.get('d')), mat = B.MATIERES.some(x => x.id === params.get('mat')) ? params.get('mat') : '';
+    const res = B.trouver(b.id, d, mat), filtre = !!(d || mat);
+    const kits = B.KITS.filter(k => k.besoin === b.id);
+    document.title = `${b.titre} — Tecniloc`;
+    const solution = s => {
+      const m = s.materiel;
+      return `<div class="solution">
+        <a class="solution-visuel" href="#/materiel/${m.id}">${visuel(m)}</a>
+        <div><h3><a href="#/materiel/${m.id}">${esc(m.nom)}</a></h3>
+          ${s.plage ? `<div class="discret">${esc(s.plage)}</div>` : ''}
+          ${s.detail ? `<div>${esc(s.detail)}</div>` : ''}
+          ${s.avec ? `<div class="avec">À louer avec : <a href="#/materiel/${s.avec.id}">${esc(s.avec.nom)}</a> (${euros(s.avec.jour)} HT / jour)</div>` : ''}
+          ${s.manque ? `<div class="erreur">${esc(s.manque)}</div>` : ''}</div>
+        <div class="solution-prix"><span>dès <strong class="num">${euros(m.jour + (s.avec ? s.avec.jour : 0))}</strong> HT / jour</span><a class="btn btn-primaire btn-petit" href="#/materiel/${m.id}">Voir et réserver</a></div>
+      </div>`;
+    };
+    app.innerHTML = `<div class="conteneur">
+      <div class="fil"><a href="#/">Accueil</a> › <a href="#/besoin">Trouver le bon matériel</a> › ${esc(b.titre)}</div>
+      <h1>${esc(b.titre)}</h1>
+      <p>${esc(b.desc)}</p>
+      ${b.urgence ? `<div class="alerte"><strong>Chaudière en panne ?</strong> <a href="#/urgence">Faites une demande d'urgence</a> : nous vous rappelons en priorité et organisons livraison, raccordement et mise en service.</div>` : ''}
+      ${b.diametre ? `<form class="filtre-besoin" id="f-besoin">
+        <label>Diamètre extérieur du tube (mm)<input id="b-d" inputmode="decimal" list="diametres" placeholder="ex. 219,1" value="${d ? esc(dTexte(d)) : ''}"></label>
+        <label>Matière${selectMatiere('b-mat', mat)}</label>
+        <button class="btn btn-primaire" type="submit">Trouver</button>
+        ${filtre ? '<button class="btn-lien" type="button" id="b-effacer">Tout afficher</button>' : ''}
+        ${listeDiametres()}</form>` : ''}
+      ${filtre ? `<p class="resultat-besoin">${res.ok.length ? `<strong>${res.ok.length} solution${res.ok.length > 1 ? 's' : ''}</strong> pour ${esc(critere(d, mat))}` : `Aucun matériel de notre parc pour ${esc(critere(d, mat))}`}</p>` : ''}
+      ${res.ok.length ? `<div class="solutions">${res.ok.map(solution).join('')}</div>`
+        : `<div class="alerte">Appelez l'agence au <a href="tel:+33475324231">04 75 32 42 31</a> : nous cherchons avec vous une solution adaptée.</div>`}
+      ${filtre && res.horsPlage.length ? `<details class="hors-plage"><summary>Matériel écarté (${res.horsPlage.length})</summary><ul>${res.horsPlage.map(h => `<li><a href="#/materiel/${h.materiel.id}">${esc(h.materiel.nom)}</a> : ${esc([h.plage, h.matieres ? h.matieres.map(nomMatiere).join(', ').toLowerCase() : ''].filter(Boolean).join(' · '))}</li>`).join('')}</ul></details>` : ''}
+      ${kits.length ? `<h2>Kits pour ce travail</h2><div class="cartes">${kits.map(carteKit).join('')}</div>` : ''}
+      <h2>Autre travail ?</h2>${tuilesBesoins()}
+    </div>`;
+    const f = document.getElementById('f-besoin');
+    if (f) {
+      f.addEventListener('submit', e => {
+        e.preventDefault();
+        const qs = new URLSearchParams(), dv = B.nombre(document.getElementById('b-d').value), mv = document.getElementById('b-mat').value;
+        if (document.getElementById('b-d').value.trim() && !dv) return toast('Indiquez le diamètre en millimètres, par exemple 219,1', true);
+        if (dv) qs.set('d', dv); if (mv) qs.set('mat', mv);
+        location.hash = `#/besoin/${b.id}${qs.toString() ? `?${qs}` : ''}`;
+      });
+      const eff = document.getElementById('b-effacer');
+      if (eff) eff.addEventListener('click', () => { location.hash = `#/besoin/${b.id}`; });
+    }
+  }
+
+  /* ---------- Kits par chantier ---------- */
+  function kits() {
+    document.title = 'Kits chantier — Tecniloc';
+    app.innerHTML = `<div class="conteneur">
+      <div class="fil"><a href="#/">Accueil</a> › Kits chantier</div>
+      <h1>Kits prêts pour le chantier</h1>
+      <p>Le matériel qui va ensemble, réservé en une fois aux mêmes dates : vous ne repartez pas sans la pince ou l'accessoire qui manque. Prix = somme des matériels du kit.</p>
+      <div class="cartes">${B.KITS.map(carteKit).join('')}</div></div>`;
+  }
+  function kitPage(id) {
+    const k = B.kit(id);
+    if (!k) { location.hash = '#/kits'; return; }
+    document.title = `${k.nom} — Kit chantier — Tecniloc`;
+    const ms = k.lignes.map(l => C.materiel(l.materiel)), p = B.prixKit(k);
+    const d = datesChoisies;
+    app.innerHTML = `<div class="conteneur">
+      <div class="fil"><a href="#/">Accueil</a> › <a href="#/kits">Kits chantier</a> › ${esc(k.nom)}</div>
+      <div class="fiche">
+        <div>
+          <span class="etiquette">Kit chantier · ${ms.length} matériels</span>
+          <h1>${esc(k.nom)}</h1>
+          <p>${esc(k.desc)}</p>
+          <div class="tarifs">
+            <div class="tarif"><small>Jour</small><strong class="num">${euros(p.jour)}</strong><small>HT</small></div>
+            <div class="tarif"><small>Week-end</small><strong class="num">${euros(ms.reduce((s, m) => s + m.weekend, 0))}</strong><small>ven. soir → lun. matin</small></div>
+            <div class="tarif"><small>Semaine</small><strong class="num">${euros(p.semaine)}</strong><small>7 jours</small></div>
+          </div>
+          <p class="discret">Caution totale : ${euros(p.caution)} (non encaissée). Dès 4 semaines : −${C.REMISE_LONGUE.taux * 100} %.</p>
+          <h2>Contenu du kit</h2>
+          <div class="solutions">${ms.map(m => `<div class="solution">
+            <a class="solution-visuel" href="#/materiel/${m.id}">${visuel(m)}</a>
+            <div><h3><a href="#/materiel/${m.id}">${esc(m.nom)}</a></h3><div class="discret">${esc(m.resume)}</div><a class="btn-lien" href="#/fiche-produit/${m.id}">Fiche produit</a></div>
+            <div class="solution-prix"><span><strong class="num">${euros(m.jour)}</strong> HT / jour</span><span class="discret">${euros(m.semaine)} la semaine</span></div></div>`).join('')}</div>
+        </div>
+        <aside class="resa" id="resa" aria-label="Réserver le kit">
+          <h2>Réserver le kit</h2>
+          ${champsDates('k', d && d.debut, d && d.fin)}
+          <div class="calcul" id="k-calcul"><span>Choisissez les dates de retrait et de retour.</span></div>
+          <button class="btn btn-primaire btn-large" id="k-ajouter" type="button" disabled>Ajouter le kit à ma réservation</button>
+          <span class="discret">Vous pourrez retirer un élément ou changer les quantités dans votre réservation.</span>
+        </aside>
+      </div></div>`;
+    const $ = s => document.getElementById(s);
+    let periode = null;
+    async function calculer() {
+      $('k-ajouter').disabled = true; periode = null;
+      const x = $('k-debut').value && $('k-fin').value ? lireDates('k') : null;
+      if (!x || !x.debut || !x.fin) { $('k-calcul').innerHTML = '<span>Choisissez les dates de retrait et de retour.</span>'; return; }
+      retenirDates(x.debut, x.fin);
+      const prix = ms.map(m => C.prixUnitaire(m, x.debut, x.fin));
+      $('k-calcul').innerHTML = `<div class="ligne"><span>${plage(x.debut, x.fin)}</span><span>${nbJours(x.debut, x.fin)}</span></div>
+        ${ms.map((m, i) => `<div class="ligne"><span>${esc(m.nom)} <span data-kdispo="${m.id}"></span></span><span class="num">${euros(prix[i].montant)}</span></div>`).join('')}
+        <div class="ligne total"><span>Location HT</span><span class="num">${euros(prix.reduce((s, q) => s + q.montant, 0))}</span></div>`;
+      const libres = await Promise.all(ms.map(m => dispo(m.id, x.debut, x.fin).then(libresSur).catch(() => null)));
+      ms.forEach((m, i) => { const el = app.querySelector(`[data-kdispo="${m.id}"]`); if (el && libres[i] != null) el.innerHTML = pastille(libres[i], m.parc); });
+      const manquants = ms.filter((m, i) => libres[i] === 0);
+      if (manquants.length) $('k-calcul').insertAdjacentHTML('beforeend', `<span class="erreur">Indisponible sur ces dates : ${manquants.map(m => esc(m.nom)).join(', ')}. Changez les dates ou appelez l'agence.</span>`);
+      periode = x; $('k-ajouter').disabled = !!manquants.length;
+    }
+    ['k-debut', 'k-fin'].forEach(i => $(i).addEventListener('change', calculer));
+    $('k-ajouter').addEventListener('click', () => {
+      if (!periode) return;
+      ms.forEach(m => ajouter({ materiel: m.id, qte: 1, debut: periode.debut, fin: periode.fin }));
+      toast(`Kit ajouté à votre réservation (${ms.length} matériels)`);
+      $('k-ajouter').outerHTML = `<div class="grille-champs"><a class="btn btn-primaire" href="#/panier">Finaliser la réservation</a><a class="btn btn-secondaire" href="#/kits">Voir les autres kits</a></div>`;
+    });
+    if (d) calculer();
+  }
+
+  /* ---------- Urgence chauffage : chaufferie mobile de secours ---------- */
+  function urgencePage() {
+    document.title = 'Urgence chauffage : chaufferie mobile de secours — Tecniloc';
+    app.innerHTML = `<div class="conteneur">
+      <div class="fil"><a href="#/">Accueil</a> › Urgence chauffage</div>
+      <section class="urgence-tete">
+        <div><h1>Chauffage en panne ?</h1>
+          <p>Chaufferie mobile de secours de 50 à 1 000 kW, livrée, raccordée sur votre réseau et mise en service par nos techniciens. Pour les logements collectifs, écoles, EHPAD, bureaux et sites industriels.</p>
+          <p><strong>${esc(URGENCE.rappel)}</strong></p></div>
+        <a class="btn btn-urgence btn-large" href="tel:${URGENCE.telLien}">Appeler l'agence : ${esc(URGENCE.tel)}</a>
+      </section>
+      <form class="reserver" id="f-urgence" novalidate>
+        <div>
+          <div class="encart"><h2>Le site</h2><div class="grille-champs">
+            <label class="large">Type de bâtiment<select name="typeSite">${B.TYPES_SITE.map(t => `<option>${esc(t)}</option>`).join('')}</select></label>
+            <label class="large">Adresse<input name="adresse" autocomplete="street-address"></label>
+            <label>Code postal<input name="cp" inputmode="numeric" maxlength="5" required></label>
+            <label>Ville<input name="ville" required></label>
+          </div></div>
+          <div class="encart"><h2>Le besoin</h2><div class="grille-champs">
+            <label>Puissance de la chaudière en panne (kW) <span class="discret">(si connue)</span><input name="kw" inputmode="decimal" placeholder="ex. 120"></label>
+            <label>Sinon, surface chauffée (m²)<input name="surface" inputmode="decimal" placeholder="ex. 2 500"></label>
+            <label>Énergie actuelle<select name="energie"><option value="">Je ne sais pas</option><option>Gaz</option><option>Fioul</option><option>Électricité</option><option>Réseau de chaleur</option><option>Bois</option><option>Autre</option></select></label>
+            <label class="case large"><input type="checkbox" name="ecs"><span>L'eau chaude sanitaire est aussi produite par cette chaudière</span></label>
+            <label class="large">Situation <span class="discret">(facultatif)</span><textarea name="message" placeholder="Depuis quand, nombre de logements ou d'occupants, accès pour un camion, emplacement possible de la chaufferie…"></textarea></label>
+          </div></div>
+          <div class="encart"><h2>Qui rappeler ?</h2><div class="grille-champs">
+            <label>Nom et prénom<input name="nom" autocomplete="name" required></label>
+            <label>Téléphone<input name="tel" type="tel" autocomplete="tel" required></label>
+            <label>Entreprise, syndic, établissement <span class="discret">(facultatif)</span><input name="societe" autocomplete="organization"></label>
+            <label>E-mail <span class="discret">(facultatif)</span><input name="email" type="email" autocomplete="email"></label>
+          </div></div>
+        </div>
+        <aside class="recap" id="u-recap"></aside>
+      </form></div>`;
+    const f = document.getElementById('f-urgence');
+    const val = n => (f.elements[n].type === 'checkbox' ? f.elements[n].checked : f.elements[n].value);
+    let suivant = 0;
+    async function conseil() {
+      const p = B.puissanceBesoin(val('kw'), val('surface')), c = p && B.chaufferiePour(p.kw), tour = ++suivant;
+      document.getElementById('u-recap').innerHTML = `<h2>Chaufferie conseillée</h2>
+        ${c ? `<div class="conseil">${visuel(c.materiel)}<div><strong>${esc(c.materiel.nom)}</strong>
+            <div class="discret">${p.source === 'surface' ? `Estimation : environ ${p.kw} kW pour ${esc(val('surface'))} m² (${B.W_PAR_M2} W/m², à confirmer)` : `Pour une chaudière de ${p.kw} kW`}</div>
+            ${c.plusieurs ? '<div class="alerte">Au-delà de 1 000 kW : plusieurs chaufferies en parallèle, sur étude.</div>' : ''}
+            <div class="ligne"><span>Jour</span><span class="num">${euros(c.materiel.jour)} HT</span></div>
+            <div class="ligne"><span>Semaine</span><span class="num">${euros(c.materiel.semaine)} HT</span></div>
+            <div id="u-dispo" class="discret">Disponibilité…</div></div></div>
+          <p class="discret">Livraison par porte-engin, raccordement et mise en service par nos techniciens, combustible et consommables en plus. Prix confirmés au rappel.</p>`
+        : '<p class="discret">Indiquez la puissance de la chaudière ou la surface chauffée : nous vous proposons la chaufferie adaptée.</p>'}
+        <button class="btn btn-urgence btn-large" type="submit" form="f-urgence" id="u-envoyer">Envoyer la demande d'urgence</button>
+        <span class="discret">Aucun engagement : nous vous rappelons pour organiser l'intervention.</span>`;
+      if (c) {
+        const a = demain();
+        try {
+          const j = await dispo(c.materiel.id, a, C.ajouterJours(a, 6));
+          if (tour !== suivant) return;
+          const libre = Object.keys(j).sort().find(s => j[s] > 0);
+          document.getElementById('u-dispo').innerHTML = libre ? `<span class="pastille libre">Disponible dès ${libre === a ? 'demain' : `le ${C.dateCourte(libre)}`}</span>` : '<span class="pastille partiel">Déjà louée cette semaine : nous cherchons une solution</span>';
+        } catch (e) { const el = document.getElementById('u-dispo'); if (el) el.textContent = ''; }
+      }
+    }
+    f.addEventListener('input', e => { if (['kw', 'surface'].includes(e.target.name)) { clearTimeout(f.t); f.t = setTimeout(conseil, 250); } });
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const btn = document.getElementById('u-envoyer');
+      btn.disabled = true; btn.textContent = 'Envoi…';
+      try {
+        const r = await api('urgences', { typeSite: val('typeSite'), adresse: val('adresse'), cp: val('cp'), ville: val('ville'), kw: val('kw'), surface: val('surface'),
+          energie: val('energie'), ecs: val('ecs'), message: val('message'), nom: val('nom'), tel: val('tel'), societe: val('societe'), email: val('email') });
+        const c = r.besoin && r.besoin.conseil && C.materiel(r.besoin.conseil);
+        app.innerHTML = `<div class="conteneur"><div class="carte-confirm">
+          <div class="coche" aria-hidden="true">✓</div>
+          <h1>Demande d'urgence transmise</h1>
+          <p>Numéro <strong>${esc(r.numero)}</strong>. ${esc(URGENCE.rappel)} au <strong>${esc(val('tel'))}</strong>.</p>
+          ${c ? `<p>Chaufferie envisagée : <strong>${esc(c.nom)}</strong>.</p>` : ''}
+          <p>Pour aller plus vite, appelez-nous en donnant ce numéro.</p>
+          <p><a class="btn btn-urgence" href="tel:${URGENCE.telLien}">Appeler : ${esc(URGENCE.tel)}</a> <a class="btn btn-lien" href="#/">Retour à l'accueil</a></p>
+        </div></div>`;
+        window.scrollTo(0, 0);
+      } catch (err) {
+        toast(err.message, true);
+        btn.disabled = false; btn.textContent = 'Envoyer la demande d\'urgence';
+      }
+    });
+    conseil();
   }
 
   /* ---------- Fiche matériel avec calendrier ---------- */
@@ -222,6 +486,8 @@
           ${m.caces ? `<div class="alerte">${esc(m.caces)}</div>` : ''}
           ${m.note ? `<div class="alerte info">${esc(m.note)}</div>` : ''}
           ${m.formation ? `<div class="alerte info">${esc(m.formation)}</div>` : ''}
+          ${m.cat === 'chaufferie' ? `<div class="alerte"><strong>Chaudière en panne ?</strong> <a href="#/urgence">Demande d'urgence</a> : rappel prioritaire, livraison et mise en service par nos techniciens.</div>` : ''}
+          ${(kitsAvec => kitsAvec.length ? `<p class="kits-lies">Existe en kit : ${kitsAvec.map(k => `<a href="#/kit/${k.id}">${esc(k.nom)}</a>`).join(' · ')}</p>` : '')(B.KITS.filter(k => k.lignes.some(l => l.materiel === m.id)))}
           ${detailsTechniques(m)}
           ${galerie(m)}
           ${m.porteEngin ? `<p class="discret">Livraison par camion porte-engin : supplément de ${euros(C.PORTE_ENGIN)} HT.</p>` : ''}

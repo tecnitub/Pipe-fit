@@ -1,9 +1,9 @@
 // Règles de gestion des réservations, sans stockage : partagées par le serveur (SQLite) et la démonstration (stockage de l'appareil).
 // Toutes les données reçues du navigateur sont filtrées ici ; prix et disponibilités sont recalculés avec le catalogue.
 (function (racine, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'));
-  else racine.Moteur = fabrique(racine.Catalogue);
-})(typeof self !== 'undefined' ? self : this, function (C) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'), require('./besoins'));
+  else racine.Moteur = fabrique(racine.Catalogue, racine.Besoins);
+})(typeof self !== 'undefined' ? self : this, function (C, B) {
   'use strict';
 
   const erreur = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -109,10 +109,41 @@
     return { id, materiel: m.id, qte, debut, fin, motif: texte(b.motif, 120) || 'Entretien' };
   }
 
-  const numero = (existants, annee = new Date().getFullYear()) => {
-    const n = existants.filter(x => String(x).startsWith(`LOC-${annee}-`)).length + 1;
-    return `LOC-${annee}-${String(n).padStart(4, '0')}`;
+  const numero = (existants, annee = new Date().getFullYear(), prefixe = 'LOC') => {
+    const n = existants.filter(x => String(x).startsWith(`${prefixe}-${annee}-`)).length + 1;
+    return `${prefixe}-${annee}-${String(n).padStart(4, '0')}`;
   };
 
-  return { erreur, texte, creer, vueClient, annulerParClient, modifierAdmin, blocage, numero, verifierDisponibilite };
+  /* ---------- Demandes d'urgence chauffage ---------- */
+  const STATUTS_URGENCE = { nouvelle: 'Nouvelle', rappelee: 'Client rappelé', traitee: 'Traitée', sansSuite: 'Sans suite' };
+  // Demande de chaufferie de secours : contact et lieu obligatoires, puissance de la chaudière ou surface chauffée facultatives.
+  // La chaufferie conseillée est recalculée ici d'après la puissance (le navigateur ne fait que l'afficher).
+  function urgence(b = {}, { numero: n, maintenant = new Date().toISOString() }) {
+    const r = { numero: n, statut: 'nouvelle', created_at: maintenant, updated_at: maintenant,
+      nom: texte(b.nom, 100), societe: texte(b.societe, 120), tel: texte(b.tel, 30), email: texte(b.email, 160).toLowerCase(),
+      typeSite: B.TYPES_SITE.includes(b.typeSite) ? b.typeSite : 'Autre', adresse: texte(b.adresse, 200), cp: texte(b.cp, 10), ville: texte(b.ville, 80),
+      kw: B.nombre(b.kw) ? Math.round(B.nombre(b.kw)) : null, surface: B.nombre(b.surface) ? Math.round(B.nombre(b.surface)) : null,
+      ecs: !!b.ecs, energie: texte(b.energie, 60), message: texte(b.message, 2000) };
+    if (!r.nom) throw erreur('Nom obligatoire');
+    if (!/^[\d +().-]{10,}$/.test(r.tel)) throw erreur('Téléphone obligatoire : nous vous rappelons');
+    if (r.email && !emailValide(r.email)) throw erreur('Adresse e-mail invalide');
+    if (!/^\d{5}$/.test(r.cp) || !r.ville) throw erreur('Code postal (5 chiffres) et ville du site obligatoires');
+    if (r.kw && r.kw > 20000) throw erreur('Puissance invalide (en kW)');
+    const p = B.puissanceBesoin(r.kw, r.surface), c = p && B.chaufferiePour(p.kw);
+    r.besoin = p ? { kw: p.kw, source: p.source, conseil: c ? c.materiel.id : null, plusieurs: c ? c.plusieurs : false } : null;
+    r.historique = [{ statut: 'nouvelle', date: maintenant }];
+    return r;
+  }
+  function modifierUrgence(r, b = {}, maintenant = new Date().toISOString()) {
+    if (b.statut != null && b.statut !== r.statut) {
+      if (!STATUTS_URGENCE[b.statut]) throw erreur('Statut inconnu');
+      r.statut = b.statut;
+      r.historique.push({ statut: b.statut, date: maintenant, par: 'agence' });
+    }
+    if (b.note != null) r.note = texte(b.note, 2000);
+    r.updated_at = maintenant;
+    return r;
+  }
+
+  return { erreur, texte, creer, vueClient, annulerParClient, modifierAdmin, blocage, numero, verifierDisponibilite, STATUTS_URGENCE, urgence, modifierUrgence };
 });

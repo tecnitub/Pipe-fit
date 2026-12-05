@@ -13,8 +13,7 @@ const PORT = +process.env.LOCATION_PORT || 3300;
 const HOST = process.env.HOST || '0.0.0.0';
 const DB_FILE = process.env.LOCATION_DB_FILE || path.join(__dirname, 'data', 'location.db');
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const PARTAGES = { '/catalogue.js': path.join(__dirname, 'catalogue.js'), '/moteur.js': path.join(__dirname, 'moteur.js'),
- };
+const PARTAGES = { '/catalogue.js': path.join(__dirname, 'catalogue.js'), '/moteur.js': path.join(__dirname, 'moteur.js'), '/besoins.js': path.join(__dirname, 'besoins.js') };
 const MAX_JSON = 256 * 1024, SESSION_HEURES = 12;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
@@ -22,6 +21,7 @@ fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
 const db = new DatabaseSync(DB_FILE);
 db.exec(`PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS reservations (numero TEXT PRIMARY KEY, email TEXT, statut TEXT, data TEXT NOT NULL, created_at TEXT, updated_at TEXT);
+  CREATE TABLE IF NOT EXISTS urgences (numero TEXT PRIMARY KEY, statut TEXT, data TEXT NOT NULL, created_at TEXT);
   CREATE TABLE IF NOT EXISTS blocages (id TEXT PRIMARY KEY, data TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, created_at TEXT);
   CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT);`);
@@ -45,6 +45,12 @@ const versObjet = r => ({ ...JSON.parse(r.data), numero: r.numero, statut: r.sta
 const toutes = () => db.prepare('SELECT * FROM reservations ORDER BY created_at DESC').all().map(versObjet);
 const actives = () => db.prepare(`SELECT * FROM reservations WHERE statut IN (${C.STATUTS_BLOQUANTS.map(() => '?').join(',')})`).all(...C.STATUTS_BLOQUANTS).map(versObjet);
 const blocages = () => db.prepare('SELECT * FROM blocages').all().map(b => ({ ...JSON.parse(b.data), id: b.id }));
+const urgences = () => db.prepare('SELECT * FROM urgences ORDER BY created_at DESC').all().map(u => ({ ...JSON.parse(u.data), numero: u.numero, statut: u.statut, created_at: u.created_at }));
+function enregistrerUrgence(u, nouvelle) {
+  const { numero, statut, created_at, ...data } = u;
+  if (nouvelle) db.prepare('INSERT INTO urgences (numero, statut, data, created_at) VALUES (?, ?, ?, ?)').run(numero, statut, JSON.stringify(data), created_at);
+  else db.prepare('UPDATE urgences SET statut = ?, data = ? WHERE numero = ?').run(statut, JSON.stringify(data), numero);
+}
 const une = numero => { const r = db.prepare('SELECT * FROM reservations WHERE numero = ?').get(numero); return r && versObjet(r); };
 function enregistrer(r, nouvelle) {
   const { numero, statut, created_at, updated_at, ...data } = r;
@@ -115,6 +121,18 @@ async function api(req, res, url) {
     return send(res, 201, M.vueClient(r));
   }
 
+  // Demande de chaufferie de secours : enregistrée et signalée en tête de l'administration
+  if (p === '/api/urgences' && m === 'POST') {
+    if (tropDeTentatives(req, 'urgence', 10, 60)) return fail(res, 429, 'Trop de demandes envoyées : appelez directement l\'agence.');
+    const b = await lireJSON(req);
+    const u = transaction(() => {
+      const u = M.urgence(b, { numero: M.numero(db.prepare('SELECT numero FROM urgences').all().map(x => x.numero), undefined, 'URG') });
+      enregistrerUrgence(u, true);
+      return u;
+    });
+    return send(res, 201, { numero: u.numero, besoin: u.besoin });
+  }
+
   // Suivi et annulation : numéro + e-mail de la réservation (sans compte client)
   if ((p === '/api/suivi' || p === '/api/annuler') && m === 'POST') {
     if (tropDeTentatives(req, 'suivi', 30, 15)) return fail(res, 429, 'Trop de recherches : réessayez dans quelques minutes.');
@@ -141,8 +159,19 @@ async function api(req, res, url) {
     db.prepare('DELETE FROM sessions WHERE sid = ?').run(empreinte(cookies(req).loc_sid));
     return send(res, 200, { ok: true }, { 'Set-Cookie': 'loc_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
   }
-  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages() });
+  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages(), urgences: urgences() });
   let mm;
+  if ((mm = p.match(/^\/api\/admin\/urgences\/(URG-\d{4}-\d{4,})$/)) && m === 'PUT') {
+    const b = await lireJSON(req);
+    const u = transaction(() => {
+      const u = urgences().find(x => x.numero === mm[1]);
+      if (!u) throw M.erreur('Demande introuvable', 404);
+      M.modifierUrgence(u, b);
+      enregistrerUrgence(u, false);
+      return u;
+    });
+    return send(res, 200, u);
+  }
   if ((mm = p.match(/^\/api\/admin\/reservations\/(LOC-\d{4}-\d{4,})$/)) && m === 'PUT') {
     const b = await lireJSON(req);
     const r = transaction(() => {

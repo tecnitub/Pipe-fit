@@ -61,3 +61,18 @@ body.admin { background: var(--fond-gris); }
   .infos { grid-template-columns: 1fr; }
   .infos dt { margin-top: 6px; }
 }
+
+/* Urgences chauffage */
+.badge-urgence { background: var(--erreur) !important; }
+.badge-urgence[hidden] { display: none; }
+.panneau-urgence { border-left: 4px solid var(--erreur); margin-bottom: 18px; }
+.urgences { display: grid; gap: 12px; }
+.urgence-carte { background: #fff; border: 1px solid var(--ligne); border-radius: var(--rayon); padding: 12px 14px; display: grid; gap: 4px; font-size: .92rem; }
+.urgence-carte.nouvelle { border-color: #f3b8b2; background: #fffafa; }
+.urgence-ligne { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.statut-urg { font-size: .76rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--fond-gris); }
+.statut-urg.nouvelle { background: var(--complet-fond); color: var(--erreur); }
+.statut-urg.rappelee { background: var(--partiel-fond); color: var(--partiel); }
+.statut-urg.traitee { background: var(--ok-fond); color: var(--ok); }
+.urgence-note textarea { min-height: 0; }
+.urgence-carte .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }

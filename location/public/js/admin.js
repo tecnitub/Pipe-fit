@@ -6,7 +6,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const euros = C.euros;
   const auj = () => C.aujourdhui();
-  let donnees = { reservations: [], blocages: [] };
+  let donnees = { reservations: [], blocages: [], urgences: [] };
   let filtre = { statut: 'actives', texte: '' };
   let debutPlanning = null;
 
@@ -23,7 +23,7 @@
     if (!r.ok) throw new Error(j.error || 'Erreur du serveur');
     return j;
   }
-  async function charger() { donnees = await api('admin/donnees'); }
+  async function charger() { donnees = await api('admin/donnees'); donnees.urgences = donnees.urgences || []; }
 
   /* ---------- Connexion ---------- */
   function connexion() {
@@ -131,6 +131,42 @@
     });
   }
 
+  /* ---------- Demandes d'urgence chauffage ---------- */
+  const STATUTS_URGENCE = { nouvelle: 'Nouvelle', rappelee: 'Client rappelé', traitee: 'Traitée', sansSuite: 'Sans suite' };
+  const urgenceOuverte = u => ['nouvelle', 'rappelee'].includes(u.statut);
+  const depuis = iso => { const min = Math.round((Date.now() - new Date(iso)) / 60000); return min < 60 ? `il y a ${Math.max(1, min)} min` : min < 1440 ? `il y a ${Math.round(min / 60)} h` : new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' }); };
+  function carteUrgence(u) {
+    const c = u.besoin && u.besoin.conseil && C.materiel(u.besoin.conseil);
+    return `<div class="urgence-carte ${u.statut}">
+      <div class="urgence-ligne"><strong>${esc(u.numero)}</strong> <span class="statut-urg ${u.statut}">${esc(STATUTS_URGENCE[u.statut])}</span> ${u.exemple ? '<span class="exemple">exemple</span>' : ''}<span class="discret">${depuis(u.created_at)}</span></div>
+      <div class="urgence-ligne"><strong>${esc(u.societe || u.nom)}</strong>${u.societe ? ` · ${esc(u.nom)}` : ''} · <a href="tel:${esc(u.tel.replace(/\s/g, ''))}">${esc(u.tel)}</a>${u.email ? ` · <a href="mailto:${esc(u.email)}">${esc(u.email)}</a>` : ''}</div>
+      <div>${esc(u.typeSite)} · ${esc([u.adresse, `${u.cp} ${u.ville}`].filter(Boolean).join(', '))}</div>
+      <div>${u.kw ? `Chaudière ${u.kw} kW` : u.surface ? `${u.surface} m² chauffés` : 'Puissance inconnue'}${u.energie ? ` · ${esc(u.energie)}` : ''}${u.ecs ? ' · avec eau chaude sanitaire' : ''}${c ? ` → <strong>${esc(c.nom)}</strong>${u.besoin.plusieurs ? ' (plusieurs, sur étude)' : ''}` : ''}</div>
+      ${u.message ? `<div class="discret">${esc(u.message)}</div>` : ''}
+      <label class="urgence-note">Note interne<textarea data-unote="${u.numero}" rows="2">${esc(u.note || '')}</textarea></label>
+      <div class="actions">${Object.keys(STATUTS_URGENCE).filter(k => k !== u.statut && k !== 'nouvelle').map(k => `<button class="btn btn-petit ${k === 'rappelee' ? 'btn-primaire' : 'btn-secondaire'}" data-urg="${u.numero}" data-ustatut="${k}">${esc(STATUTS_URGENCE[k])}</button>`).join('')}
+        <button class="btn btn-petit btn-lien" data-urg="${u.numero}" data-ustatut="">Enregistrer la note</button></div>
+    </div>`;
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-urg]'); if (!b) return;
+    const n = b.dataset.urg, note = document.querySelector(`[data-unote="${n}"]`);
+    const corps = { note: note ? note.value : undefined };
+    if (b.dataset.ustatut) corps.statut = b.dataset.ustatut;
+    try {
+      const u = await api(`admin/urgences/${n}`, 'PUT', corps);
+      donnees.urgences[donnees.urgences.findIndex(x => x.numero === n)] = u;
+      toast(b.dataset.ustatut ? `${n} : ${STATUTS_URGENCE[u.statut].toLowerCase()}` : 'Note enregistrée');
+      route();
+    } catch (err) { toast(err.message, true); }
+  });
+  function urgencesPage() {
+    const l = donnees.urgences;
+    app.innerHTML = `<div class="conteneur"><h1>Urgences chauffage</h1>
+      <p class="discret">Demandes envoyées depuis la page « Urgence chauffage » du site. Rappelez le client, puis notez la suite donnée.</p>
+      <div class="urgences">${l.map(carteUrgence).join('') || '<p class="discret">Aucune demande.</p>'}</div></div>`;
+  }
+
   /* ---------- Aujourd'hui ---------- */
   function jour() {
     const a = auj(), rs = donnees.reservations;
@@ -147,8 +183,10 @@
     const ligneMvt = (r, quand) => `<div class="mouvement"><div class="qui"><button type="button" class="btn-lien lien-client" data-ouvrir="${r.numero}"><strong>${esc(nomClient(r))}</strong></button>
         <span>${esc(r.numero)} · ${esc(resume(r))}</span><span>${quand(r)} · ${esc(r.livraison.zone === 'agence' ? 'à l\'agence' : `livraison ${r.livraison.ville}`)}</span></div>
         <div class="actions">${statut(r.statut)}${boutonsStatut(r, true)}</div></div>`;
+    const urg = donnees.urgences.filter(urgenceOuverte);
     app.innerHTML = `<div class="conteneur">
       <h1>Aujourd'hui, ${C.dateCourte(a)}</h1>
+      ${urg.length ? `<section class="panneau panneau-urgence"><h2>Urgences chauffage à traiter <span class="badge">${urg.length}</span></h2><div class="urgences">${urg.map(carteUrgence).join('')}</div></section>` : ''}
       <div class="kpis">
         <div class="kpi"><small>Demandes à confirmer</small><strong>${demandes.length}</strong></div>
         <div class="kpi"><small>Matériels en location</small><strong>${unitesSorties} / ${parcTotal}</strong></div>
@@ -259,7 +297,9 @@
   function route() {
     const page = location.hash.replace(/^#\/?/, '') || 'jour';
     document.querySelectorAll('[data-onglet]').forEach(a => a.classList.toggle('actif', a.dataset.onglet === page));
-    ({ jour, reservations, planning, parc }[page] || jour)();
+    ({ jour, reservations, planning, parc, urgences: urgencesPage }[page] || jour)();
+    const n = donnees.urgences.filter(urgenceOuverte).length, o = document.getElementById('badge-urgences');
+    if (o) { o.textContent = n; o.hidden = !n; }
   }
   window.addEventListener('hashchange', () => { fermerVolet(); route(); });
   async function demarrer() {

@@ -23,8 +23,19 @@ une seule fois dans la console.
 
 ## Site public
 
-- **Accueil** : recherche par catégorie et par dates, familles de matériel, les plus demandés, déroulé d'une location.
-- **Catalogue** : filtres par catégorie ; avec des dates, prix de la période et pastille de disponibilité sur chaque carte.
+- **Accueil** : « Que devez-vous faire ? » (travail, diamètre, matière), bandeau urgence chauffage, kits chantier,
+  familles de matériel, les plus demandés, déroulé d'une location.
+- **Trouver par besoin** (`#/besoin`) : 13 travaux (couper, sertir, souder le PE, fileter, geler, éprouver, mesurer,
+  lever, chauffer en secours…). Avec un diamètre extérieur et une matière, le site donne le matériel qui convient, la
+  raison (« mors de base », « pince profil M ») et l'accessoire à louer avec ; le matériel écarté reste consultable.
+- **Kits chantier** (`#/kits`) : 10 ensembles prêts (sertissage cuivre, tuyauterie inox DN 200 / DN 300, vanne sans
+  vidange, épreuve avec PV, mesures RE2020…), disponibilité de chaque élément aux dates choisies et ajout du kit
+  entier à la réservation. Prix = somme des matériels (pas de remise kit).
+- **Urgence chauffage** (`#/urgence`, bouton rouge du menu) : appel direct, formulaire court, chaufferie conseillée
+  d'après la puissance de la chaudière ou la surface chauffée (100 W/m², à confirmer) avec sa disponibilité ; la
+  demande arrive en tête de l'administration. Numéro et engagement de rappel : constante `URGENCE` de `public/js/location.js`.
+- **Catalogue** : filtres par catégorie et par tube (diamètre, matière) ; avec des dates, prix de la période et
+  pastille de disponibilité sur chaque carte.
 - **Fiche matériel** : tarifs jour / week-end / semaine, caution, caractéristiques, accessoires fournis, autorisations
   demandées (CACES…), **calendrier des disponibilités** (libre / peu d'unités / complet), choix des dates au calendrier,
   quantité et prix calculé en direct.
@@ -32,6 +43,8 @@ une seule fois dans la console.
   (supplément porte-engin pour les engins lourds, livraison obligatoire pour les chaufferies), garantie casse-vol (10 %) ou attestation d'assurance, coordonnées,
   conditions générales. Aucun paiement en ligne : la demande bloque le matériel, l'agence confirme.
 - **Ma réservation** : suivi par numéro + e-mail, historique, annulation en ligne jusqu'à la veille du retrait.
+
+Travaux, plages de diamètres et kits : `location/besoins.js` (partagé par le site, le serveur et la démo).
 
 ## Règles de prix (`location/catalogue.js`)
 
@@ -51,6 +64,8 @@ Le parc (modèles, quantités, tarifs, cautions) et les zones de livraison se mo
 - **Réservations** : filtre par statut, recherche ; volet de détail avec coordonnées, prolongation ligne par ligne
   (disponibilité contrôlée, prix recalculé), état au retour, note interne, historique.
 - **Planning** : occupation du parc jour par jour sur 4 semaines (unités occupées / parc), immobilisations hachurées.
+- **Urgences** : demandes d'urgence chauffage (aussi en tête de « Aujourd'hui » tant qu'elles sont ouvertes) :
+  coordonnées, site, puissance, chaufferie conseillée, note interne, statuts nouvelle / client rappelé / traitée / sans suite.
 - **Parc** : unités libres aujourd'hui ; immobilisations (entretien, réparation, VGP) qui retirent du matériel de la location.
 
 ## Démonstration sans serveur

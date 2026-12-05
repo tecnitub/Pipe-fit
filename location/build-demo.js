@@ -23,7 +23,7 @@ const styleDemo = `
 .toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }`;
 const bandeau = lien => `<div class="bandeau-demo"><span>Démonstration : les réservations restent sur cet appareil, rien n'est envoyé.</span>${lien}<button type="button" data-demo="reinitialiser">Remettre à zéro</button></div>`;
 const reinit = `document.addEventListener('click', e => { if (e.target.closest('[data-demo="reinitialiser"]')) { window.DemoLocation.reinitialiser(); try { ['tecnitub-location-panier', 'tecnitub-location-derniere', 'tecnitub-location-dates'].forEach(k => localStorage.removeItem(k)); } catch (er) {} location.reload(); } });`;
-const communs = [script(avecPhotos(lire('catalogue.js'))), script(lire('moteur.js')), script(lire('demo-backend.js')), script(reinit)];
+const communs = [script(avecPhotos(lire('catalogue.js'))), script(lire('besoins.js')), script(lire('moteur.js')), script(lire('demo-backend.js')), script(reinit)];
 
 // Site public (contenu seul : la page d'accueil de l'artefact reçoit son squelette HTML à la publication)
 const site = [

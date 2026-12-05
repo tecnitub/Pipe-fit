@@ -36,13 +36,16 @@
           [{ materiel: 'orbital', qte: 1, debut: j(1), fin: j(14) }, { materiel: 'chanfreineuse', qte: 1, debut: j(1), fin: j(14) }],
           { zone: 'z3', adresse: '3 rue de l\'Exemple', cp: '26000', ville: 'Valence' }),
       ],
+      urgences: [Object.assign(M.urgence({ nom: 'Gestionnaire exemple', societe: 'Exemple — Syndic du Vivarais', tel: '04 00 00 00 06', typeSite: 'Logements collectifs',
+        adresse: '8 place de l\'Exemple', cp: '07100', ville: 'Annonay', kw: 120, ecs: true, energie: 'Gaz', message: 'Exemple : chaudière en panne, 40 logements sans chauffage.' },
+      { numero: `URG-${an}-0001`, maintenant: ilya(0.02) }), { exemple: true })],
       blocages: [{ id: 'exemple-vgp', materiel: 'gerbeur', qte: 1, debut: j(5), fin: j(7), motif: 'Vérification générale périodique (exemple)' }],
       session: false,
     };
   }
   function lire() {
     if (memoire) return memoire;
-    try { const v = localStorage.getItem(CLE); if (v) return (memoire = JSON.parse(v)); } catch (e) { /* stockage indisponible */ }
+    try { const v = localStorage.getItem(CLE); if (v) { memoire = JSON.parse(v); memoire.urgences = memoire.urgences || []; return memoire; } } catch (e) { /* stockage indisponible */ }
     return (memoire = exemples());
   }
   function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* reste en mémoire */ } }
@@ -66,6 +69,11 @@
         db.reservations.unshift(r); ecrire();
         return reponse(201, M.vueClient(r));
       }
+      if (chemin === '/api/urgences' && m === 'POST') {
+        const u = M.urgence(b, { numero: M.numero(db.urgences.map(x => x.numero), undefined, 'URG') });
+        db.urgences.unshift(u); ecrire();
+        return reponse(201, { numero: u.numero, besoin: u.besoin });
+      }
       if ((chemin === '/api/suivi' || chemin === '/api/annuler') && m === 'POST') {
         const r = db.reservations.find(x => x.numero === M.texte(b.numero, 20).toUpperCase());
         if (!r || r.client.email !== M.texte(b.email, 160).toLowerCase()) return reponse(404, { error: 'Aucune réservation avec ce numéro et cette adresse e-mail' });
@@ -75,7 +83,7 @@
       if (chemin === '/api/admin/login') { db.session = true; ecrire(); return reponse(200, { ok: true }); }
       if (!db.session) return reponse(401, { error: 'Connexion requise' });
       if (chemin === '/api/admin/logout') { db.session = false; ecrire(); return reponse(200, { ok: true }); }
-      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages }));
+      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages, urgences: db.urgences }));
       let mm;
       if ((mm = chemin.match(/^\/api\/admin\/reservations\/(LOC-\d{4}-\d{4,})$/)) && m === 'PUT') {
         const r = db.reservations.find(x => x.numero === mm[1]);
@@ -84,6 +92,12 @@
         M.modifierAdmin(essai, b, { reservations: actives(db), blocages: db.blocages });
         Object.assign(r, essai); ecrire();
         return reponse(200, copie(r));
+      }
+      if ((mm = chemin.match(/^\/api\/admin\/urgences\/(URG-\d{4}-\d{4,})$/)) && m === 'PUT') {
+        const u = db.urgences.find(x => x.numero === mm[1]);
+        if (!u) return reponse(404, { error: 'Demande introuvable' });
+        M.modifierUrgence(u, b); ecrire();
+        return reponse(200, copie(u));
       }
       if (chemin === '/api/admin/blocages' && m === 'POST') {
         const bl = M.blocage(b, `bl-${Date.now().toString(36)}`);

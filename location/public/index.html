@@ -18,9 +18,12 @@
     <button class="burger" type="button" aria-label="Menu" aria-expanded="false" data-action="menu"><span></span><span></span><span></span></button>
     <nav class="nav" id="nav">
       <a href="#/catalogue" data-nav="catalogue">Matériel</a>
+      <a href="#/besoin" data-nav="besoin">Trouver par besoin</a>
+      <a href="#/kits" data-nav="kits">Kits</a>
       <a href="#/comment" data-nav="comment">Comment louer</a>
       <a href="#/suivi" data-nav="suivi">Ma réservation</a>
       <a href="#/panier" data-nav="panier" class="nav-panier">Réserver <span class="badge vide" id="badge-panier">0</span></a>
+      <a href="#/urgence" data-nav="urgence" class="nav-urgence">Urgence chauffage</a>
     </nav>
   </div>
 </header>
@@ -43,6 +46,9 @@
     <div>
       <strong>Informations</strong><br>
       <a href="#/comment">Comment louer</a><br>
+      <a href="#/besoin">Trouver le bon matériel</a><br>
+      <a href="#/kits">Kits chantier</a><br>
+      <a href="#/urgence">Urgence chauffage</a><br>
       <a href="#/conditions">Conditions générales de location</a><br>
       <a href="#/suivi">Suivre ou annuler une réservation</a>
     </div>
@@ -53,6 +59,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="catalogue.js"></script>
+<script src="besoins.js"></script>
 <script src="js/pictos.js"></script>
 <script src="js/location.js"></script>
 </body>
