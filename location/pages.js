@@ -133,7 +133,7 @@
   function besoin(base, id) {
     if (!id) {
       return { titre: 'Quel matériel louer ? Recherche par travail | Tecniloc',
-        description: 'Couper un tube, sertir, souder du PE, fileter, geler une conduite, éprouver un réseau, mesurer des débits, lever une charge, chauffer en secours : indiquez votre diamètre et votre matière, nous vous indiquons le matériel adapté.',
+        description: 'Couper un tube, sertir, souder du PE, fileter, geler une conduite, éprouver un réseau, mesurer des débits, lever une charge, chauffer en secours : indiquez diamètre, matière, pression d\'essai, procédé de soudage ou poids de la charge, nous vous indiquons le matériel adapté.',
         fil: [['Accueil', '/'], ['Trouver le bon matériel', U.besoins]],
         contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Trouver le bon matériel', '']])}<h1>Que devez-vous faire ?</h1>
           ${ul(B.BESOINS.map(b => `<a href="${U.besoin(b.id)}">${esc(b.titre)}</a> : ${esc(b.desc)}`))}</div>` };
@@ -142,18 +142,16 @@
     if (!b) return null;
     const sols = b.solutions.map(s => ({ ...s, m: C.materiel(s.materiel) })).filter(s => s.m);
     const kits = B.KITS.filter(k => k.besoin === b.id);
-    const plage = s => (s.min != null ? `Ø ${String(s.min).replace('.', ',')} à ${String(s.max).replace('.', ',')} mm` : '');
-    const nomMat = id2 => min((B.MATIERES.find(x => x.id === id2) || {}).nom || id2);
     return {
       titre: `${b.titre} : matériel à louer | Tecniloc`,
-      description: `${b.desc} ${sols.length} matériel${sols.length > 1 ? 's' : ''} en location à Davézieux (Annonay)${b.diametre ? ', choisis selon le diamètre et la matière du tube' : ''}, dès ${euros(Math.min(...sols.map(s => s.m.jour)))} HT par jour.`,
+      description: `${b.desc} ${sols.length} matériel${sols.length > 1 ? 's' : ''} en location à Davézieux (Annonay), dès ${euros(Math.min(...sols.map(s => s.m.jour)))} HT par jour.`,
       fil: [['Accueil', '/'], ['Trouver le bon matériel', U.besoins], [b.titre, U.besoin(b.id)]],
       jsonld: [liste(base, b.titre, sols.map(s => ({ nom: s.m.nom, url: U.materiel(s.m.id) })))],
       contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Trouver le bon matériel', U.besoins], [b.titre, '']])}<h1>${esc(b.titre)}</h1><p>${esc(b.desc)}</p>
         ${b.urgence ? `<p><a href="${U.urgence}">Chaudière en panne : demande d'urgence</a></p>` : ''}
         <div class="solutions">${sols.map(s => `<div class="solution"><div><h3><a href="${U.materiel(s.m.id)}">${esc(s.m.nom)}</a></h3>
-          <div class="discret">${esc([plage(s), s.matieres ? s.matieres.map(nomMat).join(', ') : ''].filter(Boolean).join(' · '))}</div>
-          ${s.avec ? `<div class="avec">À louer avec : ${s.avec.map(a => `<a href="${U.materiel(a.materiel)}">${esc(C.materiel(a.materiel).nom)}</a> (${esc(plage(a))})`).join(', ')}</div>` : ''}</div>
+          <div class="discret">${esc(B.limites(s))}</div>
+          ${s.avec ? `<div class="avec">À louer avec : ${s.avec.map(a => `<a href="${U.materiel(a.materiel)}">${esc(C.materiel(a.materiel).nom)}</a> (${esc(B.limites(a))})`).join(', ')}</div>` : ''}</div>
           <div class="solution-prix"><span>dès <strong class="num">${euros(s.m.jour)}</strong> HT / jour</span></div></div>`).join('')}</div>
         ${kits.length ? `<h2>Kits pour ce travail</h2>${ul(kits.map(k => `<a href="${U.kit(k.id)}">${esc(k.nom)}</a> : ${esc(k.desc)}`))}` : ''}</div>`,
     };

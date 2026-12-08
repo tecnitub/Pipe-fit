@@ -27,9 +27,12 @@ une seule fois dans la console.
 
 - **Accueil** : « Que devez-vous faire ? » (travail, diamètre, matière), bandeau urgence chauffage, kits chantier,
   familles de matériel, les plus demandés, déroulé d'une location.
-- **Trouver par besoin** (`/besoin`, `/besoin/<travail>`) : 13 travaux (couper, sertir, souder le PE, fileter, geler, éprouver, mesurer,
-  lever, chauffer en secours…). Avec un diamètre extérieur et une matière, le site donne le matériel qui convient, la
-  raison (« mors de base », « pince profil M ») et l'accessoire à louer avec ; le matériel écarté reste consultable.
+- **Trouver par besoin** (`/besoin`, `/besoin/<travail>`) : 14 travaux. Chaque travail pose ses propres questions :
+  diamètre et matière pour couper, sertir, souder le PE, fileter, geler ; **pression d'essai et fluide** pour éprouver un
+  réseau ; **procédé de soudage, matière, épaisseur et courant disponible** pour souder l'acier ou l'inox ; poids et
+  mouvement pour lever ; puissance pour chauffer en secours ; débit d'air pour les mesures de ventilation. Le site donne
+  le matériel qui convient, l'accessoire à louer avec, et un conseil quand rien ne convient (essai pneumatique, plus de
+  40 bar…) ; le matériel écarté reste consultable avec ses limites.
 - **Kits chantier** (`/kits`, `/kits/<kit>`) : 10 ensembles prêts (sertissage cuivre, tuyauterie inox DN 200 / DN 300, vanne sans
   vidange, épreuve avec PV, mesures RE2020…), disponibilité de chaque élément aux dates choisies et ajout du kit
   entier à la réservation. Prix = somme des matériels (pas de remise kit).
@@ -46,7 +49,7 @@ une seule fois dans la console.
   conditions générales. Aucun paiement en ligne : la demande bloque le matériel, l'agence confirme.
 - **Ma réservation** : suivi par numéro + e-mail, historique, annulation en ligne jusqu'à la veille du retrait.
 
-Travaux, plages de diamètres et kits : `location/besoins.js` (partagé par le site, le serveur et la démo).
+Travaux, critères (`CRITERES`), limites de chaque matériel et kits : `location/besoins.js` (partagé par le site, le serveur et la démo).
 
 ## Référencement (SEO)
 

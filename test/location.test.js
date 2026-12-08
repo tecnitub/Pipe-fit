@@ -103,6 +103,34 @@ test('trouver par besoin : diamètre et matière', () => {
   for (const b of B.BESOINS) for (const s of b.solutions) assert.ok(C.materiel(s.materiel), `${b.id} : ${s.materiel}`);
 });
 
+test('trouver par besoin : critères propres à chaque travail', () => {
+  const ids = (id, v) => B.trouver(id, v).ok.map(x => x.materiel.id);
+  assert.deepStrictEqual(B.besoin('eprouver').criteres, ['p', 'fluide']);
+  assert.ok(!B.besoin('eprouver').criteres.includes('d'));
+  assert.deepStrictEqual(ids('eprouver', { p: '16' }), ['pompe-epreuve', 'enregistreur-pression']);
+  assert.deepStrictEqual(ids('eprouver', { p: 50 }), ['enregistreur-pression']);
+  assert.ok(B.trouver('eprouver', { p: 50 }).sinon);
+  assert.ok(/eau/.test(B.trouver('eprouver', { fluide: 'air' }).sinon));
+  assert.ok(!B.trouver('eprouver', { p: 10, fluide: 'eau' }).sinon);
+  assert.deepStrictEqual(B.besoin('souder-metal').criteres.slice(0, 3), ['procede', 'mat', 'ep']);
+  assert.deepStrictEqual(ids('souder-metal', { procede: 'tig', mat: 'inox', ep: '2' }), ['tig', 'positionneur']);
+  assert.deepStrictEqual(ids('souder-metal', { procede: 'tig', ep: 8 }), ['positionneur']);
+  assert.deepStrictEqual(ids('souder-metal', { mat: 'alu' }), ['mig', 'positionneur']);
+  assert.deepStrictEqual(ids('souder-metal', { courant: 'non' }), ['motosoudeuse']);
+  assert.deepStrictEqual(ids('souder-metal', { procede: 'orbital', d: 100 }), []);
+  assert.deepStrictEqual(ids('lever', { charge: 250, mouvement: 'escalier' }), ['monte-escalier']);
+  assert.ok(B.trouver('lever', { charge: 450, mouvement: 'escalier' }).sinon);
+  assert.deepStrictEqual(ids('chauffer', { kw: 120 }), ['chaufferie-150']);
+  assert.ok(B.trouver('chauffer', { kw: 1500 }).sinon);
+  assert.deepStrictEqual(ids('mesurer-air', { debit: 1000 }), ['valise-aeraulique', 'balometre', 'enregistreurs-th']);
+  // valeurs inconnues ou hors du travail ignorées
+  assert.deepStrictEqual(B.lire(B.besoin('eprouver'), { p: 'abc', d: 50, fluide: 'mercure' }), {});
+  assert.strictEqual(B.resume(B.besoin('souder-metal'), { procede: 'tig', mat: 'inox', ep: 2 }), 'TIG, inox, épaisseur 2 mm');
+  for (const b of B.BESOINS) for (const s of b.solutions) for (const k of Object.keys(s)) {
+    if (B.CRITERES[k]) assert.ok(b.criteres.includes(k) || k === 'mat', `${b.id} / ${s.materiel} : critère ${k} non demandé`);
+  }
+});
+
 test('urgence chauffage : chaufferie conseillée, enregistrement et suivi par l\'agence', async () => {
   assert.strictEqual(B.chaufferiePour(120).materiel.id, 'chaufferie-150');
   assert.strictEqual(B.chaufferiePour(1500).plusieurs, true);

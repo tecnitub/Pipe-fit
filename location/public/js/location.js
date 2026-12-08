@@ -191,11 +191,7 @@
         <form class="recherche" id="recherche">
           <h2>Que devez-vous faire ?</h2>
           <label>Travail<select id="r-besoin">${B.BESOINS.map(b => `<option value="${b.id}">${esc(b.titre)}</option>`).join('')}</select></label>
-          <div class="dates" id="r-tube">
-            <label>Ø extérieur (mm)<input id="r-d" inputmode="decimal" list="diametres" placeholder="ex. 219,1"></label>
-            <label>Matière${selectMatiere('r-mat', '')}</label>
-          </div>
-          ${listeDiametres()}
+          <div class="dates" id="r-criteres"></div>
           <button class="btn btn-primaire btn-large" type="submit">Trouver le bon matériel</button>
           <span class="discret">Ou parcourez <a href="/location">tout le matériel</a> et nos <a href="/kits">kits chantier</a>.</span>
         </form>
@@ -213,18 +209,13 @@
         <div class="etape"><h3>Récupérez</h3><p>Matériel vérifié, chargé et expliqué. Caution par empreinte bancaire ou chèque, non encaissée.</p></div>
         <div class="etape"><h3>Rendez</h3><p>Contrôle au retour avec vous, facture le jour même. Besoin de plus de temps ? Appelez, on prolonge.</p></div>
       </div></section>`;
-    const rb = document.getElementById('r-besoin');
-    const majTube = () => { document.getElementById('r-tube').hidden = !B.besoin(rb.value).diametre; };
-    rb.addEventListener('change', majTube); majTube();
+    const rb = document.getElementById('r-besoin'), zone = document.getElementById('r-criteres');
+    const majCriteres = () => { const b = B.besoin(rb.value); zone.innerHTML = champsCriteres(b, {}, 'r'); zone.hidden = !b.criteres.length; };
+    rb.addEventListener('change', majCriteres); majCriteres();
     document.getElementById('recherche').addEventListener('submit', e => {
       e.preventDefault();
-      const b = B.besoin(rb.value), qs = new URLSearchParams();
-      if (b.diametre) {
-        const saisie = document.getElementById('r-d').value, dv = B.nombre(saisie), mv = document.getElementById('r-mat').value;
-        if (saisie.trim() && !dv) return toast('Indiquez le diamètre en millimètres, par exemple 219,1', true);
-        if (dv) qs.set('d', dv); if (mv) qs.set('mat', mv);
-      }
-      aller(`/besoin/${b.id}${qs.toString() ? `?${qs}` : ''}`);
+      const b = B.besoin(rb.value), v = saisieCriteres(b, 'r');
+      if (v) aller(`/besoin/${b.id}${B.requete(v) ? `?${B.requete(v)}` : ''}`);
     });
   }
 
@@ -298,6 +289,25 @@
   const nomMatiere = id => (B.MATIERES.find(x => x.id === id) || {}).nom || '';
   const critere = (d, mat) => [d ? `Ø ${dTexte(d)} mm` : '', mat ? nomMatiere(mat).toLowerCase() : ''].filter(Boolean).join(' en ');
 
+  // Champs de recherche propres au travail (diamètre et matière, pression d'essai, procédé de soudage et épaisseur, charge…)
+  function champsCriteres(b, v, prefixe) {
+    return B.champs(b).map(f => `<label>${esc(f.label)}${f.type === 'nombre'
+      ? `<input id="${prefixe}-${f.cle}" inputmode="decimal" ${f.liste ? `list="${f.liste}"` : ''} placeholder="${esc(f.placeholder)}" value="${v[f.cle] != null ? esc(dTexte(v[f.cle])) : ''}">`
+      : `<select id="${prefixe}-${f.cle}"><option value="">${esc(f.vide)}</option>${f.options.map(o => `<option value="${o.id}" ${o.id === v[f.cle] ? 'selected' : ''}>${esc(o.nom)}</option>`).join('')}</select>`}</label>`).join('')
+      + (b.criteres.includes('d') ? listeDiametres() : '');
+  }
+  // Valeurs saisies, ou null (avec un message) si un nombre est illisible
+  function saisieCriteres(b, prefixe) {
+    const brut = {};
+    for (const f of B.champs(b)) {
+      const el = document.getElementById(`${prefixe}-${f.cle}`);
+      if (!el) continue;
+      brut[f.cle] = el.value;
+      if (f.type === 'nombre' && el.value.trim() && !B.nombre(el.value)) { toast(`${f.label} : indiquez un nombre, ${f.placeholder}`, true); el.focus(); return null; }
+    }
+    return B.lire(b, brut);
+  }
+
   function tuilesBesoins() {
     return `<div class="besoins">${B.BESOINS.map(b => `<a class="besoin-tuile" href="/besoin/${b.id}"><span class="picto">${P.html(b.picto, b.titre)}</span><span><strong>${esc(b.titre)}</strong><span>${esc(b.desc)}</span></span></a>`).join('')}</div>`;
   }
@@ -314,11 +324,10 @@
     if (!b) {
       document.title = 'Trouver le bon matériel — Tecniloc';
       app.innerHTML = `<div class="conteneur"><div class="fil"><a href="/">Accueil</a> › Trouver le bon matériel</div>
-        <h1>Que devez-vous faire ?</h1><p class="discret">Choisissez le travail : nous vous indiquons le matériel adapté à votre diamètre et à votre matière.</p>${tuilesBesoins()}</div>`;
+        <h1>Que devez-vous faire ?</h1><p class="discret">Choisissez le travail : selon le cas, diamètre et matière du tube, pression d'essai, procédé de soudage et épaisseur, poids de la charge… nous vous indiquons le matériel adapté.</p>${tuilesBesoins()}</div>`;
       return;
     }
-    const d = B.nombre(params.get('d')), mat = B.MATIERES.some(x => x.id === params.get('mat')) ? params.get('mat') : '';
-    const res = B.trouver(b.id, d, mat), filtre = !!(d || mat);
+    const v = B.lire(b, params), res = B.trouver(b.id, v), filtre = res.saisi, critTexte = B.resume(b, v);
     const kits = B.KITS.filter(k => k.besoin === b.id);
     document.title = `${b.titre} — Tecniloc`;
     const solution = s => {
@@ -326,7 +335,7 @@
       return `<div class="solution">
         <a class="solution-visuel" href="/location/${m.id}">${visuel(m)}</a>
         <div><h3><a href="/location/${m.id}">${esc(m.nom)}</a></h3>
-          ${s.plage ? `<div class="discret">${esc(s.plage)}</div>` : ''}
+          ${s.limites ? `<div class="discret">${esc(s.limites)}</div>` : ''}
           ${s.detail ? `<div>${esc(s.detail)}</div>` : ''}
           ${s.avec ? `<div class="avec">À louer avec : <a href="/location/${s.avec.id}">${esc(s.avec.nom)}</a> (${euros(s.avec.jour)} HT / jour)</div>` : ''}
           ${s.manque ? `<div class="erreur">${esc(s.manque)}</div>` : ''}</div>
@@ -338,16 +347,16 @@
       <h1>${esc(b.titre)}</h1>
       <p>${esc(b.desc)}</p>
       ${b.urgence ? `<div class="alerte"><strong>Chaudière en panne ?</strong> <a href="/urgence-chauffage">Faites une demande d'urgence</a> : nous vous rappelons en priorité et organisons livraison, raccordement et mise en service.</div>` : ''}
-      ${b.diametre ? `<form class="filtre-besoin" id="f-besoin">
-        <label>Diamètre extérieur du tube (mm)<input id="b-d" inputmode="decimal" list="diametres" placeholder="ex. 219,1" value="${d ? esc(dTexte(d)) : ''}"></label>
-        <label>Matière${selectMatiere('b-mat', mat)}</label>
+      ${b.criteres.length ? `<form class="filtre-besoin" id="f-besoin">
+        ${champsCriteres(b, v, 'b')}
         <button class="btn btn-primaire" type="submit">Trouver</button>
-        ${filtre ? '<button class="btn-lien" type="button" id="b-effacer">Tout afficher</button>' : ''}
-        ${listeDiametres()}</form>` : ''}
-      ${filtre ? `<p class="resultat-besoin">${res.ok.length ? `<strong>${res.ok.length} solution${res.ok.length > 1 ? 's' : ''}</strong> pour ${esc(critere(d, mat))}` : `Aucun matériel de notre parc pour ${esc(critere(d, mat))}`}</p>` : ''}
+        ${filtre ? '<button class="btn-lien" type="button" id="b-effacer">Tout afficher</button>' : ''}</form>` : ''}
+      ${b.conseil ? `<p class="discret">${esc(b.conseil)}</p>` : ''}
+      ${filtre ? `<p class="resultat-besoin">${res.ok.length ? `<strong>${res.ok.length} solution${res.ok.length > 1 ? 's' : ''}</strong> pour ${esc(critTexte)}` : `Aucun matériel de notre parc pour ${esc(critTexte)}`}</p>` : ''}
+      ${res.sinon ? `<div class="alerte">${esc(res.sinon)} <a href="tel:+33475324231">04 75 32 42 31</a></div>` : ''}
       ${res.ok.length ? `<div class="solutions">${res.ok.map(solution).join('')}</div>`
-        : `<div class="alerte">Appelez l'agence au <a href="tel:+33475324231">04 75 32 42 31</a> : nous cherchons avec vous une solution adaptée.</div>`}
-      ${filtre && res.horsPlage.length ? `<details class="hors-plage"><summary>Matériel écarté (${res.horsPlage.length})</summary><ul>${res.horsPlage.map(h => `<li><a href="/location/${h.materiel.id}">${esc(h.materiel.nom)}</a> : ${esc([h.plage, h.matieres ? h.matieres.map(nomMatiere).join(', ').toLowerCase() : ''].filter(Boolean).join(' · '))}</li>`).join('')}</ul></details>` : ''}
+        : res.sinon ? '' : `<div class="alerte">Appelez l'agence au <a href="tel:+33475324231">04 75 32 42 31</a> : nous cherchons avec vous une solution adaptée.</div>`}
+      ${filtre && res.horsPlage.length ? `<details class="hors-plage"><summary>Matériel écarté (${res.horsPlage.length})</summary><ul>${res.horsPlage.map(h => `<li><a href="/location/${h.materiel.id}">${esc(h.materiel.nom)}</a>${h.limites ? ` : ${esc(h.limites)}` : ''}</li>`).join('')}</ul></details>` : ''}
       ${kits.length ? `<h2>Kits pour ce travail</h2><div class="cartes">${kits.map(carteKit).join('')}</div>` : ''}
       <h2>Autre travail ?</h2>${tuilesBesoins()}
     </div>`;
@@ -355,10 +364,8 @@
     if (f) {
       f.addEventListener('submit', e => {
         e.preventDefault();
-        const qs = new URLSearchParams(), dv = B.nombre(document.getElementById('b-d').value), mv = document.getElementById('b-mat').value;
-        if (document.getElementById('b-d').value.trim() && !dv) return toast('Indiquez le diamètre en millimètres, par exemple 219,1', true);
-        if (dv) qs.set('d', dv); if (mv) qs.set('mat', mv);
-        aller(`/besoin/${b.id}${qs.toString() ? `?${qs}` : ''}`);
+        const val = saisieCriteres(b, 'b');
+        if (val) aller(`/besoin/${b.id}${B.requete(val) ? `?${B.requete(val)}` : ''}`);
       });
       const eff = document.getElementById('b-effacer');
       if (eff) eff.addEventListener('click', () => { aller(`/besoin/${b.id}`); });
