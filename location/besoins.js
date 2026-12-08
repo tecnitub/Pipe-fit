@@ -121,11 +121,11 @@
       conseil: 'Pression d\'épreuve : celle du CCTP ou de la norme du réseau (souvent 1,5 fois la pression de service).',
       sinon: v => (v.fluide === 'air' ? 'Essai pneumatique à l\'air ou à l\'azote : notre pompe d\'épreuve ne fonctionne qu\'à l\'eau. Appelez l\'agence.'
         : 'Au-delà de 40 bar : appelez l\'agence, nous cherchons une solution avec vous.') },
-    { id: 'inspecter', titre: 'Inspecter ou désembouer un réseau', desc: 'Caméra d\'inspection des canalisations et pompe de désembouage des circuits de chauffage.', picto: 'camera',
+    { id: 'inspecter', titre: 'Inspecter ou désembouer un réseau', desc: 'Caméra d\'inspection des canalisations et centrale de désembouage Virax Virafal (radiateurs, planchers chauffants, eau potable).', picto: 'camera',
       criteres: ['d'],
       solutions: [
         { materiel: 'camera', d: [40, 150], detail: () => 'Câble de poussée de 30 m, enregistrement photo et vidéo' },
-        { materiel: 'desembouage', detail: () => 'Circuits de chauffage de 300 à 1 000 m² environ, raccord 1"' },
+        { materiel: 'desembouage', detail: () => 'Radiateurs, planchers chauffants, conduites d\'eau potable : impulsions air / eau, 80 L/min' },
       ] },
     { id: 'mesurer-eau', titre: 'Mesurer et équilibrer un réseau d\'eau', desc: 'Débit, pression différentielle, énergie, combustion.', picto: 'debitmetre',
       solutions: [{ materiel: 'debitmetre' }, { materiel: 'ta-scope' }, { materiel: 'analyseur' }, { materiel: 'camera-thermique' }] },
