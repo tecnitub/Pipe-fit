@@ -155,7 +155,7 @@
         { materiel: 'palonnier', charge: [0, 1000], mouvement: ['lever'], detail: () => 'Accessoire du palan ou de la grue pour les tubes' },
         { materiel: 'cric', charge: [0, 5000], mouvement: ['lever'], detail: () => 'Cric à griffe : soulève au ras du sol pour caler la charge et glisser les rouleurs' },
         { materiel: 'gerbeur', charge: [0, 1000], mouvement: ['lever', 'deplacer'], detail: () => 'Charges sur palette, CACES R485 demandé' },
-        { materiel: 'rouleurs', charge: [0, 12000], mouvement: ['deplacer'] },
+        { materiel: 'rouleurs', charge: [0, 8000], mouvement: ['deplacer'], detail: () => '4 patins de 2 t sous la charge, à poser au cric à griffe' },
         { materiel: 'roller', mouvement: ['deplacer'], detail: () => 'Capacité selon modèle, à confirmer avec l\'agence' },
         { materiel: 'monte-escalier', charge: [0, 330], mouvement: ['escalier'] },
         { materiel: 'monte-materiaux', charge: [0, 200], mouvement: ['etage'] },
