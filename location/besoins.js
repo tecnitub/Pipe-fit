@@ -156,6 +156,7 @@
         { materiel: 'cric', charge: [0, 5000], mouvement: ['lever'], detail: () => 'Cric à griffe : soulève au ras du sol pour caler la charge et glisser les rouleurs' },
         { materiel: 'gerbeur', charge: [0, 1000], mouvement: ['lever', 'deplacer'], detail: () => 'Charges sur palette, CACES R485 demandé' },
         { materiel: 'rouleurs', charge: [0, 8000], mouvement: ['deplacer'], detail: () => '4 patins de 2 t sous la charge, à poser au cric à griffe' },
+        { materiel: 'patin-timon', charge: [0, 4000], mouvement: ['deplacer'], detail: () => 'Patin directeur à timon : avec les patins fixes, pour orienter la charge' },
         { materiel: 'roller', mouvement: ['deplacer'], detail: () => 'Capacité selon modèle, à confirmer avec l\'agence' },
         { materiel: 'monte-escalier', charge: [0, 330], mouvement: ['escalier'] },
         { materiel: 'monte-materiaux', charge: [0, 200], mouvement: ['etage'] },
@@ -197,7 +198,7 @@
     { id: 'froid-intervention', nom: 'Intervention frigorifique', besoin: 'froid',
       desc: 'Manifold électronique avec pompe à vide, station de récupération et détecteur de fuite.', lignes: ['manifold', 'recuperation', 'detecteur-fuite'] },
     { id: 'manutention-chaufferie', nom: 'Dépose et pose de chaudière', besoin: 'lever',
-      desc: 'Portique, palan et rouleurs pour sortir l\'ancienne chaudière et mettre en place la nouvelle.', lignes: ['portique', 'palan', 'rouleurs'] },
+      desc: 'Portique, palan et rouleurs pour sortir l\'ancienne chaudière et mettre en place la nouvelle.', lignes: ['portique', 'palan', 'rouleurs', 'patin-timon'] },
   ].map(k => ({ ...k, lignes: k.lignes.map(materiel => ({ materiel, qte: 1 })) }));
 
   const besoin = id => BESOINS.find(b => b.id === id) || null;
