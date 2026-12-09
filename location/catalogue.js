@@ -392,8 +392,12 @@
       resume: 'Levage ponctuel en atelier ou en chaufferie.', plage: ['Charge de 1 000 kg flèche rentrée'], caracs: ['Vérin hydraulique manuel', 'Repliable', GENERIQUE], inclus: ['Crochet'], caces: VGP, conso: [] },
     { id: 'roller', cat: 'manutention', picto: 'rouleurs', nom: 'Roller électrique de manutention', marque: 'Divers fabricants', parc: 1, valeur: 4000, jour: 50, poids: 80, modeleAConfirmer: true, site: 'https://www.hellopro.fr',
       resume: 'Déplacement motorisé de charges lourdes sur sol plat.', plage: ['Capacité selon modèle (de l\'ordre de plusieurs tonnes)'], caracs: ['Batterie', GENERIQUE], inclus: ['Chargeur'], conso: [] },
-    { id: 'cric', cat: 'manutention', picto: 'cric', nom: 'Cric hydraulique 10 t', marque: 'Facom, divers', parc: 2, valeur: 300, jour: 12, poids: 12, modeleAConfirmer: true, site: 'https://www.facom.com',
-      resume: 'Soulever une machine pour glisser des rouleurs ou des cales.', plage: ['Charge 10 t'], caracs: ['Vérin bouteille', GENERIQUE], inclus: [], conso: [] },
+    { id: 'cric', cat: 'manutention', picto: 'cric', nom: 'Cric hydraulique à griffe Tractel Hydrofor H5, 5 t', marque: 'Tractel', ref: '243269 (SELM 154-243269)', parc: 2, valeur: 977, jour: 25, poids: 20,
+      site: 'https://www.tractel.com/fr/product/crics-hydrofor/6065',
+      resume: 'Cric à griffe : soulève une machine au ras du sol, par la griffe ou par la tête, pour glisser des rouleurs ou des cales.',
+      plage: ['Charge maximale d\'utilisation 5 t', 'Charge posée sur la griffe (au ras du sol) ou sur la tête'],
+      caracs: ['Vérin hydraulique à pompe manuelle', 'Limiteur de pression contre la surcharge', 'Bouton de descente pour une descente contrôlée', 'Poids 20 kg'],
+      inclus: ['Levier de pompage'], conso: [] },
 
     /* --- Chaufferies mobiles --- */
     ...[[50, 1, 8000, 90, 900], [150, 1, 18000, 160, 1600], [300, 1, 30000, 250, 2500], [600, 1, 50000, 400, 5000], [1000, 1, 75000, 550, 7500]].map(([kw, parc, valeur, jour, poids]) => ({

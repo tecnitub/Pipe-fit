@@ -153,7 +153,7 @@
         { materiel: 'grue-atelier', charge: [0, 1000], mouvement: ['lever'], detail: () => '1 000 kg flèche rentrée, moins flèche sortie' },
         { materiel: 'tire-fort', charge: [0, 1600], mouvement: ['lever', 'tirer'] },
         { materiel: 'palonnier', charge: [0, 1000], mouvement: ['lever'], detail: () => 'Accessoire du palan ou de la grue pour les tubes' },
-        { materiel: 'cric', charge: [0, 10000], mouvement: ['lever'], detail: () => 'Faible course : pour caler une charge et glisser les rouleurs' },
+        { materiel: 'cric', charge: [0, 5000], mouvement: ['lever'], detail: () => 'Cric à griffe : soulève au ras du sol pour caler la charge et glisser les rouleurs' },
         { materiel: 'gerbeur', charge: [0, 1000], mouvement: ['lever', 'deplacer'], detail: () => 'Charges sur palette, CACES R485 demandé' },
         { materiel: 'rouleurs', charge: [0, 12000], mouvement: ['deplacer'] },
         { materiel: 'roller', mouvement: ['deplacer'], detail: () => 'Capacité selon modèle, à confirmer avec l\'agence' },
