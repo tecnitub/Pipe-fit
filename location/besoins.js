@@ -86,7 +86,7 @@
       solutions: [
         { materiel: 'polyfuseur', d: [16, 63], mat: PLASTIQUES, detail: () => 'Douilles de Ø 16 à 63 fournies' },
         { materiel: 'electrofusion', d: [20, 315], mat: ['pe'], detail: () => 'Avec des raccords électrosoudables' },
-        { materiel: 'bout-a-bout', d: [63, 250], mat: ['pe'], detail: () => 'Soudage tube contre tube, sans raccord' },
+        { materiel: 'bout-a-bout', d: [40, 160], mat: PLASTIQUES, detail: () => 'Soudage tube contre tube, sans manchon : machine manuelle sur pieds' },
       ] },
     { id: 'souder-metal', titre: 'Souder de l\'acier ou de l\'inox', desc: 'Postes TIG, électrode, MIG / MAG, motosoudeuse et orbital, selon le procédé, la matière et l\'épaisseur.', picto: 'tig',
       criteres: ['procede', 'mat', 'ep', 'courant', 'd'], matieres: ['acier', 'inox', 'cuivre', 'alu'], libelles: { d: 'Ø du tube, en orbital (mm)' },
