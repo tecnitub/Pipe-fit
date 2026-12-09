@@ -179,7 +179,7 @@
     { id: 'acier-filete', nom: 'Tuyauterie acier fileté jusqu\'à 2"', besoin: 'fileter',
       desc: 'Coupe, filetage et cintrage du tube gaz : tout pour un réseau acier traditionnel.', lignes: ['cento', 'filiere', 'cintreuse'] },
     { id: 'vanne-sans-vidange', nom: 'Remplacement de vanne sans vidange', besoin: 'geler',
-      desc: 'Congélation du tube jusqu\'à 2", puis remise en pression contrôlée du réseau.', lignes: ['frigo', 'pompe-epreuve'] },
+      desc: 'Congélation du tube jusqu\'à 2" (Ø 60) : bouchon de glace en quelques minutes pour changer une vanne sans vider l\'installation.', lignes: ['frigo'] },
     { id: 'epreuve-pv', nom: 'Épreuve hydraulique avec PV', besoin: 'eprouver',
       desc: 'Pompe d\'épreuve 40 bar et enregistreur : la courbe de pression sert de preuve dans le PV d\'essai.', lignes: ['pompe-epreuve', 'enregistreur-pression'] },
     { id: 'aeraulique-re2020', nom: 'Mesures de ventilation RE2020', besoin: 'mesurer-air',

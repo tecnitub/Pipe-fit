@@ -315,7 +315,7 @@
     const p = B.prixKit(k);
     return `<a class="carte carte-kit" href="/kits/${k.id}">
       <span class="kit-visuels">${k.lignes.map(l => visuel(C.materiel(l.materiel))).join('')}</span>
-      <span class="carte-corps"><span class="etiquette">Kit chantier · ${k.lignes.length} matériels</span><h3>${esc(k.nom)}</h3><p>${esc(k.desc)}</p>
+      <span class="carte-corps"><span class="etiquette">Kit chantier · ${k.lignes.length} matériel${k.lignes.length > 1 ? 's' : ''}</span><h3>${esc(k.nom)}</h3><p>${esc(k.desc)}</p>
         <span class="carte-prix"><span><strong class="num">${euros(p.jour)}</strong> HT / jour</span><span class="discret">${euros(p.semaine)} la semaine</span></span></span></a>`;
   }
 
@@ -391,7 +391,7 @@
       <div class="fil"><a href="/">Accueil</a> › <a href="/kits">Kits chantier</a> › ${esc(k.nom)}</div>
       <div class="fiche">
         <div>
-          <span class="etiquette">Kit chantier · ${ms.length} matériels</span>
+          <span class="etiquette">Kit chantier · ${ms.length} matériel${ms.length > 1 ? 's' : ''}</span>
           <h1>${esc(k.nom)}</h1>
           <p>${esc(k.desc)}</p>
           <div class="tarifs">
@@ -435,7 +435,7 @@
     $('k-ajouter').addEventListener('click', () => {
       if (!periode) return;
       ms.forEach(m => ajouter({ materiel: m.id, qte: 1, debut: periode.debut, fin: periode.fin }));
-      toast(`Kit ajouté à votre réservation (${ms.length} matériels)`);
+      toast(`Kit ajouté à votre réservation (${ms.length} matériel${ms.length > 1 ? 's' : ''})`);
       $('k-ajouter').outerHTML = `<div class="grille-champs"><a class="btn btn-primaire" href="/reservation">Finaliser la réservation</a><a class="btn btn-secondaire" href="/kits">Voir les autres kits</a></div>`;
     });
     if (d) calculer();

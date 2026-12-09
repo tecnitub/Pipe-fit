@@ -169,7 +169,7 @@
     const ms = k.lignes.map(l => C.materiel(l.materiel)), p = B.prixKit(k);
     return {
       titre: `Kit ${min(k.nom)} en location | Tecniloc`,
-      description: `${k.desc} ${ms.length} matériels réservés ensemble : ${euros(p.jour)} HT / jour, ${euros(p.semaine)} HT / semaine. Retrait à Davézieux ou livraison sur chantier.`,
+      description: `${k.desc} ${ms.length > 1 ? `${ms.length} matériels réservés ensemble` : 'Location'} : ${euros(p.jour)} HT / jour, ${euros(p.semaine)} HT / semaine. Retrait à Davézieux ou livraison sur chantier.`,
       image: (ms.find(m => m.photo) || {}).photo, fil: [['Accueil', '/'], ['Kits chantier', U.kits], [k.nom, U.kit(k.id)]],
       jsonld: [{ '@type': 'Product', name: `Kit de location ${k.nom}`, description: k.desc, isRelatedTo: ms.map(m => ({ '@id': `${base}${U.materiel(m.id)}#produit` })),
         offers: { '@type': 'Offer', url: `${base}${U.kit(k.id)}`, priceCurrency: 'EUR', price: p.jour, businessFunction: 'http://purl.org/goodrelations/v1#LeaseOut', seller: { '@id': `${base}/#entreprise` },
