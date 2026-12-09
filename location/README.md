@@ -139,7 +139,7 @@ photo, le pictogramme reste affiché. Pour en ajouter une : déposer le JPEG (fo
 `photo: 'photos/<id>.jpg'`. Une galerie de photos complémentaires (`galerie: [{ src, legende }]`) s'affiche sous la fiche : c'est le cas des machines de coupe Axxair (8 photos du catalogue). La démo intègre les photos directement dans la page.
 
 - Fiches relevées sur la documentation du fabricant : sertisseuse REMS Akku-Press 22 V ACC (et ses pinces), REMS Cento,
-  REMS Frigo 2 F-Zero, Virax Phénix IV, Virax 2408, Virax 2620, cônes Kimo Si-CONESKIT1, coupe orbitale Axxair 222 et 322, centrale de désembouage Virax Virafal 295050 (prix des additifs sur demande), manomètre numérique enregistreur RS PRO (code RS 854-196, fiche RS traduite en français), poste TIG EWM Picotig 180 puls DC 5P (brochure EWM), machine bout à bout Tecnodue Euro 160 manuelle sur pieds (Ø 40 à 160), fileteuse RIDGID 300 Compact avec outil de rainurage DN 150 (sans photo). Prix d'accessoires marqués ¹ :
+  REMS Frigo 2 F-Zero, Virax Phénix IV, Virax 2408, Virax 2620, cônes Kimo Si-CONESKIT1, coupe orbitale Axxair 222 et 322, centrale de désembouage Virax Virafal 295050 (prix des additifs sur demande), manomètre numérique enregistreur RS PRO (code RS 854-196, fiche RS traduite en français), poste TIG EWM Picotig 180 puls DC 5P (brochure EWM), machine bout à bout Tecnodue Euro 160 manuelle sur pieds (Ø 40 à 160), fileteuse RIDGID 300 Compact avec outil de rainurage DN 150 (sans photo), chanfreineuse Stinger 76E (sans photo). Prix d'accessoires marqués ¹ :
   prix publics HT conseillés REMS.
 - Autres matériels (`modeleAConfirmer`) : caractéristiques types de la catégorie, en attendant le choix du modèle acheté.
   Les prix de consommables non marqués ¹ sont indicatifs.

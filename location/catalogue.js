@@ -113,11 +113,12 @@
         { nom: 'Graisse pour serrage (cartouche)', prix: 12, unite: 'pièce' }],
       usure: 'Lame rendue émoussée ou cassée : facturée au prix ci-dessous.',
       note: 'Machine de 71 kg : prévoir deux personnes ou un moyen de levage pour la mise en place.' },
-    { id: 'chanfreineuse', cat: 'preparation', picto: 'chanfreineuse', nom: 'Chanfreineuse portative de tubes', marque: 'Axxair, Protem', parc: 1, valeur: 4000, jour: 60, poids: 15, modeleAConfirmer: true,
-      site: 'https://www.directindustry.com/soc/axxair-8399.html',
-      resume: 'Préparation des bords à souder : chanfrein en V, dressage de face.',
-      plage: ['Tubes acier et inox, de l\'ordre de Ø 20 à 115 mm selon modèle', 'Chanfrein 37,5° (autres angles selon outil)'],
-      caracs: ['Serrage intérieur expansible', 'Moteur électrique 230 V', GENERIQUE], inclus: ['Mandrins de serrage', 'Clés'],
+    { id: 'chanfreineuse', cat: 'preparation', picto: 'chanfreineuse', nom: 'Chanfreineuse de tubes Stinger 76E, Ø 28 à 76 intérieur', marque: 'Stinger', ref: '30012', parc: 1, valeur: 2444, jour: 60, poids: 10,
+      site: 'https://mpplus.fr/chanfreinage/chanfreineuses-manuelles/stinger/',
+      resume: 'Chanfreineuse portative autocentrante : chanfrein et dressage de face avant soudure.',
+      plage: ['Serrage intérieur Ø 28 à 76 mm, tube jusqu\'à Ø 89 mm extérieur', 'Paroi jusqu\'à 15 mm d\'épaisseur', 'Chanfrein 0°, 15°, 30° ou 37° (autres angles sur demande)', 'Tubes acier et inox'],
+      caracs: ['Machine portative autocentrante, serrage intérieur expansible', 'Moteur électrique 230 V, 1 200 W', 'Poids 10 kg'],
+      inclus: ['Mandrins de serrage Ø 28 à 76', 'Outil de chanfrein', 'Clés'],
       conso: [{ nom: 'Plaquette d\'usinage carbure', prix: 25, unite: 'pièce' }, { nom: 'Outil de chanfrein 37,5° (porte-outil)', prix: 95, unite: 'pièce' }] },
 
     /* --- Soudage --- */
