@@ -91,7 +91,7 @@
     { id: 'souder-metal', titre: 'Souder de l\'acier ou de l\'inox', desc: 'Postes TIG, électrode, MIG / MAG, motosoudeuse et orbital, selon le procédé, la matière et l\'épaisseur.', picto: 'tig',
       criteres: ['procede', 'mat', 'ep', 'courant', 'd'], matieres: ['acier', 'inox', 'cuivre', 'alu'], libelles: { d: 'Ø du tube, en orbital (mm)' },
       solutions: [
-        { materiel: 'tig', procede: ['tig'], mat: ['acier', 'inox', 'cuivre'], ep: [0.5, 6], courant: ['oui'], detail: () => 'Soudures fines et propres, courant continu (pas d\'aluminium)' },
+        { materiel: 'tig', procede: ['tig', 'mma'], mat: ['acier', 'inox', 'cuivre'], ep: [0.5, 6], courant: ['oui'], detail: v => (v.procede === 'mma' ? 'Fait aussi l\'électrode enrobée (165 A)' : 'TIG DC pulsé 180 A : soudures fines et propres (pas d\'aluminium)') },
         { materiel: 'mma', procede: ['mma'], mat: ['acier', 'inox'], ep: [1.5, null], courant: ['oui'], detail: v => (v.ep > 4 ? 'Au-delà de 4 mm : chanfrein et plusieurs passes' : 'Électrodes rutiles ou basiques Ø 1,6 à 4') },
         { materiel: 'mig', procede: ['mig'], mat: ['acier', 'inox', 'alu'], ep: [0.8, 10], courant: ['oui'], detail: v => (v.mat === 'alu' ? 'Aluminium : fil alu et argon pur' : 'Fil et gaz selon la matière') },
         { materiel: 'motosoudeuse', procede: ['mma'], courant: ['oui', 'non'], mat: ['acier', 'inox'], ep: [1.5, null], detail: () => 'Groupe thermique : soude sans courant sur le chantier' },

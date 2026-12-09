@@ -121,10 +121,14 @@
       conso: [{ nom: 'Plaquette d\'usinage carbure', prix: 25, unite: 'pièce' }, { nom: 'Outil de chanfrein 37,5° (porte-outil)', prix: 95, unite: 'pièce' }] },
 
     /* --- Soudage --- */
-    { id: 'tig', cat: 'soudage', picto: 'tig', nom: 'Poste de soudure TIG portable', marque: 'GYS, Lincoln, ESAB, Fronius', parc: 1, valeur: 2500, jour: 50, poids: 15, modeleAConfirmer: true, site: 'https://www.gys.fr',
-      resume: 'TIG DC pour inox et acier, avec possibilité MMA.',
-      plage: ['Inox, acier, cuivre (TIG DC)', 'Épaisseurs de 0,5 à environ 6 mm', 'Alimentation 230 V mono'],
-      caracs: ['Courant de soudage jusqu\'à environ 200 A', 'Amorçage HF, pulsé', GENERIQUE], inclus: ['Torche TIG 4 m', 'Câble de masse', 'Détendeur argon'],
+    { id: 'tig', cat: 'soudage', picto: 'tig', nom: 'Poste à souder TIG DC pulsé EWM Picotig 180 puls DC 5P', marque: 'EWM', ref: '090-002070-00502', parc: 1, valeur: 2500, jour: 50, poids: 10,
+      fiche: 'https://www.ewm-sales.com/upload/053-200214-00001_Picotig_180Puls_EN.pdf', site: 'https://www.ewm-sales.com/de/WIG_Schweissgeraete/Picotig_DC/Picotig_180_puls_DC_5P--090-002070-00502.html',
+      resume: 'Poste inverter portable TIG DC pulsé et électrode enrobée, 180 A, pour l\'inox, l\'acier et le cuivre.',
+      plage: ['TIG DC (pulsé) et électrode enrobée (MMA)', 'Inox, acier, cuivre ; épaisseurs de 0,5 à environ 6 mm en TIG', 'Courant de soudage 5 à 180 A', 'Alimentation 230 V mono (110–120 V possible, à puissance réduite)'],
+      caracs: ['Facteur de marche TIG en 230 V (40 °C) : 180 A à 40 %, 170 A à 60 %, 150 A à 100 %', 'Électrode enrobée : 165 A à 35 %',
+        'Tension à vide 97 V', 'Correction du facteur de puissance (PFC) : fonctionne sur groupe électrogène de 5 kVA', 'Prise de torche 5 pôles (« 5P ») : torche à réglage du courant sur la poignée',
+        'Refroidi par gaz, IP23'],
+      inclus: ['Torche TIG 5 pôles', 'Câble de masse', 'Détendeur argon'],
       note: 'Bouteille d\'argon non fournie (disponible à la vente ou en location).',
       conso: [{ nom: 'Électrode tungstène Ø 2,4 mm (WL20)', prix: 4.5, unite: 'pièce' }, { nom: 'Baguette d\'apport inox 316L Ø 2 mm', prix: 32, unite: 'kg' },
         { nom: 'Baguette d\'apport acier ER70S Ø 2 mm', prix: 14, unite: 'kg' }, { nom: 'Buse céramique n° 6', prix: 3.5, unite: 'pièce' },
