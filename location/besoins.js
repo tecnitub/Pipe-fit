@@ -102,10 +102,11 @@
     { id: 'preparer', titre: 'Chanfreiner un tube avant soudure', desc: 'Chanfrein en V et dressage de face.', picto: 'chanfreineuse',
       criteres: ['d', 'mat'], matieres: ['acier', 'inox'],
       solutions: [{ materiel: 'chanfreineuse', d: [20, 115], mat: ['acier', 'inox'] }] },
-    { id: 'fileter', titre: 'Fileter ou cintrer de l\'acier', desc: 'Filetage ¼" à 2", cintrage ⅜" à 2", rainurage jusqu\'à 12".', picto: 'filiere',
+    { id: 'fileter', titre: 'Fileter ou cintrer de l\'acier', desc: 'Filetage ⅛" à 2", cintrage ⅜" à 2", rainurage jusqu\'à 12".', picto: 'filiere',
       criteres: ['d'],
       solutions: [
-        { materiel: 'filiere', d: [13.5, 60.3], detail: () => 'Filetage BSPT ou NPT' },
+        { materiel: 'filiere', d: [13.5, 60.3], detail: () => 'Filetage BSPT ou NPT, au ras des murs' },
+        { materiel: 'fileteuse-300', d: [10.2, 168.3], detail: v => (v.d > 60.3 ? 'Rainurage avec l\'outil monté sur la machine (jusqu\'au DN 150)' : 'Coupe, alésage, filetage et rainurage sur la même machine') },
         { materiel: 'cintreuse', d: [17.2, 60.3], detail: () => 'Cintrage jusqu\'à 90°' },
         { materiel: 'rainureuse', d: [33.7, 323.9], detail: () => 'Pour raccords rainurés' },
       ] },
