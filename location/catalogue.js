@@ -95,7 +95,7 @@
       fiche: 'fiches/axxair-coupe-orbitale.pdf', site: 'https://www.axxair.com',
       resume: 'Coupe orbitale à froid par lame scie tournant autour du tube : coupe d\'équerre sans déformation, prête à souder (inox fine paroi, acier).',
       plage: ['Ouverture avec mors de base : Ø 128 à 228 mm', 'Ouverture avec mors supplémentaires (fournis) : Ø 55 à 155 mm', 'Épaisseur coupée : jusqu\'à 5 mm selon la matière', 'Inox, acier, tubes fine paroi'],
-      caracs: ['Moteur rapide 230 V, 1 200 W, variateur électronique avec compensateur de couple', '6 vitesses de rotation de lame : 95 à 280 tr/min', 'Serrage concentrique multi-contacts, mors en inox : pas de déformation du tube', 'Perpendicularité de coupe < 0,25 mm', 'Joint tournant électrique : rotation continue sans enrouler le câble', 'Moteur double sortie (2 positions de lame) : reprise de coude possible', 'Dimensions (H × L × l) : 548 × 594 × 304 mm'],
+      caracs: ['Moteur rapide 230 V, 1 200 W, variateur électronique avec compensateur de couple', '6 vitesses de rotation de lame : 95 à 280 tr/min', 'Serrage concentrique multi-contacts, mors en inox : pas de déformation du tube', 'Perpendicularité de coupe < 0,25 mm', 'Joint tournant électrique : rotation continue sans enrouler le câble', 'Moteur double sortie (2 positions de lame) : reprise de coude possible', 'Dimensions (H × L × l) : 548 × 594 × 304 mm', 'Option : module de chanfrein Axxair GA122 monté sur le même cercle (kit « Coupe et chanfrein orbital »)'],
       inclus: ['Mors de base et mors supplémentaires', 'Manivelle de rotation', 'Moteur en valise avec son outillage', 'Lame scie montée'],
       conso: [{ nom: 'Lame scie HSS pour coupe orbitale (inox / acier)', prix: 85, unite: 'pièce' },
         { nom: 'Lame scie HSS-Co pour inox épais', prix: 120, unite: 'pièce' },
@@ -106,13 +106,23 @@
       fiche: 'fiches/axxair-coupe-orbitale.pdf', site: 'https://www.axxair.com',
       resume: 'Coupe orbitale à froid par lame scie tournant autour du tube : coupe d\'équerre sans déformation, prête à souder (inox fine paroi, acier).',
       plage: ['Ouverture avec mors de base : Ø 230 à 328 mm', 'Ouverture avec mors supplémentaires (fournis) : Ø 141 à 239 mm', 'Épaisseur coupée : jusqu\'à 5 mm selon la matière', 'Inox, acier, tubes fine paroi'],
-      caracs: ['Moteur rapide 230 V, 1 200 W, variateur électronique avec compensateur de couple', '6 vitesses de rotation de lame : 95 à 280 tr/min', 'Serrage concentrique multi-contacts, mors en inox : pas de déformation du tube', 'Perpendicularité de coupe < 0,25 mm', 'Joint tournant électrique : rotation continue sans enrouler le câble', 'Moteur double sortie (2 positions de lame) : reprise de coude possible', 'Dimensions (H × L × l) : 649 × 644 × 304 mm'],
+      caracs: ['Moteur rapide 230 V, 1 200 W, variateur électronique avec compensateur de couple', '6 vitesses de rotation de lame : 95 à 280 tr/min', 'Serrage concentrique multi-contacts, mors en inox : pas de déformation du tube', 'Perpendicularité de coupe < 0,25 mm', 'Joint tournant électrique : rotation continue sans enrouler le câble', 'Moteur double sortie (2 positions de lame) : reprise de coude possible', 'Dimensions (H × L × l) : 649 × 644 × 304 mm', 'Option : module de chanfrein Axxair GA122 monté sur le même cercle (kit « Coupe et chanfrein orbital »)'],
       inclus: ['Mors de base et mors supplémentaires', 'Manivelle de rotation', 'Moteur en valise avec son outillage', 'Lame scie montée'],
       conso: [{ nom: 'Lame scie HSS pour coupe orbitale (inox / acier)', prix: 85, unite: 'pièce' },
         { nom: 'Lame scie HSS-Co pour inox épais', prix: 120, unite: 'pièce' },
         { nom: 'Graisse pour serrage (cartouche)', prix: 12, unite: 'pièce' }],
       usure: 'Lame rendue émoussée ou cassée : facturée au prix ci-dessous.',
       note: 'Machine de 71 kg : prévoir deux personnes ou un moyen de levage pour la mise en place.' },
+    { id: 'chanfrein-orbital', cat: 'preparation', picto: 'chanfreineuse', nom: 'Module de chanfreinage orbital Axxair GA122 (outil et moteur), avec la coupe orbitale', marque: 'Axxair', ref: 'GA122', parc: 1, valeur: 5000, jour: 70, poids: null,
+      seulementAvec: ['coupe-orbitale-222', 'coupe-orbitale-322'],
+      fiche: 'https://www.emtek-italy.com/cat/071_Axxair_GA_122-172-222-322_v.2.4_en-compressed.pdf', site: 'https://www.axxair.com/products/orbital-beveling-machines/ga122-orbital-beveling-machine/',
+      resume: 'Outil de chanfrein et moteur Axxair GA122, montés sur le cercle de votre machine de coupe orbitale Axxair : coupe puis chanfrein sans démonter le tube.',
+      plage: ['Se loue uniquement avec une machine de coupe orbitale Axxair 222 ou 322, aux mêmes dates : le cercle de serrage est celui de la coupe', 'Diamètres : ceux du cercle loué (222 : Ø 55 à 228 ; 322 : Ø 141 à 328)', 'Chanfrein jusqu\'à 8 mm', 'Tubes acier et inox'],
+      caracs: ['Moteur 230 V, 1 550 W, tête de fraisage 2 050 à 7 300 tr/min', 'Plaquettes carbure à vis', 'Chanfrein en V et dressage de face'],
+      inclus: ['Moteur de chanfreinage', 'Tête de fraisage avec plaquettes carbure', 'Clés de montage'],
+      note: 'Le cercle (bâti et mors de serrage) n\'est pas fourni : il fait partie de la location de la machine de coupe orbitale.',
+      conso: [{ nom: 'Plaquette carbure de chanfrein (jeu)', prix: 0, unite: 'sur devis' }],
+      usure: 'Plaquettes cassées : facturées sur devis.' },
     { id: 'chanfreineuse', photo: 'photos/chanfreineuse.jpg', photoAgence: true, cat: 'preparation', picto: 'chanfreineuse', nom: 'Chanfreineuse de tubes Stinger 76E, Ø 28 à 76 intérieur', marque: 'Stinger', ref: '30012', parc: 1, valeur: 2444, jour: 60, poids: 10,
       fiche: 'https://www.trick-tools.com/common/documentation/stinger76e_manual.pdf', site: 'https://mpplus.fr/chanfreinage/chanfreineuses-manuelles/stinger/',
       resume: 'Chanfreineuse portative autocentrante : chanfrein et dressage de face avant soudure.',
@@ -497,6 +507,13 @@
       return { materiel: m.id, nom: m.nom, qte, debut: l.debut, fin: l.fin, jours: p.jours, formule: p.formule,
         unitaire: p.montant, montant: arrondi(p.montant * qte), caution: m.caution * qte };
     });
+    // Accessoire monté sur une autre machine (module de chanfrein sur le cercle de la coupe orbitale) : loué avec elle, dans sa période
+    for (const l of out) {
+      const m = materiel(l.materiel);
+      if (m.seulementAvec && !out.some(o => m.seulementAvec.includes(o.materiel) && o.debut <= l.debut && o.fin >= l.fin)) {
+        throw new Error(`${m.nom} : se loue avec ${m.seulementAvec.map(id => materiel(id).nom.split(',')[0]).join(' ou ')}, aux mêmes dates`);
+      }
+    }
     const location = arrondi(out.reduce((s, l) => s + l.montant, 0));
     const liv = LIVRAISONS.find(z => z.id === options.livraison) || LIVRAISONS[0];
     const obligatoire = out.map(l => materiel(l.materiel)).find(m => m.livraisonObligatoire);

@@ -49,9 +49,9 @@ test('réservation : prix recalculé, dernière unité protégée, suivi et annu
   assert.strictEqual((await json('/api/reservations', { ...corps, lignes: [{ materiel: 'rainureuse', qte: 1, debut: fin, fin }] })).status, 201);
 });
 
-test('catalogue : 55 matériels (fichier + coupe orbitale Axxair + fileteuse RIDGID + chanfreineuse 120E), chaufferies livrées obligatoirement', () => {
-  assert.strictEqual(C.MATERIELS.length, 55);
-  assert.strictEqual(C.MATERIELS.reduce((s, m) => s + m.parc, 0), 67);
+test('catalogue : 56 matériels (fichier + coupe orbitale Axxair + fileteuse RIDGID + chanfreineuse 120E + module de chanfrein GA122), chaufferies livrées obligatoirement', () => {
+  assert.strictEqual(C.MATERIELS.length, 56);
+  assert.strictEqual(C.MATERIELS.reduce((s, m) => s + m.parc, 0), 68);
   const l = lundi();
   assert.throws(() => C.totaliser([{ materiel: 'chaufferie-50', qte: 1, debut: l, fin: l }], { livraison: 'agence' }), /livraison/);
   assert.ok(C.totaliser([{ materiel: 'chaufferie-50', qte: 1, debut: l, fin: l }], { livraison: 'z1' }).porteEngin > 0);
@@ -101,6 +101,16 @@ test('trouver par besoin : diamètre et matière', () => {
   assert.ok(!B.materielsPour(219.1, 'inox').has('cento'));
   for (const k of B.KITS) for (const l of k.lignes) assert.ok(C.materiel(l.materiel), `${k.id} : ${l.materiel}`);
   for (const b of B.BESOINS) for (const s of b.solutions) assert.ok(C.materiel(s.materiel), `${b.id} : ${s.materiel}`);
+});
+
+test('module de chanfrein orbital : uniquement avec la coupe orbitale, dans sa période', () => {
+  const j = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const mod = { materiel: 'chanfrein-orbital', qte: 1, debut: j(3), fin: j(5) };
+  const A = { admin: true };
+  assert.throws(() => C.totaliser([mod], {}, A), /coupe orbitale/);
+  assert.throws(() => C.totaliser([mod, { materiel: 'coupe-orbitale-222', qte: 1, debut: j(4), fin: j(5) }], {}, A), /mêmes dates/);
+  assert.ok(C.totaliser([mod, { materiel: 'coupe-orbitale-322', qte: 1, debut: j(3), fin: j(6) }], {}, A).ht > 0);
+  assert.deepStrictEqual(B.kit('coupe-chanfrein-dn200').lignes.map(l => l.materiel), ['coupe-orbitale-222', 'chanfrein-orbital']);
 });
 
 test('trouver par besoin : critères propres à chaque travail', () => {

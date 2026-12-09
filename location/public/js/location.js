@@ -685,7 +685,7 @@
       <h2>Plage d'utilisation</h2>
       <ul class="liste-caracs">${m.plage.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
       <h2>Caractéristiques</h2>
-      <ul class="liste-caracs">${m.caracs.filter(c => !c.startsWith('Caractéristiques types')).map(c => `<li>${esc(c)}</li>`).join('')}<li>Poids : ${poidsTexte(m.poids)}</li>${m.ref ? `<li>Référence fabricant : ${esc(m.ref)}</li>` : ''}</ul>
+      <ul class="liste-caracs">${m.caracs.filter(c => !c.startsWith('Caractéristiques types')).map(c => `<li>${esc(c)}</li>`).join('')}${m.poids ? `<li>Poids : ${poidsTexte(m.poids)}</li>` : ''}${m.ref ? `<li>Référence fabricant : ${esc(m.ref)}</li>` : ''}</ul>
       <h2>Fourni avec</h2>
       <ul class="liste-caracs">${m.inclus.length ? m.inclus.map(c => `<li>${esc(c)}</li>`).join('') : '<li>Matériel seul</li>'}</ul>
       ${lies.length ? `<h2>Accessoires à louer avec</h2><ul class="liste-caracs">${lies.map(x => `<li><a href="/location/${x.id}">${esc(x.nom)}</a> — ${euros(x.jour)} HT / jour</li>`).join('')}</ul>` : ''}

@@ -104,8 +104,9 @@
       solutions: [
         { materiel: 'chanfreineuse', d: [32, 89], mat: ['acier', 'inox'], detail: () => 'Serrage intérieur Ø 28 à 76 mm, paroi jusqu\'à 15 mm' },
         { materiel: 'chanfreineuse-120', d: [42.4, 126], mat: ['acier', 'inox'], detail: () => 'Serrage intérieur Ø 40 à 120 mm' },
+        { materiel: 'chanfrein-orbital', d: [55, 328], mat: ['acier', 'inox'], detail: () => 'Monté sur le cercle de la coupe orbitale Axxair : à louer avec elle (kit coupe et chanfrein)' },
       ],
-      sinon: () => 'Diamètre hors de la plage de nos chanfreineuses (intérieur Ø 28 à 120 mm) : appelez l\'agence.' },
+      sinon: () => 'Diamètre hors de la plage de nos chanfreineuses : appelez l\'agence.' },
     { id: 'fileter', titre: 'Fileter ou cintrer de l\'acier', desc: 'Filetage ⅛" à 2", cintrage ⅜" à 2", rainurage jusqu\'à 12".', picto: 'filiere',
       criteres: ['d'],
       solutions: [
@@ -179,6 +180,10 @@
       desc: 'La sertisseuse à batterie et les pinces profil TH de 16 à 63.', lignes: ['sertisseuse', 'pinces-th'] },
     { id: 'inox-dn200', nom: 'Tuyauterie inox ou acier jusqu\'à DN 200', besoin: 'couper',
       desc: 'Coupe orbitale Axxair 222 (Ø 55 à 228) et poste TIG : coupe d\'équerre sans déformation puis soudure.', lignes: ['coupe-orbitale-222', 'tig'] },
+    { id: 'coupe-chanfrein-dn200', nom: 'Coupe et chanfrein orbital jusqu\'à DN 200', besoin: 'preparer',
+      desc: 'Coupe orbitale Axxair 222 et module de chanfrein GA122 monté sur le même cercle : coupe d\'équerre puis chanfrein sans desserrer le tube.', lignes: ['coupe-orbitale-222', 'chanfrein-orbital'] },
+    { id: 'coupe-chanfrein-dn300', nom: 'Coupe et chanfrein orbital jusqu\'à DN 300', besoin: 'preparer',
+      desc: 'Coupe orbitale Axxair 322 et module de chanfrein GA122 monté sur le même cercle, pour les tubes jusqu\'au DN 300.', lignes: ['coupe-orbitale-322', 'chanfrein-orbital'] },
     { id: 'inox-dn300', nom: 'Tuyauterie inox ou acier jusqu\'à DN 300', besoin: 'couper',
       desc: 'Coupe orbitale Axxair 322 (Ø 141 à 328), poste TIG et palan pour manipuler les tubes.', lignes: ['coupe-orbitale-322', 'tig', 'palan'] },
     { id: 'acier-filete', nom: 'Tuyauterie acier fileté jusqu\'à 2"', besoin: 'fileter',
