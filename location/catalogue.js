@@ -207,7 +207,7 @@
       caracs: ['Manomètre à glycérine, graduation 1 bar', 'Raccordement ½"', 'Structure et poignée en ABS, résistante aux chocs et à la corrosion'],
       inclus: ['Flexible de raccordement ½"'], note: 'Sans enregistrement : pour un PV avec courbe, louez aussi l\'enregistreur de pression.',
       conso: [{ nom: 'Raccord d\'adaptation ½" (¾", 1")', prix: 6, unite: 'pièce' }, { nom: 'Bouchons d\'épreuve ½" à 2" (jeu), location', prix: 4, unite: 'jour' }] },
-    { id: 'enregistreur-pression', photo: 'photos/enregistreur-pression.jpg', photoNote: 'kit 1 manomètre représenté', cat: 'essais', picto: 'enregistreur', nom: 'Manomètre numérique enregistreur Bluetooth RS PRO (kit WLB-DPG)', marque: 'RS PRO', ref: 'code RS 854-196', parc: 2, valeur: 1200, jour: 30, poids: 3,
+    { id: 'enregistreur-pression', photo: 'photos/enregistreur-pression.jpg', photoNote: 'kit à 2 manomètres représenté', cat: 'essais', picto: 'enregistreur', nom: 'Manomètre numérique enregistreur Bluetooth RS PRO (kit WLB-DPG)', marque: 'RS PRO', ref: 'code RS 854-196', parc: 2, valeur: 1200, jour: 30, poids: 3,
       fiche: 'fiches/rs-pro-manometre-numerique-fr.pdf', site: 'https://fr.rs-online.com',
       resume: 'Manomètre numérique de précision pour l\'épreuve : courbe de pression enregistrée sur smartphone pour le PV.',
       plage: ['Gamme du manomètre du kit 854-196 : à confirmer à la réservation (−1…16 bar à 0…1 000 bar selon modèle RS PRO)', 'Résolution 10 mbar sur la gamme 0…60 bar', 'Prises de pression Minimess® 1620 : branchement sous pression, sans fuite, jusqu\'à 630 bar'],
