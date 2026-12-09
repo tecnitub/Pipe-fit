@@ -49,9 +49,9 @@ test('réservation : prix recalculé, dernière unité protégée, suivi et annu
   assert.strictEqual((await json('/api/reservations', { ...corps, lignes: [{ materiel: 'rainureuse', qte: 1, debut: fin, fin }] })).status, 201);
 });
 
-test('catalogue : 54 matériels (fichier + coupe orbitale Axxair + fileteuse RIDGID), chaufferies livrées obligatoirement', () => {
-  assert.strictEqual(C.MATERIELS.length, 54);
-  assert.strictEqual(C.MATERIELS.reduce((s, m) => s + m.parc, 0), 66);
+test('catalogue : 55 matériels (fichier + coupe orbitale Axxair + fileteuse RIDGID + chanfreineuse 120E), chaufferies livrées obligatoirement', () => {
+  assert.strictEqual(C.MATERIELS.length, 55);
+  assert.strictEqual(C.MATERIELS.reduce((s, m) => s + m.parc, 0), 67);
   const l = lundi();
   assert.throws(() => C.totaliser([{ materiel: 'chaufferie-50', qte: 1, debut: l, fin: l }], { livraison: 'agence' }), /livraison/);
   assert.ok(C.totaliser([{ materiel: 'chaufferie-50', qte: 1, debut: l, fin: l }], { livraison: 'z1' }).porteEngin > 0);

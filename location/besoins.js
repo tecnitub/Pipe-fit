@@ -101,8 +101,11 @@
       sinon: () => 'Épaisseur, matière ou procédé hors de notre parc : appelez l\'agence, nous vous orientons.' },
     { id: 'preparer', titre: 'Chanfreiner un tube avant soudure', desc: 'Chanfrein en V et dressage de face.', picto: 'chanfreineuse',
       criteres: ['d', 'mat'], matieres: ['acier', 'inox'],
-      solutions: [{ materiel: 'chanfreineuse', d: [32, 89], mat: ['acier', 'inox'], detail: () => 'Serrage intérieur Ø 28 à 76 mm, paroi jusqu\'à 15 mm' }],
-      sinon: () => 'Diamètre hors de la plage de notre chanfreineuse (intérieur Ø 28 à 76 mm) : appelez l\'agence.' },
+      solutions: [
+        { materiel: 'chanfreineuse', d: [32, 89], mat: ['acier', 'inox'], detail: () => 'Serrage intérieur Ø 28 à 76 mm, paroi jusqu\'à 15 mm' },
+        { materiel: 'chanfreineuse-120', d: [42.4, 126], mat: ['acier', 'inox'], detail: () => 'Serrage intérieur Ø 40 à 120 mm' },
+      ],
+      sinon: () => 'Diamètre hors de la plage de nos chanfreineuses (intérieur Ø 28 à 120 mm) : appelez l\'agence.' },
     { id: 'fileter', titre: 'Fileter ou cintrer de l\'acier', desc: 'Filetage ⅛" à 2", cintrage ⅜" à 2", rainurage jusqu\'à 12".', picto: 'filiere',
       criteres: ['d'],
       solutions: [

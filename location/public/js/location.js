@@ -163,7 +163,7 @@
   const galerie = m => m.galerie && m.galerie.length ? `<section class="galerie-bloc"><h2>Photos du fabricant</h2>
       <div class="galerie">${m.galerie.map(g => `<figure><a href="${esc(g.src)}" target="_blank" rel="noopener"><img src="${esc(g.src)}" alt="${esc(g.legende)}"></a><figcaption>${esc(g.legende)}</figcaption></figure>`).join('')}</div>
       <p class="credit-photo">Photos : ${esc(m.marque)}, extraites de la documentation du fabricant.</p></section>` : '';
-  const creditPhoto = m => m.photo ? `<p class="credit-photo">Photo : ${esc(m.marque)}${m.photoNote ? ` (${esc(m.photoNote)})` : ''}, extraite de la fiche technique du fabricant.</p>` : '';
+  const creditPhoto = m => m.photo ? `<p class="credit-photo">${m.photoAgence ? 'Photo : matériel du parc Tecniloc.' : `Photo : ${esc(m.marque)}${m.photoNote ? ` (${esc(m.photoNote)})` : ''}, extraite de la fiche technique du fabricant.`}</p>` : '';
 
   /* ---------- Accueil ---------- */
   function carteMateriel(m, d) {
