@@ -116,7 +116,7 @@
       criteres: ['p', 'fluide'],
       solutions: [
         { materiel: 'pompe-epreuve', principal: true, p: [0, 40], fluide: ['eau', 'glycol'], detail: () => 'Pompe électrique 6 L/min, manomètre gradué au bar' },
-        { materiel: 'enregistreur-pression', p: [0, 60], detail: v => (v.fluide === 'air' ? 'Enregistre la pression ; source d\'air ou d\'azote à votre charge' : 'Courbe de l\'épreuve pour le PV, sur plusieurs jours') },
+        { materiel: 'enregistreur-pression', p: [0, 60], detail: v => (v.fluide === 'air' ? 'Enregistre la pression ; source d\'air ou d\'azote à votre charge' : 'Courbe de l\'épreuve enregistrée sur smartphone par Bluetooth, pour le PV') },
       ],
       conseil: 'Pression d\'épreuve : celle du CCTP ou de la norme du réseau (souvent 1,5 fois la pression de service).',
       sinon: v => (v.fluide === 'air' ? 'Essai pneumatique à l\'air ou à l\'azote : notre pompe d\'épreuve ne fonctionne qu\'à l\'eau. Appelez l\'agence.'
@@ -181,7 +181,7 @@
     { id: 'vanne-sans-vidange', nom: 'Remplacement de vanne sans vidange', besoin: 'geler',
       desc: 'Congélation du tube jusqu\'à 2" (Ø 60) : bouchon de glace en quelques minutes pour changer une vanne sans vider l\'installation.', lignes: ['frigo'] },
     { id: 'epreuve-pv', nom: 'Épreuve hydraulique avec PV', besoin: 'eprouver',
-      desc: 'Pompe d\'épreuve 40 bar et enregistreur : la courbe de pression sert de preuve dans le PV d\'essai.', lignes: ['pompe-epreuve', 'enregistreur-pression'] },
+      desc: 'Pompe d\'épreuve 40 bar et manomètre numérique enregistreur : la courbe de pression sert de preuve dans le PV d\'essai.', lignes: ['pompe-epreuve', 'enregistreur-pression'] },
     { id: 'aeraulique-re2020', nom: 'Mesures de ventilation RE2020', besoin: 'mesurer-air',
       desc: 'Valise aéraulique et cônes de débit Kimo pour mesurer bouche par bouche.', lignes: ['valise-aeraulique', 'cones'] },
     { id: 'froid-intervention', nom: 'Intervention frigorifique', besoin: 'froid',
