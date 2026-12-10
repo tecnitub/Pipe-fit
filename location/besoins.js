@@ -160,6 +160,7 @@
         { materiel: 'roller', mouvement: ['deplacer'], detail: () => 'Capacité selon modèle, à confirmer avec l\'agence' },
         { materiel: 'monte-escalier', charge: [0, 330], mouvement: ['escalier'] },
         { materiel: 'monte-materiaux', charge: [0, 200], mouvement: ['etage'] },
+        { materiel: 'leve-charge', charge: [0, 180], mouvement: ['plafond'], detail: () => 'Hauteur de levée de l\'ordre de 3 m, transportable en utilitaire' },
         { materiel: 'leve-gaine', charge: [0, 300], mouvement: ['plafond'], detail: () => 'Hauteur de levée de 5 à 7 m environ' },
       ],
       sinon: () => 'Charge trop lourde pour ce mouvement avec notre parc : appelez l\'agence, nous étudions la manutention avec vous.' },
