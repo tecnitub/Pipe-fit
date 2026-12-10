@@ -437,6 +437,12 @@
       plage: ['2 000 kg flèche rentrée (position 1)', '1 500 kg en position 2, 1 000 kg en position 3, 500 kg en position 4', 'Hauteur sous crochet de 1 125 mm (flèche basse) à 2 155 mm (flèche haute)'],
       caracs: ['Levage rapide par pompe hydraulique double effet, piston chromé', 'Flèche télescopique inclinable, de 835 à 1 375 mm (pas de 180 mm)', 'Crochet acier à linguet de sécurité, 6 maillons de chaîne', '6 roulettes pivotantes', 'Repliable pour le transport et le rangement', 'Encombrement : longueur 1 477 mm, largeur 995 mm, hauteur 1 425 mm', 'Poids 80 kg'],
       inclus: ['Levier de pompage', 'Crochet et chaîne'], caces: VGP, conso: [] },
+    { id: 'grue-750', cat: 'manutention', picto: 'grue', nom: 'Grue d\'atelier pliable à contrepoids i-Lift SCH075, 750 kg, levée 2 750 mm', marque: 'i-Lift Equipment', ref: 'SCH075', parc: 1, valeur: 875, jour: 20, poids: null,
+      site: 'https://www.directindustry.com/prod/i-lift-equipment-ltd/product-114879-2836206.html',
+      resume: 'Grue à contrepoids arrière, sans pieds avant : elle s\'approche au plus près d\'une chaudière, d\'un établi ou d\'un véhicule pour lever pompes, moteurs et échangeurs.',
+      plage: ['750 kg flèche rentrée (portée 925 mm)', '500 kg flèche sortie (portée 1 210 mm)', 'Hauteur de levée maximale 2 750 mm, flèche sortie'],
+      caracs: ['Contrepoids arrière : les pieds avant ne gênent pas la zone de travail', 'Flèche télescopique réglable', 'Pompe hydraulique manuelle', 'Pliable pour le transport et le rangement'],
+      inclus: ['Contrepoids'], caces: VGP, conso: [] },
     { id: 'roller', photo: 'photos/roller.jpg',
       galerie: [
         { src: 'photos/roller-dessus.jpg', legende: 'Vue de dessus : giration Ø 1 325 mm' },
