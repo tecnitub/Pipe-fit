@@ -331,7 +331,7 @@
       plage: ['Chaudières gaz et fioul', 'Mesure O₂, CO, calcul CO₂, excès d\'air, rendement', 'Tirage et température de fumées'],
       caracs: ['Impression ou export du ticket de mesure', GENERIQUE], inclus: ['Canne de prélèvement', 'Pot de condensats', 'Mallette'],
       conso: [{ nom: 'Filtres de canne (lot de 10)', prix: 12, unite: 'lot' }, { nom: 'Papier imprimante (rouleaux)', prix: 3, unite: 'rouleau' }] },
-    { id: 'multigaz', cat: 'mesure', picto: 'mesure', nom: 'Détecteur multigaz portable MSA ALTAIR 4X', marque: 'MSA', ref: 'ALTAIR 4X', parc: 1, valeur: 1250, jour: 25, poids: null,
+    { id: 'multigaz', cat: 'mesure', picto: 'mesure', nom: 'Détecteur 4 gaz portable MSA ALTAIR 4X (LIE, O₂, CO, H₂S)', marque: 'MSA', ref: 'ALTAIR 4X', parc: 1, valeur: 1250, jour: 25, poids: null,
       site: 'https://fr.msasafety.com',
       resume: 'Détecteur 4 gaz porté sur soi : sécurise les interventions en chaufferie, en local technique, en vide sanitaire ou en espace confiné.',
       plage: ['4 gaz : gaz combustibles (LIE), oxygène (O₂), monoxyde de carbone (CO), hydrogène sulfuré (H₂S)'],
