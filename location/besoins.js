@@ -99,9 +99,10 @@
         { materiel: 'positionneur', procede: ['tig', 'mma', 'mig'], mat: ['acier', 'inox', 'cuivre', 'alu'], courant: ['oui'], detail: () => 'En complément, pour souder les pièces à plat en atelier' },
       ],
       sinon: () => 'Épaisseur, matière ou procédé hors de notre parc : appelez l\'agence, nous vous orientons.' },
-    { id: 'preparer', titre: 'Chanfreiner un tube avant soudure', desc: 'Chanfrein en V et dressage de face.', picto: 'chanfreineuse',
+    { id: 'preparer', titre: 'Chanfreiner un tube avant soudure', desc: 'Chanfrein en V et dressage de face, du Ø 12,7 au DN 300.', picto: 'chanfreineuse',
       criteres: ['d', 'mat'], matieres: ['acier', 'inox'],
       solutions: [
+        { materiel: 'dresseuse-se65', d: [12.7, 63.5], mat: ['inox', 'acier'], detail: () => 'Dressage d\'équerre avant soudure TIG ou orbitale, serrage extérieur par mors' },
         { materiel: 'chanfreineuse', d: [32, 89], mat: ['acier', 'inox'], detail: () => 'Serrage intérieur Ø 28 à 76 mm, paroi jusqu\'à 15 mm' },
         { materiel: 'chanfreineuse-120', d: [42.4, 126], mat: ['acier', 'inox'], detail: () => 'Serrage intérieur Ø 40 à 120 mm' },
         { materiel: 'chanfrein-orbital', d: [55, 328], mat: ['acier', 'inox'], detail: () => 'Monté sur le cercle de la coupe orbitale Axxair : à louer avec elle (kit coupe et chanfrein)' },
