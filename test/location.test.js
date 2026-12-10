@@ -49,9 +49,9 @@ test('réservation : prix recalculé, dernière unité protégée, suivi et annu
   assert.strictEqual((await json('/api/reservations', { ...corps, lignes: [{ materiel: 'rainureuse', qte: 1, debut: fin, fin }] })).status, 201);
 });
 
-test('catalogue : 57 matériels (fichier + coupe orbitale Axxair + fileteuse RIDGID + chanfreineuse 120E + module de chanfrein GA122 + patin à timon LEVAC + lève-charge KSF BD 1 + grue à porte-à-faux SCH075 + multigaz ALTAIR 4X + dresseuse Protem SE65), chaufferies livrées obligatoirement', () => {
-  assert.strictEqual(C.MATERIELS.length, 61);
-  assert.strictEqual(C.MATERIELS.reduce((s, m) => s + m.parc, 0), 74);
+test('catalogue : 57 matériels (fichier + coupe orbitale Axxair + fileteuse RIDGID + chanfreineuse 120E + module de chanfrein GA122 + patin à timon LEVAC + lève-charge KSF BD 1 + grue à porte-à-faux SCH075 + multigaz ALTAIR 4X + dresseuse Protem SE65 + affûteuse ESG Plus), chaufferies livrées obligatoirement', () => {
+  assert.strictEqual(C.MATERIELS.length, 62);
+  assert.strictEqual(C.MATERIELS.reduce((s, m) => s + m.parc, 0), 75);
   const l = lundi();
   assert.throws(() => C.totaliser([{ materiel: 'chaufferie-50', qte: 1, debut: l, fin: l }], { livraison: 'agence' }), /livraison/);
   assert.ok(C.totaliser([{ materiel: 'chaufferie-50', qte: 1, debut: l, fin: l }], { livraison: 'z1' }).porteEngin > 0);
@@ -123,7 +123,7 @@ test('trouver par besoin : critères propres à chaque travail', () => {
   assert.ok(/eau/.test(B.trouver('eprouver', { fluide: 'air' }).sinon));
   assert.ok(!B.trouver('eprouver', { p: 10, fluide: 'eau' }).sinon);
   assert.deepStrictEqual(B.besoin('souder-metal').criteres.slice(0, 3), ['procede', 'mat', 'ep']);
-  assert.deepStrictEqual(ids('souder-metal', { procede: 'tig', mat: 'inox', ep: '2' }), ['tig', 'positionneur']);
+  assert.deepStrictEqual(ids('souder-metal', { procede: 'tig', mat: 'inox', ep: '2' }), ['tig', 'affuteuse', 'positionneur']);
   assert.deepStrictEqual(ids('souder-metal', { procede: 'tig', ep: 8 }), ['positionneur']);
   assert.deepStrictEqual(ids('souder-metal', { mat: 'alu' }), ['mig', 'positionneur']);
   assert.deepStrictEqual(ids('souder-metal', { courant: 'non' }), ['motosoudeuse']);

@@ -96,6 +96,7 @@
         { materiel: 'mig', procede: ['mig'], mat: ['acier', 'inox', 'alu'], ep: [0.8, 10], courant: ['oui'], detail: v => (v.mat === 'alu' ? 'Aluminium : fil alu et argon pur' : 'Fil et gaz selon la matière') },
         { materiel: 'motosoudeuse', procede: ['mma'], courant: ['oui', 'non'], mat: ['acier', 'inox'], ep: [1.5, null], detail: () => 'Groupe thermique : soude sans courant sur le chantier' },
         { materiel: 'orbital', procede: ['orbital'], d: [6, 76], mat: ['inox'], ep: [0.5, 3], courant: ['oui'], detail: () => 'Bout à bout sans métal d\'apport, soudures répétables sur inox fine paroi' },
+        { materiel: 'affuteuse', procede: ['tig', 'orbital'], mat: ['acier', 'inox', 'cuivre'], ep: [0.5, 6], d: [6, 76], courant: ['oui'], detail: () => 'En complément du TIG ou de l\'orbital : pointe d\'électrode régulière, Ø 1 à 4 mm' },
         { materiel: 'positionneur', procede: ['tig', 'mma', 'mig'], mat: ['acier', 'inox', 'cuivre', 'alu'], courant: ['oui'], detail: () => 'En complément, pour souder les pièces à plat en atelier' },
       ],
       sinon: () => 'Épaisseur, matière ou procédé hors de notre parc : appelez l\'agence, nous vous orientons.' },
