@@ -384,7 +384,7 @@
         { src: 'photos/leve-charge-poutre.jpg', legende: 'Pose d\'une poutre bois en hauteur' },
         { src: 'photos/leve-charge-store.jpg', legende: 'Pose d\'un store en façade' },
       ],
-      fiche: 'fiches/kemtech-ksf-bd1.pdf',
+      fiche: 'fiches/kemtech-ksf-bd1-fr.pdf',
       cat: 'manutention', picto: 'leve-gaine', nom: 'Lève-charge portable manuel multi-usage KSF BD 1, 180 kg', marque: 'KeM.Tech KSF', ref: 'KTBD1 (BD 1)', parc: 1, valeur: 1505, jour: 35, poids: 60,
       site: 'https://www.kemtech-ksf.com/english/portable-lifter-manual/180-kg-3-or-4-m/',
       resume: 'Lève-charge à treuil manuel, compact et transportable en utilitaire : monter et tenir en place un radiateur, un ballon, une gaine ou une unité intérieure.',
