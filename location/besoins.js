@@ -150,7 +150,7 @@
       solutions: [
         { materiel: 'palan', charge: [0, 1000], mouvement: ['lever'], detail: () => 'À accrocher à un point d\'ancrage ou au portique' },
         { materiel: 'portique', charge: [0, 1000], mouvement: ['lever'], detail: () => 'Avec un palan, là où il n\'y a pas de point d\'ancrage' },
-        { materiel: 'grue-atelier', charge: [0, 1000], mouvement: ['lever'], detail: () => '1 000 kg flèche rentrée, moins flèche sortie' },
+        { materiel: 'grue-atelier', charge: [0, 2000], mouvement: ['lever'], detail: () => '2 000 kg flèche rentrée, 500 kg flèche sortie au maximum' },
         { materiel: 'tire-fort', charge: [0, 1600], mouvement: ['lever', 'tirer'] },
         { materiel: 'palonnier', charge: [0, 1000], mouvement: ['lever'], detail: () => 'Accessoire du palan ou de la grue pour les tubes' },
         { materiel: 'cric', charge: [0, 5000], mouvement: ['lever'], detail: () => 'Cric à griffe : soulève au ras du sol pour caler la charge et glisser les rouleurs' },
