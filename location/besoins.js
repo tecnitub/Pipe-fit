@@ -157,7 +157,7 @@
         { materiel: 'gerbeur', charge: [0, 1000], mouvement: ['lever', 'deplacer'], detail: () => 'Charges sur palette, CACES R485 demandé' },
         { materiel: 'rouleurs', charge: [0, 8000], mouvement: ['deplacer'], detail: () => '4 patins de 2 t sous la charge, à poser au cric à griffe' },
         { materiel: 'patin-timon', charge: [0, 4000], mouvement: ['deplacer'], detail: () => 'Patin directeur à timon : avec les patins fixes, pour orienter la charge' },
-        { materiel: 'roller', mouvement: ['deplacer'], detail: () => 'Capacité selon modèle, à confirmer avec l\'agence' },
+        { materiel: 'roller', charge: [0, 30000], mouvement: ['deplacer'], detail: () => 'Chariot motorisé radiocommandé : 15 t portées, jusqu\'à 30 t avec patins fixes' },
         { materiel: 'monte-escalier', charge: [0, 300], mouvement: ['escalier'] },
         { materiel: 'monte-materiaux', charge: [0, 200], mouvement: ['etage'] },
         { materiel: 'leve-charge', charge: [0, 180], mouvement: ['plafond'], detail: () => 'Hauteur de levée de l\'ordre de 3 m, transportable en utilitaire' },
