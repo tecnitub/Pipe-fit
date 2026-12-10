@@ -934,7 +934,7 @@
       <p><strong>Week-end</strong> : retrait le vendredi après 16 h (ou le samedi matin), retour le lundi avant 9 h. Le forfait s'applique automatiquement quand vos dates vont du vendredi ou samedi au dimanche ou lundi.</p>
       <p><strong>Semaine</strong> : 7 jours consécutifs. Au-delà, chaque semaine complète est au tarif semaine et les jours restants au tarif jour, sans jamais dépasser le prix d'une semaine. Dès 4 semaines, −${C.REMISE_LONGUE.taux * 100} % sur l'ensemble.</p>
       <h2>Livraison sur chantier</h2>
-      <p>${C.LIVRAISONS.filter(z => z.prix).map(z => `${esc(z.nom)} : ${euros(z.prix)} HT`).join(' ; ')}, aller et retour compris. Supplément porte-engin pour les engins lourds (portique, gerbeur, chaufferies…) : ${euros(C.PORTE_ENGIN)} HT.</p>
+      <p>${C.LIVRAISONS.filter(z => z.prix).map(z => `${esc(z.nom)} : ${euros(z.prix)} HT`).join(' ; ')}, aller et retour compris. Supplément porte-engin pour les engins lourds (gerbeur, chaufferies…) : ${euros(C.PORTE_ENGIN)} HT.</p>
       <h2>Caution et assurance</h2>
       <p>Une caution est demandée au retrait (empreinte bancaire ou chèque) ; elle n'est pas encaissée et vous est rendue au retour du matériel en bon état. Avec la <strong>garantie casse-vol</strong> (${C.ASSURANCE * 100} % du montant de la location), votre franchise en cas de casse ou de vol est limitée à 10 % de la valeur à neuf. Sans elle, apportez l'attestation de votre assurance.</p>
       <h2>Au retrait</h2>

@@ -215,7 +215,7 @@
       contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Secteurs desservis', U.zones], [s.court, '']])}
         <h1>Location de matériel ${esc(s.a)}</h1><p class="chapeau">${esc(s.nom.charAt(0).toUpperCase() + s.nom.slice(1))}, ${esc(s.distance)}.</p>
         <p>${esc(s.intro)}</p>${ul(s.atouts.map(esc))}
-        <h2>Livraison sur chantier</h2><p>${esc(z.nom)} : <strong>${euros(z.prix)} HT</strong>, aller et retour compris. Supplément porte-engin pour les engins lourds (portique, gerbeur, chaufferies) : ${euros(C.PORTE_ENGIN)} HT. Retrait à l'agence de Davézieux sans frais.</p>
+        <h2>Livraison sur chantier</h2><p>${esc(z.nom)} : <strong>${euros(z.prix)} HT</strong>, aller et retour compris. Supplément porte-engin pour les engins lourds (gerbeur, chaufferies) : ${euros(C.PORTE_ENGIN)} HT. Retrait à l'agence de Davézieux sans frais.</p>
         <h2>Communes desservies</h2><p class="communes">${s.communes.map(esc).join(' · ')}, et les communes voisines.</p>
         <h2>Matériel souvent loué ${esc(s.a)}</h2><div class="cartes">${ms.map(carte).join('')}</div>
         <h2>Chauffage en panne ?</h2><p><a href="${U.urgence}">Chaufferie mobile de secours de 50 à 1 000 kW</a>, livrée et mise en service par nos techniciens.</p>
