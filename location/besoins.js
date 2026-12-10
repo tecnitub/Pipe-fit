@@ -151,7 +151,7 @@
         { materiel: 'palan', charge: [0, 1000], mouvement: ['lever'], detail: () => 'À accrocher à un point d\'ancrage ou au portique' },
         { materiel: 'portique', charge: [0, 1000], mouvement: ['lever'], detail: () => 'Avec un palan, là où il n\'y a pas de point d\'ancrage' },
         { materiel: 'grue-atelier', charge: [0, 2000], mouvement: ['lever'], detail: () => '2 000 kg flèche rentrée, 500 kg flèche sortie au maximum' },
-        { materiel: 'grue-750', charge: [0, 750], mouvement: ['lever'], detail: () => 'Grue à contrepoids, sans pieds avant : approche au plus près, levée jusqu\'à 2,75 m' },
+        { materiel: 'grue-750', charge: [0, 750], mouvement: ['lever'], detail: () => 'Porte-à-faux, sans pieds avant : approche au plus près, levée jusqu\'à 2,75 m' },
         { materiel: 'tire-fort', charge: [0, 1600], mouvement: ['lever', 'tirer'] },
         { materiel: 'palonnier', charge: [0, 1000], mouvement: ['lever'], detail: () => 'Accessoire du palan ou de la grue pour les tubes' },
         { materiel: 'cric', charge: [0, 5000], mouvement: ['lever'], detail: () => 'Cric à griffe : soulève au ras du sol pour caler la charge et glisser les rouleurs' },
