@@ -136,7 +136,7 @@
         { materiel: 'desembouage', detail: () => 'Radiateurs, planchers chauffants, conduites d\'eau potable : impulsions air / eau, 80 L/min' },
       ] },
     { id: 'mesurer-eau', titre: 'Mesurer et équilibrer un réseau d\'eau', desc: 'Débit, pression différentielle, énergie, combustion.', picto: 'debitmetre',
-      solutions: [{ materiel: 'debitmetre' }, { materiel: 'ta-scope' }, { materiel: 'analyseur' }, { materiel: 'camera-thermique' }] },
+      solutions: [{ materiel: 'debitmetre' }, { materiel: 'ta-scope' }, { materiel: 'rcc' }, { materiel: 'analyseur' }, { materiel: 'camera-thermique' }] },
     { id: 'mesurer-air', titre: 'Mesurer des débits d\'air', desc: 'Réglage et réception de la ventilation, protocole RE2020.', picto: 'balometre',
       criteres: ['debit'],
       solutions: [
