@@ -373,7 +373,7 @@
       resume: 'Mini-enregistreur autonome à poser ou fixer dans la pièce : suivi du confort, d\'un local technique ou d\'un séchage sur plusieurs jours, courbes exportées après relevé.',
       plage: ['Température −20 à +70 °C (±0,4 °C de 0 à 50 °C)', 'Humidité 0 à 100 % HR (±2,5 % HR de 5 à 95 % HR, à 15-25 °C)', 'Résolution 0,1 °C et 0,1 % HR'],
       caracs: ['16 000 points en mémoire, cadence de 1 min à 24 h', 'Écran LCD 1 ligne, 2 seuils d\'alarme réglables, enregistrement en boucle possible', 'Lecture par micro-USB, logiciel Kilog Lite gratuit (export PDF)', 'Fixation magnétique, 2 piles CR2032 (365 jours à 15 min), boîtier IP20 (intérieur), 61 × 40 × 22 mm, 40 g'],
-      inclus: ['Câble USB - micro-USB CK50'],
+      inclus: ['Câble USB - micro-USB CK50', 'Certificat d\'étalonnage'],
       conso: [{ nom: 'Pack de 2 piles CR2032 (P2-50)', prix: 6, unite: 'pack' }] },
 
     /* --- Froid --- */
