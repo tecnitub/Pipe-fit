@@ -366,11 +366,13 @@
       resume: 'Recherche de fuites, points chauds, défauts d\'isolation et de circulation.',
       plage: ['Températures de l\'ordre de −20 à +400 °C selon modèle'],
       caracs: ['Image thermique et image visible', 'Rapport avec logiciel', GENERIQUE], inclus: ['Batteries et chargeur', 'Câble USB', 'Mallette'], conso: [] },
-    { id: 'enregistreurs-th', cat: 'mesure', picto: 'enregistreur', nom: 'Kit d\'enregistreurs température et humidité', marque: 'Kimo (Kistock), Testo', parc: 1, valeur: 800, jour: 25, poids: 1, modeleAConfirmer: true, site: 'https://fr.rs-online.com/web/b/kimo',
-      resume: 'Suivi des températures et de l\'humidité sur plusieurs jours (confort, réception).',
-      plage: ['Température de l\'ordre de −20 à +70 °C', 'Humidité 0 à 100 % HR'],
-      caracs: ['Plusieurs enregistreurs autonomes', 'Logiciel de lecture et d\'édition des courbes', GENERIQUE], inclus: ['Enregistreurs', 'Câble USB', 'Mallette'],
-      conso: [{ nom: 'Pile lithium de remplacement', prix: 7, unite: 'pièce' }] },
+    { id: 'enregistreurs-th', cat: 'mesure', picto: 'enregistreur', nom: 'Enregistreur température et humidité Kimo Kistock KH50', marque: 'Kimo (Sauermann)', ref: 'KH50 (24912)', parc: 2, valeur: 200, jour: 10, poids: 0.04,
+      site: 'https://directindustry.com/prod/sauermann/product-11846-1717661.html',
+      resume: 'Mini-enregistreur autonome à poser ou fixer dans la pièce : suivi du confort, d\'un local technique ou d\'un séchage sur plusieurs jours, courbes exportées après relevé.',
+      plage: ['Température −20 à +70 °C (±0,4 °C de 0 à 50 °C)', 'Humidité 0 à 100 % HR (±2 % HR de 5 à 95 % HR, à 15-25 °C)', 'Résolution 0,1 °C et 0,1 % HR'],
+      caracs: ['16 000 points en mémoire, cadence de 1 min à 24 h', 'Écran LCD 1 ligne, 2 seuils d\'alarme réglables', 'Lecture par micro-USB et logiciel Kilog', '2 piles CR2032, environ 1 an d\'autonomie, boîtier IP40, 61 × 40 × 22 mm, 40 g'],
+      inclus: ['Câble micro-USB'],
+      conso: [{ nom: 'Pile lithium CR2032', prix: 3, unite: 'pièce' }] },
 
     /* --- Froid --- */
     { id: 'manifold', cat: 'froid', picto: 'manifold', nom: 'Manifold électronique + pompe à vide', marque: 'Testo, Fieldpiece, Refco', parc: 1, valeur: 1500, jour: 40, poids: 9, modeleAConfirmer: true, site: 'https://www.fieldpiece.com',
