@@ -339,7 +339,7 @@
       note: 'Valise multimarque : indiquez la marque et le modèle de vos robinets à la réservation, nous confirmons leur compatibilité. Plage de pression et précision à confirmer auprès de Tecofi.',
       conso: [] },
     { id: 'valise-aeraulique', photo: 'photos/kimo-mp210.jpg', fiche: 'fiches/kimo-mp210.pdf',
-      galerie: [{ src: 'photos/kimo-mp210-helice.jpg', legende: 'Sonde à hélice SMART-2014' }, { src: 'photos/kimo-mp210-pitot.jpg', legende: 'Tube de Pitot' }, { src: 'photos/kimo-mp210-module.jpg', legende: 'Module de pression interchangeable' }],
+      galerie: [{ src: 'photos/kimo-mp210-helice.jpg', legende: 'Sonde à hélice SMART-2014 (modèle représenté)' }, { src: 'photos/kimo-sh100-plan.jpg', legende: 'Plan de la sonde à hélice Ø 100 SH 100 : hélice Ø 106 mm, longueur 383 mm' }, { src: 'photos/kimo-mp210-pitot.jpg', legende: 'Tube de Pitot' }, { src: 'photos/kimo-mp210-module.jpg', legende: 'Module de pression interchangeable' }],
       cat: 'mesure', picto: 'mesure', nom: 'Valise de mise en service aéraulique Kimo MP 210 + sonde à hélice Ø 100 + Pitot', marque: 'Kimo (Sauermann)', ref: 'MP 210 + SH 100 + tube de Pitot', parc: 1, valeur: 3000, jour: 70, poids: 5,
       site: 'https://directindustry.com/prod/sauermann/product-11846-1252683.html',
       resume: 'Thermo-anémo-manomètre pour la mise en service et la réception de la ventilation : vitesse et débit d\'air dans les gaines et aux bouches, pression différentielle, température.',
