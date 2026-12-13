@@ -314,12 +314,14 @@
         { nom: 'Désinfectant Virafal pour conduite d\'eau potable, bidon 1 L', ref: '295058', prix: 0, unite: 'prix sur demande' }] },
 
     /* --- Mesure et mise en service --- */
-    { id: 'debitmetre', photo: 'photos/debitmetre.jpg', photoNote: 'fiche de présentation BLMR', cat: 'mesure', picto: 'debitmetre', nom: 'Débitmètre à ultrasons portatif Micronics Portaflow PF330 (non intrusif)', marque: 'Micronics', ref: 'Portaflow PF330', parc: 1, valeur: 4500, jour: 90, poids: null,
+    { id: 'debitmetre', photo: 'photos/debitmetre.jpg', photoNote: 'brochure Portaflow PF330/PF220', fiche: 'fiches/micronics-portaflow-pf330-fr.pdf',
+      galerie: [{ src: 'photos/debitmetre-sondes.jpg', legende: 'Sondes sur rail, fixées au tube par chaînes' }, { src: 'photos/debitmetre-boitier.jpg', legende: 'Boîtier : écran graphique et clavier 16 touches' }, { src: 'photos/debitmetre-valise.jpg', legende: 'Livré complet en valise IP67' }],
+      cat: 'mesure', picto: 'debitmetre', nom: 'Débitmètre à ultrasons portatif Micronics Portaflow PF330 (non intrusif)', marque: 'Micronics', ref: 'Portaflow PF330', parc: 1, valeur: 4500, jour: 90, poids: null,
       site: 'https://www.heatingandprocess.com/product/metering/portaflow-330-portable-ultrasonic-flow-meter/',
       resume: 'Mesure de débit sans couper ni vidanger le tube : les sondes se fixent à l\'extérieur, sur rail et chaînes. Idéal pour vérifier un débit de pompe ou de circuit à la mise en service.',
-      plage: ['Vitesse 0,1 à 20 m/s, bidirectionnel', 'Sondes A : tubes de 13 à 115 mm de diamètre intérieur', 'Sondes B : tubes de 50 à 2 000 mm de diamètre intérieur', 'Sondes de −20 à +135 °C'],
-      caracs: ['Précision ±3 % de la lecture de 13 à 75 mm, ±0,5 à ±2 % au-delà de 75 mm (débit > 0,2 m/s)', 'Écran graphique 64 × 240 pixels, clavier 16 touches, menus en français', 'Enregistrement de 98 000 valeurs (20 blocs nommés), export RS 232 / USB vers PC', 'Sorties 4-20 mA isolée et impulsions', 'Batterie rechargeable, environ 20 h d\'autonomie, ou secteur 110-240 V'],
-      inclus: ['Sondes A (13 à 115 mm)', 'Sondes B (50 à 2 000 mm)', 'Rails et chaînes de fixation', 'Chargeur secteur', 'Valise étanche IP67'],
+      plage: ['Vitesse 0,1 à 20 m/s, bidirectionnel', 'Sondes A : tubes de 13 à 115 mm de diamètre extérieur', 'Sondes B : tubes de 50 à 2 000 mm de diamètre extérieur', 'Sondes de −20 à +135 °C'],
+      caracs: ['Précision ±3 % de la lecture de 13 à 75 mm, ±0,5 à ±2 % au-delà de 75 mm (débit > 0,2 m/s)', 'Écran graphique 64 × 240 pixels, clavier 16 touches, menus en français', 'Enregistrement de 98 000 valeurs (20 blocs nommés, cadence 5 s à 1 h), export RS 232 / USB et logiciel Portagraph', 'Sorties 4-20 mA isolée et impulsions', 'Batterie rechargeable, environ 20 h d\'autonomie, ou secteur 110-240 V', 'Boîtier 264 × 168 × 50 mm'] ,
+      inclus: ['Sondes A (13 à 115 mm)', 'Sondes B (50 à 2 000 mm)', 'Rails et chaînes de fixation', 'Chargeur secteur', 'Logiciel Portagraph', 'Valise étanche IP67'],
       conso: [{ nom: 'Gel de couplage ultrasons', prix: 15, unite: 'tube' }] },
     { id: 'ta-scope', cat: 'mesure', picto: 'mesure', nom: 'Valise d\'équilibrage hydraulique IMI TA-Scope', marque: 'IMI Hydronic', parc: 1, valeur: 5000, jour: 90, poids: 4, site: 'https://www.imi-hydronic.com/product/ta-scope',
       resume: 'Mesure de débit, pression différentielle et température sur les vannes d\'équilibrage.',
