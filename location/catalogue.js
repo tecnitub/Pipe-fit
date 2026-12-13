@@ -330,7 +330,7 @@
       inclus: ['Capteur de pression différentielle', 'Terminal', 'Aiguilles de mesure', 'Mallette'],
       note: 'Page produit du fabricant non consultable automatiquement : caractéristiques détaillées à vérifier sur la page IMI.',
       conso: [{ nom: 'Aiguilles de mesure (paire), remplacement', prix: 45, unite: 'paire' }] },
-    { id: 'rcc', photo: 'photos/rcc.jpg', photoNote: 'catalogue Robinets d\'équilibrage, p. 19', fiche: 'fiches/tecofi-rcc.pdf', cat: 'mesure', picto: 'mesure', nom: 'Appareil de mesure d\'équilibrage Tecofi RCC', marque: 'Tecofi', ref: 'RCC', parc: 1, valeur: 1500, jour: 40, poids: 3,
+    { id: 'rcc', photo: 'photos/rcc.jpg', photoNote: 'catalogue Robinets d\'équilibrage, p. 19', fiche: 'fiches/tecofi-rcc.pdf', cat: 'mesure', picto: 'mesure', nom: 'Valise de mesure d\'équilibrage Tecofi RCC', marque: 'Tecofi', ref: 'RCC', parc: 1, valeur: 1500, jour: 40, poids: 3,
       site: 'https://www.tecofi.fr/wp-content/uploads/2016/04/Robinets-equilibrage.pdf',
       resume: 'Mesure de la pression différentielle aux prises des robinets d\'équilibrage et calcul direct du débit, pour régler les circuits de chauffage et de climatisation.',
       plage: ['Robinets d\'équilibrage Tecofi et de nombreuses autres marques (nous consulter)', 'Mesure de pression et calcul du débit'],
