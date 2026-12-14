@@ -132,7 +132,7 @@
     { id: 'inspecter', titre: 'Inspecter ou désembouer un réseau', desc: 'Caméra d\'inspection des canalisations et centrale de désembouage Virax Virafal (radiateurs, planchers chauffants, eau potable).', picto: 'camera',
       criteres: ['d'],
       solutions: [
-        { materiel: 'camera', d: [40, 150], detail: () => 'Câble de poussée de 30 m, enregistrement photo et vidéo' },
+        { materiel: 'camera', d: [20, 400], detail: () => 'Trois caméras HD Ø 14, Ø 23 et Ø 40 mm, joncs de 20, 30 et 60 m, enregistrement vidéo et photo' },
         { materiel: 'desembouage', detail: () => 'Radiateurs, planchers chauffants, conduites d\'eau potable : impulsions air / eau, 80 L/min' },
       ] },
     { id: 'mesurer-eau', titre: 'Mesurer et équilibrer un réseau d\'eau', desc: 'Débit, pression différentielle, énergie, combustion.', picto: 'debitmetre',

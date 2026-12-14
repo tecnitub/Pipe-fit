@@ -79,7 +79,7 @@ test('administration : connexion, statut, prolongation, immobilisation', async (
   const r = (await json('/api/reservations', { lignes: [{ materiel: 'camera', qte: 1, debut: l, fin: l }], assurance: true, cgl: true, livraison: { zone: 'agence' }, client })).body;
   const conf = await json(`/api/admin/reservations/${r.numero}`, { statut: 'confirmee', prolonger: { index: 0, fin: C.ajouterJours(l, 1) } }, { method: 'PUT', ...h });
   assert.strictEqual(conf.body.statut, 'confirmee');
-  assert.strictEqual(conf.body.lignes[0].montant, 140);
+  assert.strictEqual(conf.body.lignes[0].montant, 2 * C.MATERIELS.find(m => m.id === 'camera').jour);
   const bl = await json('/api/admin/blocages', { materiel: 'camera', debut: C.ajouterJours(l, 2), fin: C.ajouterJours(l, 3), motif: 'Réparation' }, h);
   assert.strictEqual(bl.status, 201);
   const prol = await json(`/api/admin/reservations/${r.numero}`, { prolonger: { index: 0, fin: C.ajouterJours(l, 2) } }, { method: 'PUT', ...h });
