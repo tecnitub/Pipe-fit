@@ -80,6 +80,7 @@
         <section class="section"><h2>Kits prêts pour le chantier</h2><ul class="liste-caracs">${B.KITS.map(k => `<li><a href="${U.kit(k.id)}">${esc(k.nom)}</a></li>`).join('')}</ul></section>
         <section class="section"><h2>Notre parc</h2><ul class="liste-caracs">${C.CATEGORIES.map(c => `<li><a href="${U.categorie(c.id)}">Location ${esc(min(c.nom))}</a> : ${esc(c.desc)}</li>`).join('')}</ul></section>
         <section class="section"><h2>Les plus demandés</h2><div class="cartes">${vedettes.map(carte).join('')}</div></section>
+        <section class="section"><h2>Professionnels du contrôle et du diagnostic</h2><p>Appareils de mesure étalonnés pour vos rapports : débits d'eau et d'air, équilibrage, température, humidité, gaz, inspection vidéo des canalisations. Certificat d'étalonnage, numéro de série et date de validité indiqués sur le bon de location ; location à la semaine, −${C.REMISE_LONGUE.taux * 100} % dès 4 semaines. <a href="${U.besoin('rapport')}">Choisir un appareil de mesure</a>.</p></section>
         <section class="section"><h2>Secteurs desservis</h2>${liensSecteurs()}<p><a href="${U.urgence}">Chauffage en panne ? Chaufferie mobile de secours</a></p>${contact()}</section>`,
     };
   }
@@ -123,6 +124,7 @@
           <h2>Plage d'utilisation</h2>${ul(m.plage.map(esc))}
           <h2>Caractéristiques</h2>${ul(m.caracs.map(esc))}
           <h2>Fourni avec</h2>${ul(m.inclus.length ? m.inclus.map(esc) : ['Matériel seul'])}
+          ${m.etalonnage ? `<h2>Étalonnage et traçabilité</h2>${ul(C.etalonnageLignes(m).map(esc))}` : ''}
           ${lies.length ? `<h2>Accessoires à louer avec</h2>${ul(lies.map(x => `<a href="${U.materiel(x.id)}">${esc(x.nom)}</a> — ${euros(x.jour)} HT / jour`))}` : ''}
           ${m.conso.length ? `<h2>Consommables et options</h2>${ul(m.conso.map(c => `${esc(c.nom)}${c.ref ? ` (réf. ${esc(c.ref)})` : ''} : ${c.prix ? `${euros(c.prix)} HT / ${esc(c.unite)}` : esc(c.unite)}`))}` : ''}
           ${kits.length ? `<h2>Existe en kit</h2>${ul(kits.map(k => `<a href="${U.kit(k.id)}">${esc(k.nom)}</a>`))}` : ''}

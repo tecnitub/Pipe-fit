@@ -191,3 +191,22 @@ test('avis Google : demandé seulement une fois le matériel rendu', () => {
   assert.strictEqual(r.avisDemande, '2026-12-05T10:00:00.000Z');
   assert.match(r.historique[0].detail, /Avis/);
 });
+
+test('bureaux de contrôle : étalonnage affiché, recherche « rapport », demande de certificats', async () => {
+  const kh = { etalonnage: { certificat: true, unites: [{ serie: 'K1', validite: '2027-03-01' }, { serie: 'K2', validite: '2026-12-20' }, { serie: 'K3', validite: '2026-01-01' }, { serie: 'K4' }] } };
+  assert.deepStrictEqual(C.etalonnage(kh, '2026-12-14').unites.map(u => u.etat), ['valide', 'bientot', 'expiree', 'inconnue']);
+  const lignes = C.etalonnageLignes(kh, '2026-12-14');
+  assert.match(lignes[0], /Certificat d'étalonnage remis/);
+  assert.ok(lignes.includes('N° de série K1 : étalonnage valide jusqu\'au 01/03/2027'));
+  assert.ok(lignes.includes('N° de série K3 : en cours de réétalonnage'));
+  assert.match(C.etalonnageLignes(C.materiel('rcc')).join(' '), /indiqués sur le bon de location/);
+  assert.strictEqual(C.etalonnage(C.materiel('camera')), null);
+  assert.deepStrictEqual(B.trouver('rapport', { grandeur: 'air' }).ok.map(x => x.materiel.id), ['valise-aeraulique', 'cones', 'balometre']);
+  assert.deepStrictEqual(B.trouver('rapport', { grandeur: 'video' }).ok.map(x => x.materiel.id), ['camera']);
+  const M = require('../location/moteur');
+  const l = C.ajouterJours(lundi(), 21);
+  const demande = { lignes: [{ materiel: 'enregistreurs-th', qte: 1, debut: l, fin: l }], assurance: true, cgl: true, livraison: { zone: 'agence' }, client };
+  assert.strictEqual(M.creer({ ...demande, certificats: true }, { numero: 'T1' }).certificats, true);
+  assert.strictEqual(M.creer(demande, { numero: 'T2' }).certificats, undefined);
+  assert.match(await (await fetch(base + '/location/enregistreurs-th')).text(), /Étalonnage et traçabilité/);
+});

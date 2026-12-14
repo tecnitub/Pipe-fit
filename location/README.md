@@ -98,7 +98,22 @@ Le parc (modèles, quantités, tarifs, cautions) et les zones de livraison se mo
 - **Avis Google** : pour une location rendue depuis moins de 14 jours, « Aujourd'hui » liste les clients à qui
   demander un avis ; boutons « Avis par e-mail » / « Avis par SMS » (message prêt avec le lien `LOCATION_AVIS_URL`)
   dans le volet de la réservation. La demande est notée dans l'historique et le client sort de la liste.
-- **Parc** : unités libres aujourd'hui ; immobilisations (entretien, réparation, VGP) qui retirent du matériel de la location.
+- **Parc** : unités libres aujourd'hui ; immobilisations (entretien, réparation, VGP) qui retirent du matériel de la location ;
+  état des **étalonnages** des appareils de mesure (valide, à renouveler sous 30 jours, expiré, date à renseigner).
+- Une demande cochée « Mesures pour un rapport » affiche dans le volet : joindre la copie des certificats d'étalonnage.
+
+## Bureaux de contrôle et diagnostic
+
+- **Étalonnage** : chaque appareil de mesure porte dans `catalogue.js` un champ
+  `etalonnage: { certificat, unites: [{ serie, validite }] }`. `certificat: true` quand un certificat est remis avec
+  l'appareil ; `unites` : un élément par appareil du parc, numéro de série et date de fin de validité (`AAAA-MM-JJ`).
+  La fiche (site, page indexée, fiche à imprimer) affiche une rubrique « Étalonnage et traçabilité » : certificat,
+  puis « N° de série … : étalonnage valide jusqu'au … » (ou « en cours de réétalonnage » une fois la date passée).
+  Sans date renseignée : « numéro de série et date de validité indiqués sur le bon de location ».
+- **Accueil** : bandeau « Professionnels du contrôle et du diagnostic » vers la recherche `/besoin/rapport`.
+- **Recherche « Réaliser des mesures pour un rapport »** : choix de la mesure (eau, air, température et humidité,
+  pression, gaz, thermographie, inspection vidéo).
+- **Réservation** : case « Mesures pour un rapport » proposée dès qu'un appareil étalonnable est dans la réservation.
 
 ## Démonstration sans serveur
 

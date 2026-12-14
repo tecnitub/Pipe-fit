@@ -203,6 +203,7 @@
         return `<a class="cat" href="/categorie/${c.id}"><span class="picto">${P.categorie(c.id)}</span><span><strong>${esc(c.nom)}</strong><span>${esc(c.desc)} ${n} modèle${n > 1 ? 's' : ''}.</span></span></a>`;
       }).join('')}</div></section>
       <section class="section"><h2>Les plus demandés</h2><div class="cartes">${vedettes.map(m => carteMateriel(m)).join('')}</div></section>
+      <section class="section"><a class="bandeau-pro" href="/besoin/rapport"><span class="bandeau-pro-icone" aria-hidden="true">✓</span><span><strong>Professionnels du contrôle et du diagnostic</strong> : appareils de mesure étalonnés pour vos rapports (débits d'eau et d'air, équilibrage, température, humidité, gaz, inspection vidéo). Certificat d'étalonnage, numéro de série et date de validité indiqués sur le bon de location ; location à la semaine, −${C.REMISE_LONGUE.taux * 100} % dès 4 semaines.</span><span class="btn btn-secondaire btn-petit">Choisir un appareil</span></a></section>
       <section class="section"><h2>Comment ça marche</h2><div class="etapes">
         <div class="etape"><h3>Choisissez</h3><p>Le matériel et vos dates : le calendrier montre ce qui est libre, jour par jour.</p></div>
         <div class="etape"><h3>Réservez</h3><p>Retrait à l'agence ou livraison sur chantier, avec ou sans garantie casse-vol. Aucun paiement en ligne.</p></div>
@@ -688,6 +689,7 @@
       <ul class="liste-caracs">${m.caracs.filter(c => !c.startsWith('Caractéristiques types')).map(c => `<li>${esc(c)}</li>`).join('')}${m.poids ? `<li>Poids : ${poidsTexte(m.poids)}</li>` : ''}${m.ref ? `<li>Référence fabricant : ${esc(m.ref)}</li>` : ''}</ul>
       <h2>Fourni avec</h2>
       <ul class="liste-caracs">${m.inclus.length ? m.inclus.map(c => `<li>${esc(c)}</li>`).join('') : '<li>Matériel seul</li>'}</ul>
+      ${m.etalonnage ? `<h2>Étalonnage et traçabilité</h2><ul class="liste-caracs">${C.etalonnageLignes(m).map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
       ${lies.length ? `<h2>Accessoires à louer avec</h2><ul class="liste-caracs">${lies.map(x => `<li><a href="/location/${x.id}">${esc(x.nom)}</a> — ${euros(x.jour)} HT / jour</li>`).join('')}</ul>` : ''}
       <h2>Consommables et options</h2>
       ${tableConso(m)}`;
@@ -768,6 +770,7 @@
               <label>Chantier <span class="discret">(facultatif)</span><input name="chantier" value=""></label>
               <label>N° de bon de commande <span class="discret">(facultatif)</span><input name="reference" value=""></label>
               <label class="large">Message <span class="discret">(facultatif)</span><textarea name="message" placeholder="Accès au chantier, accessoires supplémentaires…"></textarea></label>
+              <label class="case large" id="case-certificats" hidden><input type="checkbox" name="certificats"><span><strong>Mesures pour un rapport</strong> (bureau de contrôle, diagnostic) : joindre la copie des certificats d'étalonnage, avec les numéros de série et dates de validité.</span></label>
             </div>
           </div>
         </div>
@@ -803,6 +806,7 @@
       document.getElementById('adresse-chantier').hidden = z === 'agence';
       document.getElementById('info-agence').hidden = z !== 'agence';
       document.getElementById('case-attestation').hidden = val('assurance');
+      document.getElementById('case-certificats').hidden = !panier.some(l => C.materiel(l.materiel) && C.materiel(l.materiel).etalonnage);
       let t, err = '';
       try { t = C.totaliser(panier, { livraison: z, assurance: val('assurance') }); } catch (e) { err = e.message; }
       document.getElementById('recap').innerHTML = t ? `
@@ -852,7 +856,7 @@
       btn.disabled = true; btn.textContent = 'Envoi…';
       try {
         const r = await api('reservations', {
-          lignes: panier, assurance: val('assurance'), attestation: val('attestation'), cgl: val('cgl'),
+          lignes: panier, assurance: val('assurance'), attestation: val('attestation'), certificats: val('certificats') && !document.getElementById('case-certificats').hidden, cgl: val('cgl'),
           livraison: { zone: zone(), adresse: val('adresse'), cp: val('cp'), ville: val('ville'), contact: val('contact'), creneau: val('creneau') },
           client: { societe: val('societe'), siret: val('siret'), nom: val('nom'), tel: val('tel'), email: val('email') },
           chantier: val('chantier'), reference: val('reference'), message: val('message'),

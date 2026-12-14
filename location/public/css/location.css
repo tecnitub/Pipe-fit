@@ -32,6 +32,7 @@ h3 { font-size: 1.05rem; margin: 0 0 .4em; }
 main { min-height: 60vh; outline: none; }
 .discret { color: var(--texte-doux); font-size: .88rem; }
 .erreur { color: var(--erreur); font-weight: 600; }
+.attention { color: var(--partiel); font-weight: 600; }
 .conteneur { max-width: 1200px; margin: 0 auto; padding: 28px 16px; }
 .fil { font-size: .88rem; color: var(--texte-doux); margin-bottom: 8px; }
 .fil a { color: var(--texte-doux); }
@@ -271,6 +272,12 @@ textarea { min-height: 80px; resize: vertical; }
 .bandeau-urgence:hover { border-color: var(--erreur); }
 .bandeau-urgence > span:nth-child(2) { flex: 1; }
 .bandeau-urgence strong { color: var(--erreur); }
+.bandeau-pro { display: flex; align-items: center; gap: 16px; padding: 16px 18px; border-radius: var(--rayon); background: var(--fond-picto); border: 1px solid var(--ligne); color: var(--texte); text-decoration: none; }
+.bandeau-pro:hover { border-color: var(--marine); }
+.bandeau-pro > span:nth-child(2) { flex: 1; }
+.bandeau-pro strong { color: var(--marine); }
+.bandeau-pro-icone { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--marine); color: #fff; display: grid; place-items: center; }
+.bandeau-pro-icone svg { width: 24px; height: 24px; }
 .bandeau-urgence-icone { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--erreur); color: #fff; font-weight: 800; font-size: 1.3rem; display: grid; place-items: center; }
 .besoins { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .besoin-tuile { display: flex; gap: 14px; align-items: center; padding: 14px; border: 1px solid var(--ligne); border-radius: var(--rayon); background: #fff; color: var(--texte); text-decoration: none; transition: border-color .15s, box-shadow .15s; }
@@ -311,7 +318,7 @@ textarea { min-height: 80px; resize: vertical; }
   .solution-prix .btn { justify-self: end; }
   .urgence-tete { grid-template-columns: 1fr; padding: 18px; }
   .urgence-tete .btn-large { width: 100%; }
-  .bandeau-urgence { flex-wrap: wrap; }
+  .bandeau-urgence, .bandeau-pro { flex-wrap: wrap; }
   .nav-urgence { text-align: center; margin-top: 6px; }
 }
 

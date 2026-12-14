@@ -56,6 +56,7 @@
     verifierDisponibilite(total.lignes, reservations, blocages);
     return { numero, statut: 'demande', created_at: maintenant, updated_at: maintenant, client: cl,
       reference: texte(b.reference, 60), chantier: texte(b.chantier, 120), message: texte(b.message, 2000),
+      ...(b.certificats ? { certificats: true } : {}),
       ...total, livraison: { ...liv, nom: total.livraison.nom }, livraisonPrix: total.livraison.prix,
       historique: [{ statut: 'demande', date: maintenant }] };
   }

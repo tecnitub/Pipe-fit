@@ -55,6 +55,10 @@
       { id: 'lever', nom: 'Soulever (verticalement)' }, { id: 'deplacer', nom: 'Déplacer au sol' }, { id: 'tirer', nom: 'Tirer, haler' },
       { id: 'escalier', nom: 'Monter ou descendre un escalier' }, { id: 'etage', nom: 'Monter à l\'étage par l\'extérieur' }, { id: 'plafond', nom: 'Poser en hauteur (gaines, tubes)' }] },
     kw: { type: 'nombre', label: 'Puissance à fournir (kW)', placeholder: 'ex. 120', texte: x => `${milliers(x)} kW`, plage: ([, b]) => `jusqu'à ${milliers(b)} kW` },
+    grandeur: { type: 'choix', label: 'Mesure à réaliser', vide: 'Toutes les mesures', options: [
+      { id: 'eau', nom: 'Débit et équilibrage d\'un réseau d\'eau' }, { id: 'air', nom: 'Débits d\'air et ventilation' },
+      { id: 'ambiance', nom: 'Température et humidité' }, { id: 'pression', nom: 'Pression d\'un réseau (épreuve)' },
+      { id: 'gaz', nom: 'Combustion et détection de gaz' }, { id: 'thermo', nom: 'Thermographie' }, { id: 'video', nom: 'Inspection vidéo des canalisations' }] },
     debit: { type: 'nombre', label: 'Débit d\'air à mesurer (m³/h)', placeholder: 'ex. 90', texte: x => `${milliers(x)} m³/h`, plage: ([a, b]) => `${milliers(a)} à ${milliers(b)} m³/h` },
   };
 
@@ -144,6 +148,22 @@
         { materiel: 'cones', debit: [10, 400], detail: () => 'Débits aux bouches, en soufflage et en extraction' },
         { materiel: 'balometre', debit: [40, 3500], detail: () => 'Diffuseurs et gros débits, hotte 610 × 610' },
         { materiel: 'enregistreurs-th' },
+      ] },
+    { id: 'rapport', titre: 'Réaliser des mesures pour un rapport', desc: 'Bureaux de contrôle et diagnostic : appareils de mesure avec certificat d\'étalonnage, n° de série et date de validité.', picto: 'mesure',
+      criteres: ['grandeur'],
+      solutions: [
+        { materiel: 'debitmetre', grandeur: ['eau'], detail: () => 'Débit sans intervention sur le réseau, enregistrement exportable' },
+        { materiel: 'ta-scope', grandeur: ['eau'], detail: () => 'Pression différentielle et débit aux vannes d\'équilibrage' },
+        { materiel: 'rcc', grandeur: ['eau'], detail: () => 'Valise d\'équilibrage multimarque' },
+        { materiel: 'valise-aeraulique', grandeur: ['air'], detail: () => 'Vitesse, débit et pression en gaine et aux bouches' },
+        { materiel: 'cones', grandeur: ['air'], detail: () => 'Avec la valise MP 210, débits aux bouches de 10 à 400 m³/h' },
+        { materiel: 'balometre', grandeur: ['air'] },
+        { materiel: 'enregistreurs-th', grandeur: ['ambiance'], detail: () => 'Suivi sur plusieurs jours, export des courbes en PDF' },
+        { materiel: 'enregistreur-pression', grandeur: ['pression'], detail: () => 'Courbe d\'épreuve pour le procès-verbal' },
+        { materiel: 'analyseur', grandeur: ['gaz'] },
+        { materiel: 'multigaz', grandeur: ['gaz'], detail: () => 'Sécurité de l\'intervenant : LIE, O₂, CO, H₂S' },
+        { materiel: 'camera-thermique', grandeur: ['thermo'] },
+        { materiel: 'camera', grandeur: ['video'], detail: () => 'Enregistrement vidéo et photo, diagnostic du Ø 20 au Ø 400' },
       ] },
     { id: 'froid', titre: 'Intervenir sur un circuit frigorifique', desc: 'Charge, tirage au vide, récupération du fluide, recherche de fuite.', picto: 'manifold',
       solutions: [{ materiel: 'manifold' }, { materiel: 'recuperation' }, { materiel: 'detecteur-fuite' }] },

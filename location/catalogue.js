@@ -267,7 +267,7 @@
       caracs: ['Manomètre à glycérine, graduation 1 bar', 'Raccordement ½"', 'Structure et poignée en ABS, résistante aux chocs et à la corrosion'],
       inclus: ['Flexible de raccordement ½"'], note: 'Sans enregistrement : pour un PV avec courbe, louez aussi l\'enregistreur de pression.',
       conso: [{ nom: 'Raccord d\'adaptation ½" (¾", 1")', prix: 6, unite: 'pièce' }, { nom: 'Bouchons d\'épreuve ½" à 2" (jeu), location', prix: 4, unite: 'jour' }] },
-    { id: 'enregistreur-pression', photo: 'photos/enregistreur-pression.jpg', photoNote: 'kit à 2 manomètres représenté', cat: 'essais', picto: 'enregistreur', nom: 'Manomètre numérique enregistreur Bluetooth RS PRO 0 à 60 bar', marque: 'RS PRO', ref: 'code RS 854-196', parc: 2, valeur: 1200, jour: 30, poids: 3,
+    { id: 'enregistreur-pression', etalonnage: { certificat: false, unites: [] }, photo: 'photos/enregistreur-pression.jpg', photoNote: 'kit à 2 manomètres représenté', cat: 'essais', picto: 'enregistreur', nom: 'Manomètre numérique enregistreur Bluetooth RS PRO 0 à 60 bar', marque: 'RS PRO', ref: 'code RS 854-196', parc: 2, valeur: 1200, jour: 30, poids: 3,
       fiche: 'fiches/rs-pro-manometre-numerique-fr.pdf', site: 'https://fr.rs-online.com',
       resume: 'Manomètre numérique de précision pour l\'épreuve : courbe de pression enregistrée sur smartphone pour le PV.',
       plage: ['Pression de 0 à 60 bar', 'Résolution 10 mbar', 'Prises de pression Minimess® 1620 : branchement sous pression, sans fuite, jusqu\'à 630 bar'],
@@ -318,7 +318,7 @@
         { nom: 'Désinfectant Virafal pour conduite d\'eau potable, bidon 1 L', ref: '295058', prix: 0, unite: 'prix sur demande' }] },
 
     /* --- Mesure et mise en service --- */
-    { id: 'debitmetre', photo: 'photos/debitmetre.jpg', photoNote: 'gamme Portaflow PF330', fiche: 'fiches/gf-portaflow-pf330-v2-fr.pdf',
+    { id: 'debitmetre', etalonnage: { certificat: true, unites: [] }, photo: 'photos/debitmetre.jpg', photoNote: 'gamme Portaflow PF330', fiche: 'fiches/gf-portaflow-pf330-v2-fr.pdf',
       galerie: [{ src: 'photos/debitmetre-sondes.jpg', legende: 'Sondes sur rail, fixées au tube par chaînes' }, { src: 'photos/debitmetre-gf.jpg', legende: 'Boîtier PF330 V2 : écran graphique rétroéclairé et clavier 16 touches' }, { src: 'photos/debitmetre-contenu.jpg', legende: 'Contenu de la valise' }, { src: 'photos/debitmetre-valise.jpg', legende: 'Livré complet en valise IP67' }],
       cat: 'mesure', picto: 'debitmetre', nom: 'Débitmètre à ultrasons portatif Portaflow PF330 V2 (non intrusif)', marque: 'GF Piping Systems (Micronics)', ref: 'PF330 V2 A+B (159300365)', parc: 1, valeur: 4500, jour: 90, poids: 7.5,
       site: 'https://www.instrumart.com/products/191319/gf-signet-portaflow-220330-portable-ultrasonic-flowmeterheatmeter',
@@ -327,14 +327,14 @@
       caracs: ['Précision ±0,5 à ±2 % au-delà de DN 75, ±3 % de DN 13 à DN 75 (débit > 0,2 m/s), ±6 % sous 0,2 m/s', 'Écran graphique rétroéclairé 240 × 64 pixels, clavier 16 touches, menus en français', 'Enregistreur 100 millions de points, cadence 5 s à 1 h, export par clé USB', 'Sortie 4-20 mA isolée et 3 sorties impulsions / alarme', 'Batterie NiMH jusqu\'à 14 h, charge 6,5 h, ou secteur 90-264 V', 'Boîtier IP54 de 264 × 168 × 50 mm, 1,1 kg ; valise complète 7,5 kg'],
       inclus: ['Sondes A (13 à 114 mm) et B (50 à 2 000 mm) avec câbles 2 m', 'Rail gradué, rails et 2 chaînes de 3,3 m', 'Câble de sorties', 'Bloc d\'alimentation', 'Mètre ruban et bloc d\'essai', 'Gel de couplage et seringue', 'Clé USB', 'Manuel et certificat d\'étalonnage', 'Valise étanche IP67'],
       conso: [{ nom: 'Gel de couplage Super Lube (85 g)', prix: 15, unite: 'tube' }] },
-    { id: 'ta-scope', cat: 'mesure', picto: 'mesure', nom: 'Valise d\'équilibrage hydraulique IMI TA-Scope', marque: 'IMI Hydronic', parc: 1, valeur: 5000, jour: 90, poids: 4, site: 'https://www.imi-hydronic.com/product/ta-scope',
+    { id: 'ta-scope', etalonnage: { certificat: false, unites: [] }, cat: 'mesure', picto: 'mesure', nom: 'Valise d\'équilibrage hydraulique IMI TA-Scope', marque: 'IMI Hydronic', parc: 1, valeur: 5000, jour: 90, poids: 4, site: 'https://www.imi-hydronic.com/product/ta-scope',
       resume: 'Mesure de débit, pression différentielle et température sur les vannes d\'équilibrage.',
       plage: ['Vannes d\'équilibrage IMI TA et autres marques (bibliothèque intégrée)', 'Mesure de pression différentielle, débit, température, puissance'],
       caracs: ['Capteur sans fil et terminal de lecture', 'Méthodes d\'équilibrage intégrées', 'Export des relevés pour le DOE'],
       inclus: ['Capteur de pression différentielle', 'Terminal', 'Aiguilles de mesure', 'Mallette'],
       note: 'Page produit du fabricant non consultable automatiquement : caractéristiques détaillées à vérifier sur la page IMI.',
       conso: [{ nom: 'Aiguilles de mesure (paire), remplacement', prix: 45, unite: 'paire' }] },
-    { id: 'rcc', photo: 'photos/rcc.jpg', photoNote: 'catalogue Robinets d\'équilibrage, p. 19', fiche: 'fiches/tecofi-rcc.pdf', cat: 'mesure', picto: 'mesure', nom: 'Valise de mesure d\'équilibrage Tecofi RCC', marque: 'Tecofi', ref: 'RCC', parc: 1, valeur: 1500, jour: 40, poids: 3,
+    { id: 'rcc', etalonnage: { certificat: false, unites: [] }, photo: 'photos/rcc.jpg', photoNote: 'catalogue Robinets d\'équilibrage, p. 19', fiche: 'fiches/tecofi-rcc.pdf', cat: 'mesure', picto: 'mesure', nom: 'Valise de mesure d\'équilibrage Tecofi RCC', marque: 'Tecofi', ref: 'RCC', parc: 1, valeur: 1500, jour: 40, poids: 3,
       site: 'https://www.tecofi.fr/wp-content/uploads/2016/04/Robinets-equilibrage.pdf',
       resume: 'Valise d\'équilibrage multimarque : elle mesure la pression différentielle aux prises des robinets d\'équilibrage Tecofi comme de nombreuses autres marques, et calcule directement le débit pour régler les circuits de chauffage et de climatisation.',
       plage: ['Robinets d\'équilibrage de plusieurs marques : Tecofi et de nombreux autres fabricants (liste des modèles à confirmer à la réservation)', 'Mesure de pression différentielle et calcul du débit selon le robinet choisi'],
@@ -342,7 +342,7 @@
       inclus: ['Appareil de mesure électronique', 'Flexibles et raccords de prise de pression', 'Câble d\'alimentation', 'Notice en français et en anglais', 'Mallette'],
       note: 'Valise multimarque : indiquez la marque et le modèle de vos robinets à la réservation, nous confirmons leur compatibilité. Plage de pression et précision à confirmer auprès de Tecofi.',
       conso: [] },
-    { id: 'valise-aeraulique', photo: 'photos/kimo-mp210.jpg', fiche: 'fiches/kimo-mp210.pdf',
+    { id: 'valise-aeraulique', etalonnage: { certificat: true, unites: [] }, photo: 'photos/kimo-mp210.jpg', fiche: 'fiches/kimo-mp210.pdf',
       galerie: [{ src: 'photos/kimo-mp210-helice.jpg', legende: 'Sonde à hélice SMART-2014 (modèle représenté)' }, { src: 'photos/kimo-sh100-plan.jpg', legende: 'Plan de la sonde à hélice Ø 100 SH 100 : hélice Ø 106 mm, longueur 383 mm' }, { src: 'photos/kimo-mp210-pitot.jpg', legende: 'Tube de Pitot' }, { src: 'photos/kimo-mp210-module.jpg', legende: 'Module de pression interchangeable' }],
       cat: 'mesure', picto: 'mesure', nom: 'Valise de mise en service aéraulique Kimo MP 210 + sonde à hélice Ø 100 + Pitot', marque: 'Kimo (Sauermann)', ref: 'MP 210 + SH 100 + tube de Pitot', parc: 1, valeur: 3000, jour: 70, poids: 5,
       site: 'https://directindustry.com/prod/sauermann/product-11846-1252683.html',
@@ -358,17 +358,17 @@
       plage: ['Débit 10 à 400 m³/h, en soufflage et en extraction', 'Cône circulaire Si-K25 : Ø intérieur 260 mm', 'Cône rectangulaire Si-K85 : 350 × 350 mm intérieur', 'Pour anémomètres à hélice Ø 100 mm Kimo classes 110, 210 et 310', 'Conforme protocole ventilation RE2020 sur tout profil de bouche'],
       caracs: ['Redresseur de flux en nid d\'abeille intégré', 'Monobloc en PC-ABS, sans pièce à assembler', 'Si-K25 : 282 × 282 × 268 mm, 750 g', 'Si-K85 : 372 × 372 × 327 mm, 1 400 g', 'Stockage −20 à 60 °C'],
       inclus: ['Cône circulaire Si-K25', 'Cône rectangulaire Si-K85', '2 sacs de transport', 'Guide rapide d\'utilisation'], conso: [] },
-    { id: 'balometre', cat: 'mesure', picto: 'balometre', nom: 'Balomètre pour diffuseurs et gros débits', marque: 'Kimo (Sauermann), Testo', parc: 1, valeur: 4500, jour: 80, poids: 6, modeleAConfirmer: true, site: 'https://fr.rs-online.com/web/b/kimo',
+    { id: 'balometre', etalonnage: { certificat: false, unites: [] }, cat: 'mesure', picto: 'balometre', nom: 'Balomètre pour diffuseurs et gros débits', marque: 'Kimo (Sauermann), Testo', parc: 1, valeur: 4500, jour: 80, poids: 6, modeleAConfirmer: true, site: 'https://fr.rs-online.com/web/b/kimo',
       resume: 'Débit aux diffuseurs et grilles au-delà de 400 m³/h.',
       plage: ['Débit de l\'ordre de 40 à 3 500 m³/h selon modèle', 'Hottes de 610 × 610 mm (autres formats selon kit)'],
       caracs: ['Compensation de la contre-pression', GENERIQUE], inclus: ['Hotte', 'Mât télescopique', 'Mallette'],
       conso: [{ nom: 'Piles (jeu)', prix: 6, unite: 'jeu' }] },
-    { id: 'analyseur', cat: 'mesure', picto: 'mesure', nom: 'Analyseur de combustion', marque: 'Kimo (Kigaz), Testo', parc: 1, valeur: 2000, jour: 50, poids: 1.5, modeleAConfirmer: true, site: 'https://fr.rs-online.com/web/b/kimo',
+    { id: 'analyseur', etalonnage: { certificat: false, unites: [] }, cat: 'mesure', picto: 'mesure', nom: 'Analyseur de combustion', marque: 'Kimo (Kigaz), Testo', parc: 1, valeur: 2000, jour: 50, poids: 1.5, modeleAConfirmer: true, site: 'https://fr.rs-online.com/web/b/kimo',
       resume: 'Réglage et contrôle des chaudières gaz et fioul : O₂, CO, CO₂, rendement.',
       plage: ['Chaudières gaz et fioul', 'Mesure O₂, CO, calcul CO₂, excès d\'air, rendement', 'Tirage et température de fumées'],
       caracs: ['Impression ou export du ticket de mesure', GENERIQUE], inclus: ['Canne de prélèvement', 'Pot de condensats', 'Mallette'],
       conso: [{ nom: 'Filtres de canne (lot de 10)', prix: 12, unite: 'lot' }, { nom: 'Papier imprimante (rouleaux)', prix: 3, unite: 'rouleau' }] },
-    { id: 'multigaz', photo: 'photos/multigaz.jpg',
+    { id: 'multigaz', etalonnage: { certificat: false, unites: [] }, photo: 'photos/multigaz.jpg',
       galerie: [
         { src: 'photos/multigaz-alarme.jpg', legende: 'En alarme : LED rouges en haut et en bas' },
         { src: 'photos/multigaz-usage.jpg', legende: 'Porté sur soi, au plus près des voies respiratoires' },
@@ -380,11 +380,11 @@
       caracs: ['Alarme sonore de plus de 95 dB, LED très lumineuses en haut et en bas, vibreur', 'Alarme homme mort (MotionAlert) après 30 s d\'immobilité', 'Alerte manuelle (InstantAlert) pour prévenir les autres d\'un danger', 'Boîtier caoutchouté étanche IP67, résiste à une chute de 6 m', 'Grandes touches utilisables avec des gants, écran à fort contraste', 'Batterie lithium-polymère : 24 h d\'autonomie, charge en moins de 4 h', 'Clip acier inox, 112 × 76 × 33 mm, 224 g'],
       inclus: ['Chargeur'],
       note: 'Rendu calibré et testé. Faites un test de fonctionnement (bump test) avant chaque utilisation.', conso: [] },
-    { id: 'camera-thermique', cat: 'mesure', picto: 'camera-thermique', nom: 'Caméra thermique', marque: 'FLIR, Testo', parc: 1, valeur: 3000, jour: 70, poids: 1, modeleAConfirmer: true, site: 'https://www.flir.fr',
+    { id: 'camera-thermique', etalonnage: { certificat: false, unites: [] }, cat: 'mesure', picto: 'camera-thermique', nom: 'Caméra thermique', marque: 'FLIR, Testo', parc: 1, valeur: 3000, jour: 70, poids: 1, modeleAConfirmer: true, site: 'https://www.flir.fr',
       resume: 'Recherche de fuites, points chauds, défauts d\'isolation et de circulation.',
       plage: ['Températures de l\'ordre de −20 à +400 °C selon modèle'],
       caracs: ['Image thermique et image visible', 'Rapport avec logiciel', GENERIQUE], inclus: ['Batteries et chargeur', 'Câble USB', 'Mallette'], conso: [] },
-    { id: 'enregistreurs-th', photo: 'photos/enregistreur-kh50.jpg', fiche: 'fiches/kimo-kistock-kt50-kh50.pdf',
+    { id: 'enregistreurs-th', etalonnage: { certificat: true, unites: [] }, photo: 'photos/enregistreur-kh50.jpg', fiche: 'fiches/kimo-kistock-kt50-kh50.pdf',
       galerie: [{ src: 'photos/enregistreur-kh50-dos.jpg', legende: 'Dos : trappe à piles 2 × CR2032 et fixation magnétique' }],
       cat: 'mesure', picto: 'enregistreur', nom: 'Enregistreur température et humidité Kimo Kistock KH50', marque: 'Kimo (Sauermann)', ref: 'KH50 (24912)', parc: 2, valeur: 200, jour: 10, poids: 0.04,
       site: 'https://directindustry.com/prod/sauermann/product-11846-1717661.html',
@@ -560,6 +560,33 @@
   function* jours(debut, fin) { for (let s = debut; s <= fin; s = ajouterJours(s, 1)) yield s; }
 
   const materiel = id => MATERIELS.find(m => m.id === id);
+
+  /* ---------- Étalonnage des appareils de mesure ----------
+     Dans chaque matériel concerné : etalonnage: { certificat: true si un certificat est remis avec l'appareil,
+     unites: [{ serie: 'n° de série', validite: 'AAAA-MM-JJ' (fin de validité de l'étalonnage) }] }. */
+  const dateFr = s => (enDate(s) ? s.split('-').reverse().join('/') : '');
+  function etalonnage(m, jour = aujourdhui()) {
+    if (!m || !m.etalonnage) return null;
+    const unites = (m.etalonnage.unites || []).map(u => {
+      const etat = !u.validite ? 'inconnue' : u.validite < jour ? 'expiree' : ecart(jour, u.validite) <= 30 ? 'bientot' : 'valide';
+      return { serie: u.serie || '', validite: u.validite || '', etat };
+    });
+    return { certificat: !!m.etalonnage.certificat, unites };
+  }
+  function etalonnageLignes(m, jour = aujourdhui()) {
+    const e = etalonnage(m, jour);
+    if (!e) return [];
+    const lignes = [e.certificat
+      ? 'Certificat d\'étalonnage remis avec l\'appareil : copie fournie sur demande pour joindre à votre rapport.'
+      : 'Certificat d\'étalonnage : précisez votre besoin à la réservation, nous vous indiquons le document disponible.'];
+    const connues = e.unites.filter(u => u.etat !== 'inconnue');
+    if (!connues.length) lignes.push('Numéro de série et date de fin de validité de l\'étalonnage indiqués sur le bon de location.');
+    for (const u of connues) {
+      const qui = u.serie ? `N° de série ${u.serie}` : 'Appareil';
+      lignes.push(u.etat === 'expiree' ? `${qui} : en cours de réétalonnage` : `${qui} : étalonnage valide jusqu'au ${dateFr(u.validite)}`);
+    }
+    return lignes;
+  }
   const categorie = id => CATEGORIES.find(c => c.id === id);
   const arrondi = n => Math.round(n * 100) / 100;
 
@@ -655,5 +682,5 @@
 
   return { TVA, ASSURANCE, REMISE_LONGUE, DUREE_MAX, PORTE_ENGIN, CATEGORIES, MATERIELS, LIVRAISONS, STATUTS, STATUTS_BLOQUANTS,
     materiel, categorie, enDate, ajouterJours, ecart, jourSemaine, aujourdhui, estWeekend, prixUnitaire, controlerPeriode,
-    occupation, disponibles, calendrier, totaliser, euros, dateCourte, MOIS, JOURS };
+    occupation, disponibles, calendrier, totaliser, euros, dateCourte, dateFr, etalonnage, etalonnageLignes, MOIS, JOURS };
 });

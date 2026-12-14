@@ -102,6 +102,7 @@
         ${r.chantier ? `<dt>Chantier</dt><dd>${esc(r.chantier)}</dd>` : ''}
         ${r.reference ? `<dt>Bon de commande</dt><dd>${esc(r.reference)}</dd>` : ''}
         ${r.message ? `<dt>Message</dt><dd>${esc(r.message)}</dd>` : ''}
+        ${r.certificats ? `<dt>Étalonnage</dt><dd><strong>Mesures pour un rapport</strong> : joindre la copie des certificats d'étalonnage, n° de série et dates de validité sur le bon de location.</dd>` : ''}
         <dt>Assurance</dt><dd>${r.assurance ? `Garantie casse-vol (${euros(r.montantAssurance)})` : 'Attestation du client à contrôler au retrait'}</dd>
       </dl>
       <table class="tableau"><thead><tr><th>Matériel</th><th>Période</th><th class="d">HT</th></tr></thead><tbody>
@@ -286,6 +287,12 @@
         <section class="panneau defile"><h2>Matériel</h2><table class="tableau"><thead><tr><th>Matériel</th><th class="d">Parc</th><th class="d">Libres aujourd'hui</th><th class="d">Jour / sem.</th></tr></thead><tbody>
           ${C.MATERIELS.map(m => { const l = C.disponibles(m.id, a, a, actives, donnees.blocages); return `<tr><td>${esc(m.nom)}<br><span class="discret">${esc(C.categorie(m.cat).nom)}</span></td><td class="d num">${m.parc}</td><td class="d num ${l ? '' : 'erreur'}">${l}</td><td class="d num">${euros(m.jour)} / ${euros(m.semaine)}</td></tr>`; }).join('')}
         </tbody></table><p class="discret">Tarifs et quantités du parc : fichier <code>location/catalogue.js</code>.</p></section>
+        <section class="panneau"><h2>Étalonnages</h2>
+          ${C.MATERIELS.filter(m => m.etalonnage).map(m => { const e = C.etalonnage(m, a);
+            const lignes = e.unites.length ? e.unites.map(u => `<span class="${u.etat === 'expiree' ? 'erreur' : u.etat === 'bientot' ? 'attention' : ''}">${esc(u.serie || 'N° de série ?')} · ${u.etat === 'inconnue' ? 'date non renseignée' : `${u.etat === 'expiree' ? 'expiré le' : 'valide jusqu\'au'} ${C.dateFr(u.validite)}${u.etat === 'bientot' ? ' (à renouveler)' : ''}`}</span>`).join('<br>') : '<span class="discret">N° de série et date de validité à renseigner</span>';
+            return `<div class="mouvement"><div class="qui"><strong>${esc(m.nom)}</strong><span>${e.certificat ? 'Certificat remis au client' : 'Certificat à préciser'} · ${m.parc} u.</span></div><div class="d">${lignes}</div></div>`; }).join('')}
+          <p class="discret">N° de série et fins de validité : champ <code>etalonnage.unites</code> de chaque appareil dans <code>location/catalogue.js</code>. Alerte 30 jours avant l'échéance.</p>
+        </section>
         <section class="panneau"><h2>Immobiliser du matériel</h2>
           <form class="grille-champs" id="f-bloc">
             <label class="large">Matériel<select name="materiel">${C.MATERIELS.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('')}</select></label>
