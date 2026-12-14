@@ -160,7 +160,7 @@
         { materiel: 'balometre', grandeur: ['air'], detail: () => 'Débit à la bouche de 35 à 4 250 m³/h, livré avec certificat d\'étalonnage' },
         { materiel: 'enregistreurs-th', grandeur: ['ambiance'], detail: () => 'Suivi sur plusieurs jours, export des courbes en PDF' },
         { materiel: 'enregistreur-pression', grandeur: ['pression'], detail: () => 'Courbe d\'épreuve pour le procès-verbal' },
-        { materiel: 'analyseur', grandeur: ['gaz'] },
+        { materiel: 'analyseur', grandeur: ['gaz'], detail: () => 'Ticket imprimé ou rapport PDF, appareil homologué EN 50379, protocole d\'étalonnage fourni' },
         { materiel: 'multigaz', grandeur: ['gaz'], detail: () => 'Sécurité de l\'intervenant : LIE, O₂, CO, H₂S' },
         { materiel: 'camera-thermique', grandeur: ['thermo'] },
         { materiel: 'camera', grandeur: ['video'], detail: () => 'Enregistrement vidéo et photo, diagnostic du Ø 20 au Ø 400' },
