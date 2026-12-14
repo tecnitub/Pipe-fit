@@ -162,7 +162,7 @@
         { materiel: 'enregistreur-pression', grandeur: ['pression'], detail: () => 'Courbe d\'épreuve pour le procès-verbal' },
         { materiel: 'analyseur', grandeur: ['gaz'], detail: () => 'Ticket imprimé ou rapport PDF, appareil homologué EN 50379, protocole d\'étalonnage fourni' },
         { materiel: 'multigaz', grandeur: ['gaz'], detail: () => 'Sécurité de l\'intervenant : LIE, O₂, CO, H₂S' },
-        { materiel: 'camera-thermique', grandeur: ['thermo'] },
+        { materiel: 'camera-thermique', grandeur: ['thermo'], detail: () => 'Images 320 × 240 et rapport PDF, protocole d\'étalonnage fourni' },
         { materiel: 'camera', grandeur: ['video'], detail: () => 'Enregistrement vidéo et photo, diagnostic du Ø 20 au Ø 400' },
       ] },
     { id: 'froid', titre: 'Intervenir sur un circuit frigorifique', desc: 'Charge, tirage au vide, récupération du fluide, recherche de fuite.', picto: 'manifold',
