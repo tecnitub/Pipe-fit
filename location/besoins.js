@@ -146,7 +146,7 @@
       solutions: [
         { materiel: 'valise-aeraulique', detail: () => 'En gaine (hélice, Pitot) ou aux bouches avec les cônes' },
         { materiel: 'cones', debit: [10, 400], detail: () => 'Débits aux bouches, en soufflage et en extraction' },
-        { materiel: 'balometre', debit: [40, 3500], detail: () => 'Diffuseurs et gros débits, hotte 610 × 610' },
+        { materiel: 'balometre', debit: [35, 4250], detail: () => 'Directement sur la bouche, hotte 610 × 610 : débit, température, humidité et taux de renouvellement d\'air' },
         { materiel: 'enregistreurs-th' },
       ] },
     { id: 'rapport', titre: 'Réaliser des mesures pour un rapport', desc: 'Bureaux de contrôle et diagnostic : appareils de mesure avec certificat d\'étalonnage, n° de série et date de validité.', picto: 'mesure',
@@ -157,7 +157,7 @@
         { materiel: 'rcc', grandeur: ['eau'], detail: () => 'Valise d\'équilibrage multimarque' },
         { materiel: 'valise-aeraulique', grandeur: ['air'], detail: () => 'Vitesse, débit et pression en gaine et aux bouches' },
         { materiel: 'cones', grandeur: ['air'], detail: () => 'Avec la valise MP 210, débits aux bouches de 10 à 400 m³/h' },
-        { materiel: 'balometre', grandeur: ['air'] },
+        { materiel: 'balometre', grandeur: ['air'], detail: () => 'Débit à la bouche de 35 à 4 250 m³/h, livré avec certificat d\'étalonnage' },
         { materiel: 'enregistreurs-th', grandeur: ['ambiance'], detail: () => 'Suivi sur plusieurs jours, export des courbes en PDF' },
         { materiel: 'enregistreur-pression', grandeur: ['pression'], detail: () => 'Courbe d\'épreuve pour le procès-verbal' },
         { materiel: 'analyseur', grandeur: ['gaz'] },
