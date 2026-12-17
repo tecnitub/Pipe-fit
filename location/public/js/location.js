@@ -3,7 +3,7 @@
 // sans serveur garde des adresses #/… (même chemin après le #). Les prix affichés sont calculés avec catalogue.js ; le serveur les recalcule à l'envoi.
 (function () {
   'use strict';
-  const C = window.Catalogue, P = window.Pictos, B = window.Besoins;
+  const C = window.Catalogue, P = window.Pictos, B = window.Besoins, S = window.Services;
   // Urgence chauffage : numéro affiché et engagement de rappel (à ajuster selon l'organisation de l'astreinte)
   const URGENCE = { tel: '04 75 32 42 31', telLien: '+33475324231', rappel: 'Aux heures d\'ouverture, nous vous rappelons dans l\'heure' };
   const app = document.getElementById('app');
@@ -77,7 +77,8 @@
       panier: '/reservation', kit: `/kits/${arg}`, urgence: '/urgence-chauffage', comment: '/comment-louer' };
     return (table[page] != null ? table[page] : `/${chemin}`) + suite;
   }
-  const NAV = { location: 'location', categorie: 'location', besoin: 'besoin', kits: 'kits', 'urgence-chauffage': 'urgence-chauffage', reservation: 'reservation', suivi: 'suivi', 'comment-louer': 'comment-louer' };
+  const NAV = { location: 'location', categorie: 'location', besoin: 'besoin', kits: 'kits', 'urgence-chauffage': 'urgence-chauffage', reservation: 'reservation', suivi: 'suivi', 'comment-louer': 'comment-louer',
+    services: 'services', prestations: 'services', 'compte-pro': 'services', 'location-longue-duree': 'services', occasion: 'services', 'chauffage-saisonnier': 'services' };
   function route() {
     const u = new URL(cheminActuel(), 'http://site');
     const seg = u.pathname.split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
@@ -99,6 +100,8 @@
     else if (a === 'suivi') suivi('', params);
     else if (a === 'comment-louer') comment();
     else if (a === 'conditions') conditions();
+    else if (a === 'occasion' && !b) occasionPage();
+    else if (['services', 'prestations', 'compte-pro', 'location-longue-duree', 'chauffage-saisonnier'].includes(a)) { pageFixe(u.pathname); monterDemande(); }
     else pageFixe(u.pathname);
     // Même titre que la page envoyée par le serveur (lu par les moteurs de recherche)
     const ref = window.Pages.page(u.pathname);
@@ -203,7 +206,8 @@
         return `<a class="cat" href="/categorie/${c.id}"><span class="picto">${P.categorie(c.id)}</span><span><strong>${esc(c.nom)}</strong><span>${esc(c.desc)} ${n} modèle${n > 1 ? 's' : ''}.</span></span></a>`;
       }).join('')}</div></section>
       <section class="section"><h2>Les plus demandés</h2><div class="cartes">${vedettes.map(m => carteMateriel(m)).join('')}</div></section>
-      <section class="section"><a class="bandeau-pro" href="/besoin/rapport"><span class="bandeau-pro-icone" aria-hidden="true">✓</span><span><strong>Professionnels du contrôle et du diagnostic</strong> : appareils de mesure étalonnés pour vos rapports (débits d'eau et d'air, équilibrage, température, humidité, gaz, inspection vidéo). Certificat d'étalonnage, numéro de série et date de validité indiqués sur le bon de location ; location à la semaine, −${C.REMISE_LONGUE.taux * 100} % dès 4 semaines.</span><span class="btn btn-secondaire btn-petit">Choisir un appareil</span></a></section>
+      <section class="section"><a class="bandeau-pro" href="/besoin/rapport"><span class="bandeau-pro-icone" aria-hidden="true">✓</span><span><strong>Professionnels du contrôle et du diagnostic</strong> : appareils de mesure étalonnés pour vos rapports (débits d'eau et d'air, équilibrage, température, humidité, gaz, inspection vidéo). Certificat d'étalonnage, numéro de série et date de validité indiqués sur le bon de location ; location à la semaine, ${C.texteRemises()}.</span><span class="btn btn-secondaire btn-petit">Choisir un appareil</span></a></section>
+      <section class="section"><div class="titre-section"><h2>Nos services</h2><a href="/services">Tous les services ›</a></div><div class="services">${window.Pages.listeServices().map(x => `<a class="service-tuile" href="${x.url}"><span class="picto">${P.html(x.picto, x.nom)}</span><strong>${esc(x.nom)}</strong><span>${esc(x.desc)}</span></a>`).join('')}</div></section>
       <section class="section"><h2>Comment ça marche</h2><div class="etapes">
         <div class="etape"><h3>Choisissez</h3><p>Le matériel et vos dates : le calendrier montre ce qui est libre, jour par jour.</p></div>
         <div class="etape"><h3>Réservez</h3><p>Retrait à l'agence ou livraison sur chantier, avec ou sans garantie casse-vol. Aucun paiement en ligne.</p></div>
@@ -400,7 +404,7 @@
             <div class="tarif"><small>Week-end</small><strong class="num">${euros(ms.reduce((s, m) => s + m.weekend, 0))}</strong><small>ven. soir → lun. matin</small></div>
             <div class="tarif"><small>Semaine</small><strong class="num">${euros(p.semaine)}</strong><small>7 jours</small></div>
           </div>
-          <p class="discret">Caution totale : ${euros(p.caution)} (non encaissée). Dès 4 semaines : −${C.REMISE_LONGUE.taux * 100} %.</p>
+          <p class="discret">Caution totale : ${euros(p.caution)} (non encaissée). Longue durée : ${C.texteRemises()}.</p>
           <h2>Contenu du kit</h2>
           <div class="solutions">${ms.map(m => `<div class="solution">
             <a class="solution-visuel" href="/location/${m.id}">${visuel(m)}</a>
@@ -529,6 +533,93 @@
     conseil();
   }
 
+  /* ---------- Services : formulaires de demande (prestation, compte pro, occasion, saisonnier, longue durée) ---------- */
+  let annoncesChargees = [];
+  async function occasionPage() {
+    const rendre = () => { const p = window.Pages.page('/occasion', '', { annonces: annoncesChargees }); document.title = p.titre; app.innerHTML = p.contenu; monterDemande(); };
+    rendre();
+    try { annoncesChargees = (await api('annonces')).annonces; if (cheminActuel().split('?')[0] === '/occasion') rendre(); } catch (e) { /* page sans annonces */ }
+  }
+  const option = (v, l, sel) => `<option value="${esc(v)}"${v === sel ? ' selected' : ''}>${esc(l)}</option>`;
+  function champsPropres(type, arg) {
+    if (type === 'prestation') return `<label class="large">Prestation<select name="d-prestation">${S.PRESTATIONS.map(p => option(p.id, `${p.nom} (dès ${euros(p.prix)} HT ${p.unite})`, arg)).join('')}</select></label>
+      <label>Date souhaitée <span class="discret">(facultatif)</span><input type="date" name="d-date" min="${demain()}"></label>
+      <label>Quantité <span class="discret">(facultatif)</span><input name="d-quantite" placeholder="Bouches, vannes, logements, mètres…"></label>
+      <label class="large">Adresse du site <span class="discret">(facultatif)</span><input name="d-adresse" autocomplete="street-address"></label>`;
+    if (type === 'compte-pro') return `<label>Activité<select name="d-activite">${S.COMPTE_PRO.activites.map(a => option(a, a)).join('')}</select></label>
+      <label>Locations prévues<select name="d-volume">${S.COMPTE_PRO.volumes.map(a => option(a, a)).join('')}</select></label>
+      <label class="large">Adresse de facturation <span class="discret">(si différente)</span><input name="d-adresseFacturation"></label>
+      <label class="case large"><input type="checkbox" name="d-mensuelle" checked><span>Je souhaite une facture mensuelle unique, payable à 30 jours</span></label>`;
+    if (type === 'occasion') {
+      const l = annoncesChargees.filter(a => a.statut === 'vente');
+      return `<label class="large">Matériel<select name="d-annonce">${l.map(a => option(a.id, `${a.titre} — ${euros(a.prix)} HT`, arg)).join('')}${option('', 'Autre matériel : prévenez-moi quand il est en vente', l.length ? null : '')}</select></label>
+        <label class="large" data-si-alerte>Matériel recherché<input name="d-recherche" placeholder="ex. sertisseuse REMS, poste TIG, palan 1 t…"></label>
+        <label data-si-annonce>Votre offre HT <span class="discret">(facultatif)</span><input name="d-offre" inputmode="decimal"></label>
+        <label class="case" data-si-annonce><input type="checkbox" name="d-livraison"><span>Livraison souhaitée</span></label>`;
+    }
+    if (type === 'saisonnier') return `<label>Type de bâtiment<select name="d-typeSite">${S.SAISONNIER.typesSite.map(t => option(t, t)).join('')}</select></label>
+      <label>Nombre de sites<input name="d-sites" type="number" min="1" max="50" value="1"></label>
+      <label>Puissance de la plus grosse chaufferie (kW) <span class="discret">(si connue)</span><input name="d-kw" inputmode="decimal"></label>
+      <label>Énergie<select name="d-energie"><option value="">Je ne sais pas</option><option>Gaz</option><option>Fioul</option><option>Réseau de chaleur</option><option>Électricité</option><option>Bois</option></select></label>
+      <label class="case large"><input type="checkbox" name="d-astreinte" checked><span>Astreinte de vos techniciens pendant la saison de chauffe</span></label>`;
+    if (type === 'longue-duree') return `<label class="large">Matériel souhaité<textarea name="d-materiels" placeholder="ex. 2 sertisseuses REMS, 1 chaufferie 150 kW, 1 palan 1 t…"></textarea></label>
+      <label>Début<input type="date" name="d-debut" min="${demain()}"></label>
+      <label>Durée (mois)<input name="d-mois" type="number" min="1" max="60" value="6"></label>
+      <label class="case large"><input type="checkbox" name="d-livraison"><span>Livraison et reprise sur chantier</span></label>`;
+    return '';
+  }
+  const TITRES_DEMANDE = { prestation: 'Demander un devis', 'compte-pro': 'Demande d\'ouverture de compte', occasion: 'Je suis intéressé', saisonnier: 'Demander une proposition', 'longue-duree': 'Demander un devis longue durée' };
+  function monterDemande() {
+    const z = document.getElementById('zone-demande');
+    if (!z) return;
+    const type = z.dataset.type, arg = z.dataset.arg, cl = relire(CLE_CLIENT, {}), v = k => esc(cl[k] || '');
+    const pro = type === 'compte-pro';
+    z.innerHTML = `<form class="encart form-demande" id="f-demande" novalidate>
+      <div class="grille-champs">${champsPropres(type, arg)}
+        <label>${pro ? 'Raison sociale' : 'Entreprise, syndic, établissement <span class="discret">(facultatif)</span>'}<input name="societe" autocomplete="organization" value="${v('societe')}"${pro ? ' required' : ''}></label>
+        ${pro ? `<label>SIRET<input name="siret" inputmode="numeric" value="${v('siret')}" required></label>` : ''}
+        <label>Nom et prénom<input name="nom" autocomplete="name" required value="${v('nom')}"></label>
+        <label>Téléphone<input name="tel" type="tel" autocomplete="tel" required value="${v('tel')}"></label>
+        <label>E-mail${pro ? '' : ' <span class="discret">(facultatif)</span>'}<input name="email" type="email" autocomplete="email" value="${v('email')}"${pro ? ' required' : ''}></label>
+        <label>Code postal${['prestation', 'saisonnier'].includes(type) ? '' : ' <span class="discret">(facultatif)</span>'}<input name="cp" inputmode="numeric" maxlength="5"></label>
+        <label>Ville<input name="ville"></label>
+        <label class="large">Message <span class="discret">(facultatif)</span><textarea name="message"></textarea></label>
+      </div>
+      <button class="btn btn-primaire" type="submit" id="d-envoyer">${esc(TITRES_DEMANDE[type] || 'Envoyer')}</button>
+      <span class="discret">Sans engagement : nous vous rappelons sous 48 h ouvrées.</span>
+    </form>`;
+    const f = document.getElementById('f-demande'), el = n => f.elements[n], val = n => (el(n) ? (el(n).type === 'checkbox' ? el(n).checked : el(n).value) : '');
+    const majOccasion = () => {
+      if (type !== 'occasion') return;
+      const alerte = !val('d-annonce');
+      f.querySelectorAll('[data-si-alerte]').forEach(x => { x.hidden = !alerte; });
+      f.querySelectorAll('[data-si-annonce]').forEach(x => { x.hidden = alerte; });
+    };
+    f.addEventListener('change', majOccasion); majOccasion();
+    // Boutons « Je suis intéressé » des annonces
+    app.querySelectorAll('[data-annonce]').forEach(b => b.addEventListener('click', () => {
+      if (el('d-annonce')) { el('d-annonce').value = b.dataset.annonce; majOccasion(); }
+      z.scrollIntoView({ behavior: 'smooth', block: 'start' }); el('nom').focus({ preventScroll: true });
+    }));
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const btn = document.getElementById('d-envoyer');
+      const details = {};
+      [...f.elements].filter(x => x.name && x.name.startsWith('d-')).forEach(x => { details[x.name.slice(2)] = x.type === 'checkbox' ? x.checked : x.value; });
+      btn.disabled = true; btn.textContent = 'Envoi…';
+      try {
+        const r = await api('demandes', { type, details, nom: val('nom'), tel: val('tel'), email: val('email'), societe: val('societe'), siret: val('siret'), cp: val('cp'), ville: val('ville'), message: val('message') });
+        stocker(CLE_CLIENT, { ...cl, nom: val('nom'), tel: val('tel'), email: val('email') || cl.email, societe: val('societe') || cl.societe, ...(val('siret') ? { siret: val('siret') } : {}) });
+        z.innerHTML = `<div class="carte-confirm"><div class="coche" aria-hidden="true">✓</div><h2>Demande envoyée</h2>
+          <p>Numéro <strong>${esc(r.numero)}</strong> (${esc(S.TYPES[r.type])}). Nous vous rappelons sous 48 h ouvrées au <strong>${esc(val('tel'))}</strong>.</p>
+          <p class="discret">Pour aller plus vite, appelez l'agence au <a href="tel:${URGENCE.telLien}">${esc(URGENCE.tel)}</a> en donnant ce numéro.</p></div>`;
+      } catch (err) {
+        toast(err.message, true);
+        btn.disabled = false; btn.textContent = TITRES_DEMANDE[type] || 'Envoyer';
+      }
+    });
+  }
+
   /* ---------- Fiche matériel avec calendrier ---------- */
   function fiche(id) {
     const m = C.materiel(id);
@@ -553,7 +644,7 @@
             <div class="tarif"><small>Semaine</small><strong class="num">${euros(m.semaine)}</strong><small>7 jours</small></div>
           </div>
           <a class="btn btn-primaire btn-large vers-resa" href="#resa" data-vers-resa>Voir les disponibilités et réserver</a>
-          <p class="discret">Dès 4 semaines : −${C.REMISE_LONGUE.taux * 100} %. Caution : ${euros(m.caution)} par unité (non encaissée). ${m.parc} unité${m.parc > 1 ? 's' : ''} dans notre parc.</p>
+          <p class="discret">Longue durée : ${C.texteRemises()} (<a href="/location-longue-duree">détails</a>). Caution : ${euros(m.caution)} par unité (non encaissée). ${m.parc} unité${m.parc > 1 ? 's' : ''} dans notre parc.</p>
           ${m.caces ? `<div class="alerte">${esc(m.caces)}</div>` : ''}
           ${m.note ? `<div class="alerte info">${esc(m.note)}</div>` : ''}
           ${m.formation ? `<div class="alerte info">${esc(m.formation)}</div>` : ''}
@@ -711,7 +802,7 @@
           <tr><td>Jour</td><td class="d num">${euros(m.jour)}</td></tr>
           <tr><td>Week-end (ven. soir → lun. matin)</td><td class="d num">${euros(m.weekend)}</td></tr>
           <tr><td>Semaine (7 jours)</td><td class="d num">${euros(m.semaine)}</td></tr>
-          <tr><td>Dès 4 semaines</td><td class="d num">−${C.REMISE_LONGUE.taux * 100} %</td></tr>
+          ${C.REMISES_LONGUES.map(r => `<tr><td>Dès ${esc(r.nom)}</td><td class="d num">−${Math.round(r.taux * 100)} %</td></tr>`).join('')}
           <tr><td>Caution (non encaissée)</td><td class="d num">${euros(m.caution)}</td></tr>
           <tr><td>Garantie casse-vol (facultative)</td><td class="d">${C.ASSURANCE * 100} % du montant de la location</td></tr>
         </tbody></table>
@@ -766,7 +857,7 @@
               <label>SIRET <span class="discret">(facultatif)</span><input name="siret" inputmode="numeric" value="${v('siret')}"></label>
               <label>Nom et prénom<input name="nom" autocomplete="name" required value="${v('nom')}"></label>
               <label>Téléphone<input name="tel" type="tel" autocomplete="tel" required value="${v('tel')}"></label>
-              <label class="large">E-mail<input name="email" type="email" autocomplete="email" required value="${v('email')}"></label>
+              <label class="large">E-mail<input name="email" type="email" autocomplete="email" required value="${v('email')}"><span class="discret">Compte professionnel : utilisez l'adresse e-mail du compte, la remise s'applique automatiquement à l'envoi. <a href="/compte-pro">Ouvrir un compte</a></span></label>
               <label>Chantier <span class="discret">(facultatif)</span><input name="chantier" value=""></label>
               <label>N° de bon de commande <span class="discret">(facultatif)</span><input name="reference" value=""></label>
               <label class="large">Message <span class="discret">(facultatif)</span><textarea name="message" placeholder="Accès au chantier, accessoires supplémentaires…"></textarea></label>
@@ -877,6 +968,7 @@
   function detailReservation(r) {
     return `<table class="tableau"><thead><tr><th>Matériel</th><th>Période</th><th class="d">Montant HT</th></tr></thead><tbody>
       ${r.lignes.map(l => `<tr><td>${l.qte > 1 ? `${l.qte} × ` : ''}${esc(l.nom)}</td><td>${plage(l.debut, l.fin)}<br><span class="discret">${nbJours(l.debut, l.fin)}</span></td><td class="d num">${euros(l.montant)}</td></tr>`).join('')}
+      ${r.remisePro ? `<tr><td colspan="2">Remise compte professionnel (${Math.round(r.remisePro.taux * 100)} %)</td><td class="d num">−${euros(r.remisePro.montant)}</td></tr>` : ''}
       <tr><td colspan="2">${esc(r.livraison.nom)}${r.livraison.ville ? ` — ${esc(r.livraison.ville)}` : ''}</td><td></td></tr>
       <tr><td colspan="2"><strong>Total TTC</strong> <span class="discret">(${euros(r.ht)} HT)</span></td><td class="d num"><strong>${euros(r.ttc)}</strong></td></tr>
       <tr><td colspan="2" class="discret">Caution non encaissée</td><td class="d num discret">${euros(r.caution)}</td></tr>
@@ -936,7 +1028,9 @@
       <h2>Tarifs</h2>
       <p><strong>Jour</strong> : retrait le matin à partir de 7 h 30, retour le soir avant 17 h 30. Une location sur plusieurs jours compte chaque jour calendaire, du jour de retrait au jour de retour inclus.</p>
       <p><strong>Week-end</strong> : retrait le vendredi après 16 h (ou le samedi matin), retour le lundi avant 9 h. Le forfait s'applique automatiquement quand vos dates vont du vendredi ou samedi au dimanche ou lundi.</p>
-      <p><strong>Semaine</strong> : 7 jours consécutifs. Au-delà, chaque semaine complète est au tarif semaine et les jours restants au tarif jour, sans jamais dépasser le prix d'une semaine. Dès 4 semaines, −${C.REMISE_LONGUE.taux * 100} % sur l'ensemble.</p>
+      <p><strong>Semaine</strong> : 7 jours consécutifs. Au-delà, chaque semaine complète est au tarif semaine et les jours restants au tarif jour, sans jamais dépasser le prix d'une semaine.</p>
+      <p><strong>Longue durée</strong> : ${C.texteRemises()}, jusqu'à ${C.DUREE_MAX} jours en ligne (au-delà, sur devis). <a href="/location-longue-duree">Location longue durée</a>.</p>
+      <p><strong>Compte professionnel</strong> : remise sur toutes vos locations et facture mensuelle. <a href="/compte-pro">Ouvrir un compte</a>.</p>
       <h2>Livraison sur chantier</h2>
       <p>${C.LIVRAISONS.filter(z => z.prix).map(z => `${esc(z.nom)} : ${euros(z.prix)} HT`).join(' ; ')}, aller et retour compris. Supplément porte-engin pour les engins lourds (gerbeur, chaufferies…) : ${euros(C.PORTE_ENGIN)} HT.</p>
       <h2>Caution et assurance</h2>

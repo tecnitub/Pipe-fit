@@ -1,9 +1,9 @@
 // Règles de gestion des réservations, sans stockage : partagées par le serveur (SQLite) et la démonstration (stockage de l'appareil).
 // Toutes les données reçues du navigateur sont filtrées ici ; prix et disponibilités sont recalculés avec le catalogue.
 (function (racine, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'), require('./besoins'));
-  else racine.Moteur = fabrique(racine.Catalogue, racine.Besoins);
-})(typeof self !== 'undefined' ? self : this, function (C, B) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'), require('./besoins'), require('./services'));
+  else racine.Moteur = fabrique(racine.Catalogue, racine.Besoins, racine.Services);
+})(typeof self !== 'undefined' ? self : this, function (C, B, S) {
   'use strict';
 
   const erreur = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -44,19 +44,28 @@
     }
   }
 
+  // Compte professionnel ouvert pour cette adresse e-mail (demande « compte-pro » acceptée par l'agence avec une remise)
+  const comptePour = (email, comptes = []) => comptes.find(c => c.email === email) || null;
+  function comptesPro(demandes = []) {
+    return demandes.filter(d => d.type === 'compte-pro' && d.statut === 'acceptee' && d.remise > 0 && d.email)
+      .map(d => ({ email: d.email, societe: d.societe, remise: d.remise, numero: d.numero, mensuelle: !!(d.details && d.details.mensuelle) }));
+  }
+
   // Nouvelle demande de réservation (statut « demande », confirmée ensuite par l'agence)
-  function creer(b, { reservations = [], blocages = [], numero, maintenant = new Date().toISOString(), aujourdhui = C.aujourdhui() }) {
+  function creer(b, { reservations = [], blocages = [], comptes = [], numero, maintenant = new Date().toISOString(), aujourdhui = C.aujourdhui() }) {
     const cl = client(b.client), liv = livraison(b.livraison);
     if (!b.cgl) throw erreur('Acceptez les conditions générales de location');
     const assurance = !!b.assurance;
     if (!assurance && !b.attestation) throw erreur('Sans la garantie casse-vol, une attestation d\'assurance est demandée au retrait : cochez la case correspondante');
     const lignes = (Array.isArray(b.lignes) ? b.lignes : []).slice(0, 30).map(ligne);
+    const compte = comptePour(cl.email, comptes);
     let total;
-    try { total = C.totaliser(lignes, { livraison: liv.zone, assurance }, { aujourdhuiIso: aujourdhui }); } catch (e) { throw erreur(e.message); }
+    try { total = C.totaliser(lignes, { livraison: liv.zone, assurance, remisePro: compte ? compte.remise : 0 }, { aujourdhuiIso: aujourdhui }); } catch (e) { throw erreur(e.message); }
     verifierDisponibilite(total.lignes, reservations, blocages);
     return { numero, statut: 'demande', created_at: maintenant, updated_at: maintenant, client: cl,
       reference: texte(b.reference, 60), chantier: texte(b.chantier, 120), message: texte(b.message, 2000),
       ...(b.certificats ? { certificats: true } : {}),
+      ...(compte ? { comptePro: { societe: compte.societe, remise: compte.remise, mensuelle: compte.mensuelle, numero: compte.numero } } : {}),
       ...total, livraison: { ...liv, nom: total.livraison.nom }, livraisonPrix: total.livraison.prix,
       historique: [{ statut: 'demande', date: maintenant }] };
   }
@@ -65,6 +74,7 @@
   const vueClient = r => ({ numero: r.numero, statut: r.statut, libelle: C.STATUTS[r.statut], created_at: r.created_at, historique: r.historique,
     lignes: r.lignes.map(l => ({ nom: l.nom, qte: l.qte, debut: l.debut, fin: l.fin, jours: l.jours, montant: l.montant })),
     livraison: { nom: r.livraison.nom, ville: r.livraison.ville }, ht: r.ht, ttc: r.ttc, caution: r.caution,
+    ...(r.remisePro ? { remisePro: r.remisePro } : {}),
     annulable: ['demande', 'confirmee'].includes(r.statut) && r.lignes.every(l => l.debut > C.aujourdhui()) });
 
   function annulerParClient(r, maintenant = new Date().toISOString()) {
@@ -89,9 +99,10 @@
       const lignes = r.lignes.map((x, j) => ({ materiel: x.materiel, qte: x.qte, debut: x.debut, fin: j === i ? fin : x.fin }));
       verifierDisponibilite([lignes[i]], reservations, blocages, r.numero);
       let t;
-      try { t = C.totaliser(lignes, { livraison: r.livraison.zone, assurance: r.assurance }, { admin: true }); } catch (e) { throw erreur(e.message); }
+      try { t = C.totaliser(lignes, { livraison: r.livraison.zone, assurance: r.assurance, remisePro: r.remisePro ? r.remisePro.taux : 0 }, { admin: true }); } catch (e) { throw erreur(e.message); }
       const ancienne = l.fin;
       Object.assign(r, { lignes: t.lignes, location: t.location, montantAssurance: t.montantAssurance, porteEngin: t.porteEngin, ht: t.ht, tva: t.tva, ttc: t.ttc, caution: t.caution });
+      if (t.remisePro) Object.assign(r, { brut: t.brut, remisePro: t.remisePro });
       r.historique.push({ statut: r.statut, date: maintenant, par: 'agence', detail: `Prolongation : ${t.lignes[i].nom} jusqu'au ${C.dateCourte(fin)} (au lieu du ${C.dateCourte(ancienne)})` });
     }
     if (b.avisDemande) {
@@ -151,5 +162,96 @@
     return r;
   }
 
-  return { erreur, texte, creer, vueClient, annulerParClient, modifierAdmin, blocage, numero, verifierDisponibilite, STATUTS_URGENCE, urgence, modifierUrgence };
+  /* ---------- Demandes de services : prestation, compte pro, occasion, contrat saisonnier ---------- */
+  const oui = v => v === true || v === 'on' || v === 'true';
+  const parmi = (v, liste, defaut = '') => (liste.includes(v) ? v : defaut);
+  // annonces : matériel d'occasion en ligne (pour vérifier l'annonce demandée)
+  function demande(b = {}, { numero: n, annonces = [], maintenant = new Date().toISOString() }) {
+    const type = texte(b.type, 20);
+    if (!S.TYPES[type]) throw erreur('Type de demande inconnu');
+    const r = { numero: n, type, statut: 'nouvelle', created_at: maintenant, updated_at: maintenant,
+      nom: texte(b.nom, 100), societe: texte(b.societe, 120), siret: texte(b.siret, 20).replace(/\s/g, ''), email: texte(b.email, 160).toLowerCase(),
+      tel: texte(b.tel, 30), cp: texte(b.cp, 10), ville: texte(b.ville, 80), message: texte(b.message, 2000) };
+    if (!r.nom) throw erreur('Nom obligatoire');
+    if (!/^[\d +().-]{10,}$/.test(r.tel)) throw erreur('Téléphone obligatoire : nous vous rappelons');
+    if ((r.email || type === 'compte-pro') && !emailValide(r.email)) throw erreur('Adresse e-mail invalide');
+    if (r.siret && !/^\d{14}$/.test(r.siret)) throw erreur('Le SIRET comporte 14 chiffres');
+    if (r.cp && !/^\d{5}$/.test(r.cp)) throw erreur('Code postal à 5 chiffres');
+    const d = b.details || {};
+    if (type === 'prestation') {
+      const p = S.prestation(texte(d.prestation, 40));
+      if (!p) throw erreur('Choisissez la prestation');
+      if (!r.cp || !r.ville) throw erreur('Code postal et ville du site obligatoires');
+      const date = texte(d.date, 10);
+      r.details = { prestation: p.id, nom: p.nom, date: C.enDate(date) ? date : '', adresse: texte(d.adresse, 200), quantite: texte(d.quantite, 120) };
+    } else if (type === 'compte-pro') {
+      if (!r.societe) throw erreur('Raison sociale obligatoire');
+      if (!r.siret) throw erreur('SIRET obligatoire pour ouvrir un compte professionnel');
+      r.details = { activite: parmi(d.activite, S.COMPTE_PRO.activites, 'Autre'), volume: parmi(d.volume, S.COMPTE_PRO.volumes, S.COMPTE_PRO.volumes[0]),
+        mensuelle: oui(d.mensuelle), adresseFacturation: texte(d.adresseFacturation, 300) };
+    } else if (type === 'occasion') {
+      // Sans annonce : demande d'alerte (« prévenez-moi quand ce matériel est en vente »)
+      const id = texte(d.annonce, 40), recherche = texte(d.recherche, 300);
+      if (!id) {
+        if (!recherche) throw erreur('Indiquez le matériel recherché');
+        r.details = { annonce: '', recherche };
+      } else {
+        const a = annonces.find(x => x.id === id);
+        if (!a || a.statut === 'vendue') throw erreur('Cette annonce n\'est plus disponible');
+        const offre = Math.round(+String(d.offre || '').replace(',', '.').replace(/[^\d.]/g, '')) || null;
+        r.details = { annonce: a.id, titre: a.titre, prix: a.prix, offre: offre && offre < 10000000 ? offre : null, livraison: oui(d.livraison) };
+      }
+    } else if (type === 'saisonnier') {
+      if (!r.cp || !r.ville) throw erreur('Code postal et ville du site obligatoires');
+      const kw = B.nombre(d.kw) ? Math.round(B.nombre(d.kw)) : null;
+      if (kw && kw > 20000) throw erreur('Puissance invalide (en kW)');
+      const sites = Math.min(50, Math.max(1, Math.floor(+d.sites) || 1));
+      r.details = { typeSite: parmi(d.typeSite, S.SAISONNIER.typesSite, 'Autre'), sites, kw, energie: texte(d.energie, 60), astreinte: oui(d.astreinte) };
+    } else if (type === 'longue-duree') {
+      const materiels = texte(d.materiels, 500), debut = texte(d.debut, 10), mois = Math.floor(+d.mois) || 0;
+      if (!materiels) throw erreur('Indiquez le matériel souhaité');
+      if (!(mois >= 1 && mois <= 60)) throw erreur('Durée en mois entre 1 et 60');
+      r.details = { materiels, debut: C.enDate(debut) ? debut : '', mois, livraison: oui(d.livraison) };
+    }
+    r.historique = [{ statut: 'nouvelle', date: maintenant }];
+    return r;
+  }
+  // Agence : statut, note interne ; pour un compte pro, remise accordée (en %, 30 % au plus) à l'acceptation
+  function modifierDemande(r, b = {}, maintenant = new Date().toISOString()) {
+    if (b.remise != null) {
+      const taux = Math.round(+b.remise) / 100;
+      if (!(taux >= 0 && taux <= C.REMISE_PRO_MAX)) throw erreur(`Remise entre 0 et ${C.REMISE_PRO_MAX * 100} %`);
+      if (r.type !== 'compte-pro') throw erreur('Remise réservée aux comptes professionnels');
+      r.remise = taux;
+    }
+    if (b.statut != null && b.statut !== r.statut) {
+      if (!S.STATUTS[b.statut]) throw erreur('Statut inconnu');
+      if (r.type === 'compte-pro' && b.statut === 'acceptee' && !(r.remise > 0)) throw erreur('Indiquez la remise accordée avant d\'ouvrir le compte');
+      r.statut = b.statut;
+      r.historique.push({ statut: b.statut, date: maintenant, par: 'agence', ...(r.type === 'compte-pro' && b.statut === 'acceptee' ? { detail: `Compte ouvert, remise ${Math.round(r.remise * 100)} %` } : {}) });
+    }
+    if (b.note != null) r.note = texte(b.note, 2000);
+    r.updated_at = maintenant;
+    return r;
+  }
+  // Annonce de matériel d'occasion (créée par l'agence)
+  function annonce(b = {}, id, maintenant = new Date().toISOString()) {
+    const m = C.materiel(texte(b.materiel, 40));
+    const r = { id, materiel: m ? m.id : '', titre: texte(b.titre, 140) || (m ? m.nom : ''), prix: Math.round(+String(b.prix || '').replace(',', '.')) || 0,
+      annee: Math.floor(+b.annee) || null, etat: parmi(b.etat, S.OCCASION.etats, S.OCCASION.etats[2]), description: texte(b.description, 1500),
+      statut: 'vente', created_at: maintenant };
+    if (!r.titre) throw erreur('Titre obligatoire');
+    if (!(r.prix > 0 && r.prix < 1000000)) throw erreur('Prix de vente HT obligatoire');
+    if (r.annee && (r.annee < 1980 || r.annee > new Date().getFullYear())) throw erreur('Année invalide');
+    return r;
+  }
+  function modifierAnnonce(a, b = {}) {
+    if (b.statut != null) { if (!S.STATUTS_ANNONCE[b.statut]) throw erreur('Statut inconnu'); a.statut = b.statut; }
+    if (b.prix != null) { const p = Math.round(+b.prix); if (!(p > 0 && p < 1000000)) throw erreur('Prix invalide'); a.prix = p; }
+    return a;
+  }
+  // Ce que le public voit d'une annonce (photo du matériel du catalogue)
+  const vueAnnonce = a => { const m = C.materiel(a.materiel); return { id: a.id, titre: a.titre, prix: a.prix, annee: a.annee, etat: a.etat, description: a.description, statut: a.statut, materiel: a.materiel, photo: m && m.photo ? m.photo : null, ...(a.exemple ? { exemple: true } : {}) }; };
+
+  return { erreur, texte, creer, comptesPro, demande, modifierDemande, annonce, modifierAnnonce, vueAnnonce, vueClient, annulerParClient, modifierAdmin, blocage, numero, verifierDisponibilite, STATUTS_URGENCE, urgence, modifierUrgence };
 });

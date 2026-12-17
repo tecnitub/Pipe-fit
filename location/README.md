@@ -78,7 +78,7 @@ pour la navigation. Pages et textes : `location/pages.js` (partagé par le serve
 ## Règles de prix (`location/catalogue.js`)
 
 - Jours calendaires du retrait au retour inclus ; semaines complètes au tarif semaine, jours restants au tarif jour
-  sans dépasser une semaine ; −10 % dès 28 jours ; 180 jours au plus en ligne.
+  sans dépasser une semaine ; −10 % dès 28 jours, −15 % dès 90 jours, −20 % dès 180 jours ; 365 jours au plus en ligne ; remise du compte professionnel en plus.
 - Forfait week-end : retrait vendredi ou samedi, retour dimanche ou lundi (4 jours au plus).
 - Pas de retrait le dimanche ni le jour même.
 - Le serveur recalcule toujours prix et disponibilités ; la réservation est enregistrée dans une transaction, deux
@@ -114,6 +114,28 @@ Le parc (modèles, quantités, tarifs, cautions) et les zones de livraison se mo
 - **Recherche « Réaliser des mesures pour un rapport »** : choix de la mesure (eau, air, température et humidité,
   pression, gaz, thermographie, inspection vidéo).
 - **Réservation** : case « Mesures pour un rapport » proposée dès qu'un appareil étalonnable est dans la réservation.
+
+## Services (`location/services.js`)
+
+Page `/services` (menu « Services ») et pages indexées, chacune avec son formulaire de demande. Les demandes
+(`POST /api/demandes`, numéros `DEM-AAAA-NNNN`) arrivent dans l'onglet **Demandes** de l'administration (statuts
+nouvelle, client contacté, devis envoyé, acceptée, sans suite ; note interne) et en tête de « Aujourd'hui ».
+
+- **Prestations avec technicien** (`/prestations`, `/prestations/<id>`) : équilibrage aéraulique, équilibrage hydraulique,
+  thermographie, inspection vidéo, contrôle de combustion, désembouage. Prix « dès » indicatifs dans `PRESTATIONS`
+  (à ajuster), déroulement, livrables, matériel utilisé (lien vers la location).
+- **Compte professionnel** (`/compte-pro`) : demande avec raison sociale, SIRET et e-mail. L'agence indique la remise
+  (30 % au plus) puis « Ouvrir le compte » : les réservations faites avec cette adresse e-mail reçoivent la remise,
+  calculée par le serveur sur le montant de la location (ligne « Remise compte professionnel » ; compte pro affiché
+  dans le volet de la réservation). Fermer un compte : passer la demande en « Sans suite ».
+- **Location longue durée** (`/location-longue-duree`) : −10 % dès 4 semaines, −15 % dès 3 mois, −20 % dès 6 mois
+  (`REMISES_LONGUES` dans `catalogue.js`), réservation en ligne jusqu'à 365 jours ; au-delà ou pour plusieurs
+  matériels, demande de devis.
+- **Matériel d'occasion** (`/occasion`) : annonces créées dans l'onglet **Occasion** de l'administration (matériel du
+  parc pour la photo, prix HT, année, état, description ; statuts en vente, réservée, vendue). Le visiteur envoie
+  « Je suis intéressé » (avec une offre) ou une alerte pour un matériel recherché.
+- **Contrat chauffage saisonnier** (`/chauffage-saisonnier`) : chaufferie réservée d'octobre à avril pour les syndics,
+  bailleurs et collectivités ; demande avec type de bâtiment, nombre de sites, puissance, astreinte.
 
 ## Démonstration sans serveur
 

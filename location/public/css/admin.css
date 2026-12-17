@@ -78,3 +78,15 @@ body.admin { background: var(--fond-gris); }
 .urgence-carte .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
 .bloc-avis { background: var(--fond-gris); border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
 .bloc-avis .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+/* Demandes de services et matériel d'occasion */
+.type-demande { font-size: .76rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #e8edf5; color: var(--marine); }
+.statut-dem { font-size: .76rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--fond-gris); }
+.statut-dem.nouvelle { background: var(--complet-fond); color: var(--erreur); }
+.statut-dem.contacte, .statut-dem.devis, .statut-dem.reservee { background: var(--partiel-fond); color: var(--partiel); }
+.statut-dem.acceptee, .statut-dem.vente { background: var(--ok-fond); color: var(--ok); }
+.demande-carte.nouvelle { border-color: #f3b8b2; background: #fffafa; }
+.remise-pro { max-width: 260px; }
+.colonnes-demandes { grid-template-columns: 2fr 1fr; align-items: start; }
+.badge[hidden] { display: none; }
+@media (max-width: 900px) { .colonnes-demandes { grid-template-columns: 1fr; } }

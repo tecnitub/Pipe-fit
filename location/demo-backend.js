@@ -39,13 +39,24 @@
       urgences: [Object.assign(M.urgence({ nom: 'Gestionnaire exemple', societe: 'Exemple — Syndic du Vivarais', tel: '04 00 00 00 06', typeSite: 'Logements collectifs',
         adresse: '8 place de l\'Exemple', cp: '07100', ville: 'Annonay', kw: 120, ecs: true, energie: 'Gaz', message: 'Exemple : chaudière en panne, 40 logements sans chauffage.' },
       { numero: `URG-${an}-0001`, maintenant: ilya(0.02) }), { exemple: true })],
+      demandes: [
+        Object.assign(M.demande({ type: 'prestation', nom: 'Responsable travaux exemple', societe: 'Exemple — Bâtiment Rhône-Loire', tel: '04 00 00 00 07', email: 'exemple@exemple.fr', cp: '42000', ville: 'Saint-Étienne',
+          details: { prestation: 'equilibrage-aeraulique', quantite: '64 bouches, 2 CTA' }, message: 'Exemple : réception d\'un collège, relevé à joindre au DOE.' }, { numero: `DEM-${an}-0001`, maintenant: ilya(0.1) }), { exemple: true }),
+        Object.assign(M.demande({ type: 'compte-pro', nom: 'Gérant exemple', societe: 'Exemple — Contrôle Technique Vivarais', siret: '12345678900011', tel: '04 00 00 00 08', email: 'pro@exemple.fr',
+          details: { activite: 'Bureau de contrôle, diagnostic', volume: 'Régulier (une à quatre par mois)', mensuelle: true } }, { numero: `DEM-${an}-0002`, maintenant: ilya(2) }),
+        { exemple: true, statut: 'acceptee', remise: 0.10 }),
+      ],
+      annonces: [
+        { id: 'exemple-occ-1', materiel: 'tig', titre: 'Poste TIG (exemple d\'annonce)', prix: 690, annee: 2021, etat: 'Très bon état', description: 'Exemple : révisé par l\'atelier, torche et câble de masse fournis.', statut: 'vente', created_at: ilya(3), exemple: true },
+        { id: 'exemple-occ-2', materiel: 'palan', titre: 'Palan à chaîne manuel 1 t (exemple d\'annonce)', prix: 180, annee: 2019, etat: 'Bon état', description: 'Exemple : chaîne contrôlée, rapport de VGP fourni.', statut: 'vente', created_at: ilya(5), exemple: true },
+      ],
       blocages: [{ id: 'exemple-vgp', materiel: 'gerbeur', qte: 1, debut: j(5), fin: j(7), motif: 'Vérification générale périodique (exemple)' }],
       session: false,
     };
   }
   function lire() {
     if (memoire) return memoire;
-    try { const v = localStorage.getItem(CLE); if (v) { memoire = JSON.parse(v); memoire.urgences = memoire.urgences || []; return memoire; } } catch (e) { /* stockage indisponible */ }
+    try { const v = localStorage.getItem(CLE); if (v) { memoire = JSON.parse(v); ['urgences', 'demandes', 'annonces'].forEach(k => { memoire[k] = memoire[k] || []; }); return memoire; } } catch (e) { /* stockage indisponible */ }
     return (memoire = exemples());
   }
   function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* reste en mémoire */ } }
@@ -65,7 +76,7 @@
         return reponse(200, { materiel: mat.id, parc: mat.parc, jours: C.calendrier(mat.id, q.get('debut'), q.get('fin'), actives(db), db.blocages) });
       }
       if (chemin === '/api/reservations' && m === 'POST') {
-        const r = M.creer(b, { reservations: actives(db), blocages: db.blocages, numero: M.numero(db.reservations.map(x => x.numero)) });
+        const r = M.creer(b, { reservations: actives(db), blocages: db.blocages, comptes: M.comptesPro(db.demandes), numero: M.numero(db.reservations.map(x => x.numero)) });
         db.reservations.unshift(r); ecrire();
         return reponse(201, M.vueClient(r));
       }
@@ -74,6 +85,12 @@
         db.urgences.unshift(u); ecrire();
         return reponse(201, { numero: u.numero, besoin: u.besoin });
       }
+      if (chemin === '/api/demandes' && m === 'POST') {
+        const d = M.demande(b, { numero: M.numero(db.demandes.map(x => x.numero), undefined, 'DEM'), annonces: db.annonces });
+        db.demandes.unshift(d); ecrire();
+        return reponse(201, { numero: d.numero, type: d.type });
+      }
+      if (chemin === '/api/annonces') return reponse(200, { annonces: db.annonces.filter(a => a.statut !== 'vendue').map(M.vueAnnonce) });
       if ((chemin === '/api/suivi' || chemin === '/api/annuler') && m === 'POST') {
         const r = db.reservations.find(x => x.numero === M.texte(b.numero, 20).toUpperCase());
         if (!r || r.client.email !== M.texte(b.email, 160).toLowerCase()) return reponse(404, { error: 'Aucune réservation avec ce numéro et cette adresse e-mail' });
@@ -83,7 +100,7 @@
       if (chemin === '/api/admin/login') { db.session = true; ecrire(); return reponse(200, { ok: true }); }
       if (!db.session) return reponse(401, { error: 'Connexion requise' });
       if (chemin === '/api/admin/logout') { db.session = false; ecrire(); return reponse(200, { ok: true }); }
-      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages, urgences: db.urgences, config: { avisUrl: 'https://g.page/r/EXEMPLE/review' } }));
+      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages, urgences: db.urgences, demandes: db.demandes, annonces: db.annonces, config: { avisUrl: 'https://g.page/r/EXEMPLE/review' } }));
       let mm;
       if ((mm = chemin.match(/^\/api\/admin\/reservations\/(LOC-\d{4}-\d{4,})$/)) && m === 'PUT') {
         const r = db.reservations.find(x => x.numero === mm[1]);
@@ -98,6 +115,27 @@
         if (!u) return reponse(404, { error: 'Demande introuvable' });
         M.modifierUrgence(u, b); ecrire();
         return reponse(200, copie(u));
+      }
+      if ((mm = chemin.match(/^\/api\/admin\/demandes\/(DEM-\d{4}-\d{4,})$/)) && m === 'PUT') {
+        const d = db.demandes.find(x => x.numero === mm[1]);
+        if (!d) return reponse(404, { error: 'Demande introuvable' });
+        const essai = copie(d);
+        M.modifierDemande(essai, b);
+        Object.assign(d, essai); ecrire();
+        return reponse(200, copie(d));
+      }
+      if (chemin === '/api/admin/annonces' && m === 'POST') {
+        const a = M.annonce(b, `occ-${Date.now().toString(36)}`);
+        db.annonces.unshift(a); ecrire();
+        return reponse(201, a);
+      }
+      if ((mm = chemin.match(/^\/api\/admin\/annonces\/(.+)$/)) && (m === 'PUT' || m === 'DELETE')) {
+        const a = db.annonces.find(x => x.id === mm[1]);
+        if (!a) return reponse(404, { error: 'Annonce introuvable' });
+        if (m === 'DELETE') db.annonces = db.annonces.filter(x => x !== a);
+        else M.modifierAnnonce(a, b);
+        ecrire();
+        return reponse(200, m === 'DELETE' ? { ok: true } : copie(a));
       }
       if (chemin === '/api/admin/blocages' && m === 'POST') {
         const bl = M.blocage(b, `bl-${Date.now().toString(36)}`);

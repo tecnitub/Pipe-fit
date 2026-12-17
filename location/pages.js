@@ -3,9 +3,9 @@
 // Le serveur s'en sert pour envoyer des pages complètes (avant tout JavaScript) et pour le plan du site ;
 // le site s'en sert pour les pages sans interaction (secteurs desservis, page introuvable).
 (function (racine, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'), require('./besoins'), require('./zones'));
-  else racine.Pages = fabrique(racine.Catalogue, racine.Besoins, racine.Zones);
-})(typeof self !== 'undefined' ? self : this, function (C, B, Z) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'), require('./besoins'), require('./zones'), require('./services'));
+  else racine.Pages = fabrique(racine.Catalogue, racine.Besoins, racine.Zones, racine.Services);
+})(typeof self !== 'undefined' ? self : this, function (C, B, Z, S) {
   'use strict';
 
   const E = Z.ENTREPRISE;
@@ -26,6 +26,8 @@
     categorie: id => `/categorie/${id}`, besoins: '/besoin', besoin: id => `/besoin/${id}`, kits: '/kits', kit: id => `/kits/${id}`,
     urgence: '/urgence-chauffage', zones: '/zones', zone: id => `/zones/${id}`, reservation: '/reservation', suivi: '/suivi',
     comment: '/comment-louer', conditions: '/conditions',
+    services: '/services', prestations: '/prestations', prestation: id => `/prestations/${id}`, comptePro: '/compte-pro', occasion: '/occasion',
+    saisonnier: '/chauffage-saisonnier', longueDuree: '/location-longue-duree',
   };
 
   /* ---------- Données structurées (schema.org) ---------- */
@@ -80,7 +82,8 @@
         <section class="section"><h2>Kits prêts pour le chantier</h2><ul class="liste-caracs">${B.KITS.map(k => `<li><a href="${U.kit(k.id)}">${esc(k.nom)}</a></li>`).join('')}</ul></section>
         <section class="section"><h2>Notre parc</h2><ul class="liste-caracs">${C.CATEGORIES.map(c => `<li><a href="${U.categorie(c.id)}">Location ${esc(min(c.nom))}</a> : ${esc(c.desc)}</li>`).join('')}</ul></section>
         <section class="section"><h2>Les plus demandés</h2><div class="cartes">${vedettes.map(carte).join('')}</div></section>
-        <section class="section"><h2>Professionnels du contrôle et du diagnostic</h2><p>Appareils de mesure étalonnés pour vos rapports : débits d'eau et d'air, équilibrage, température, humidité, gaz, inspection vidéo des canalisations. Certificat d'étalonnage, numéro de série et date de validité indiqués sur le bon de location ; location à la semaine, −${C.REMISE_LONGUE.taux * 100} % dès 4 semaines. <a href="${U.besoin('rapport')}">Choisir un appareil de mesure</a>.</p></section>
+        <section class="section"><h2>Professionnels du contrôle et du diagnostic</h2><p>Appareils de mesure étalonnés pour vos rapports : débits d'eau et d'air, équilibrage, température, humidité, gaz, inspection vidéo des canalisations. Certificat d'étalonnage, numéro de série et date de validité indiqués sur le bon de location ; location à la semaine, ${C.texteRemises()}. <a href="${U.besoin('rapport')}">Choisir un appareil de mesure</a>.</p></section>
+        <section class="section"><h2>Nos services</h2>${ul(listeServices().map(x => `<a href="${x.url}">${esc(x.nom)}</a> : ${esc(x.desc)}`))}</section>
         <section class="section"><h2>Secteurs desservis</h2>${liensSecteurs()}<p><a href="${U.urgence}">Chauffage en panne ? Chaufferie mobile de secours</a></p>${contact()}</section>`,
     };
   }
@@ -118,7 +121,7 @@
           <div class="tarifs"><div class="tarif"><small>Jour</small><strong class="num">${euros(m.jour)}</strong><small>HT</small></div>
             <div class="tarif"><small>Week-end</small><strong class="num">${euros(m.weekend)}</strong><small>ven. soir → lun. matin</small></div>
             <div class="tarif"><small>Semaine</small><strong class="num">${euros(m.semaine)}</strong><small>7 jours</small></div></div>
-          <p class="discret">Dès 4 semaines : −${C.REMISE_LONGUE.taux * 100} %. Caution : ${euros(m.caution)} (non encaissée). ${m.parc} unité${m.parc > 1 ? 's' : ''} dans notre parc. Marque : ${esc(m.marque)}${m.ref ? `, référence ${esc(m.ref)}` : ''}.</p>
+          <p class="discret">Longue durée : ${C.texteRemises()}. Caution : ${euros(m.caution)} (non encaissée). ${m.parc} unité${m.parc > 1 ? 's' : ''} dans notre parc. Marque : ${esc(m.marque)}${m.ref ? `, référence ${esc(m.ref)}` : ''}.</p>
           ${m.note ? `<p>${esc(m.note)}</p>` : ''}${m.caces ? `<p>${esc(m.caces)}</p>` : ''}
           ${parent ? `<p>S'utilise avec : <a href="${U.materiel(parent.id)}">${esc(parent.nom)}</a>.</p>` : ''}
           <h2>Plage d'utilisation</h2>${ul(m.plage.map(esc))}
@@ -224,10 +227,140 @@
         <h2>Autres secteurs</h2>${ul(autres.map(x => `<a href="${U.zone(x.id)}">Location de matériel ${esc(x.a)}</a>`))}${contact()}</div>`,
     };
   }
+  /* ---------- Services ---------- */
+  // Emplacement du formulaire de demande : rempli par le site (location.js) ; sans JavaScript, le numéro de l'agence
+  const zoneDemande = (type, arg = '') => `<div class="zone-demande" id="zone-demande" data-type="${esc(type)}" data-arg="${esc(arg)}"><p>Demande de devis ou de rappel : appelez l'agence au <a href="tel:${E.telIntl}">${E.tel}</a> (${esc(E.horairesTexte)}).</p></div>`;
+  const prixPresta = p => `dès ${euros(p.prix)} HT ${p.unite}`;
+  function listeServices() {
+    return [
+      { nom: 'Prestations avec technicien', url: U.prestations, picto: 'mesure', desc: 'Équilibrage, thermographie, inspection vidéo, contrôle de combustion, désembouage : nos techniciens font la mesure et vous remettent le rapport.' },
+      { nom: 'Compte professionnel', url: U.comptePro, picto: 'enregistreur', desc: 'Remise sur toutes vos locations, facture mensuelle, bons de commande, certificats d\'étalonnage envoyés automatiquement.' },
+      { nom: 'Location longue durée', url: U.longueDuree, picto: 'portique', desc: `Plusieurs mois sur un chantier : ${C.texteRemises()}.` },
+      { nom: 'Matériel d\'occasion', url: U.occasion, picto: 'sertisseuse', desc: 'Matériel de notre parc en fin de cycle, révisé par l\'atelier et garanti 3 mois.' },
+      { nom: 'Contrat chauffage saisonnier', url: U.saisonnier, picto: 'chaufferie', desc: `Chaufferie mobile réservée ${S.SAISONNIER.periode} pour vos bâtiments, raccordements préparés, astreinte.` },
+    ];
+  }
+  function services(base) {
+    const l = listeServices();
+    return {
+      titre: 'Services : prestations, compte pro, longue durée, occasion | Tecniloc',
+      description: 'En plus de la location : prestations réalisées par nos techniciens (équilibrage, thermographie, inspection vidéo, combustion, désembouage), compte professionnel, location longue durée, matériel d\'occasion, contrat de chauffage saisonnier.',
+      fil: [['Accueil', '/'], ['Services', U.services]],
+      jsonld: [liste(base, 'Services Tecniloc', l.map(x => ({ nom: x.nom, url: x.url })))],
+      contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Services', '']])}<h1>Nos services</h1>
+        <p class="chapeau">L'équipe TECNITUB ne fait pas que louer : nos techniciens peuvent faire la mesure pour vous, et nous accompagnons les professionnels sur la durée.</p>
+        <div class="services">${l.map(x => `<a class="service-tuile" href="${x.url}"><strong>${esc(x.nom)}</strong><span>${esc(x.desc)}</span></a>`).join('')}</div></div>`,
+    };
+  }
+  function prestations(base, id) {
+    if (!id) {
+      return {
+        titre: 'Prestations avec technicien : équilibrage, thermographie, inspection | Tecniloc',
+        description: 'Nos techniciens réalisent la mesure et vous remettent le rapport : équilibrage aéraulique et hydraulique, thermographie et recherche de fuite, inspection vidéo, contrôle de combustion, désembouage. Ardèche, Loire, Drôme, Isère, Rhône.',
+        fil: [['Accueil', '/'], ['Services', U.services], ['Prestations avec technicien', U.prestations]],
+        jsonld: S.PRESTATIONS.map(p => service(base, p)),
+        contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Services', U.services], ['Prestations', '']])}<h1>Prestations avec technicien</h1>
+          <p class="chapeau">Pas le temps ou pas l'habitude de l'appareil ? Nos techniciens CVC viennent avec le matériel étalonné, font les mesures et les réglages, et vous remettent un rapport exploitable (DOE, réception, expertise).</p>
+          <div class="solutions sans-visuel">${S.PRESTATIONS.map(p => `<div class="solution"><div><h3><a href="${U.prestation(p.id)}">${esc(p.nom)}</a></h3><div class="discret">${esc(p.resume)}</div></div>
+            <div class="solution-prix"><span>${esc(prixPresta(p))}</span></div></div>`).join('')}</div>
+          <p class="discret">Prix indicatifs hors taxes, déplacement en sus selon la zone. Devis gratuit et ferme après échange sur votre site.</p>
+          ${zoneDemande('prestation')}</div>`,
+      };
+    }
+    const p = S.prestation(id);
+    if (!p) return null;
+    const ms = p.materiels.map(C.materiel).filter(Boolean);
+    return {
+      titre: `${p.court} par un technicien : devis | Tecniloc`,
+      description: `${p.resume} ${prixPresta(p)}, rapport remis. Techniciens TECNITUB, Davézieux (Annonay).`,
+      image: (ms.find(m => m.photo) || {}).photo,
+      fil: [['Accueil', '/'], ['Services', U.services], ['Prestations avec technicien', U.prestations], [p.court, U.prestation(p.id)]],
+      jsonld: [service(base, p)],
+      contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Services', U.services], ['Prestations', U.prestations], [p.court, '']])}<h1>${esc(p.nom)}</h1>
+        <p class="chapeau">${esc(p.resume)}</p>
+        <div class="tarifs"><div class="tarif"><small>Prestation</small><strong class="num">${euros(p.prix)}</strong><small>HT ${esc(p.unite)}</small></div></div>
+        <p class="discret">Prix indicatif, déplacement en sus selon la zone. Devis gratuit.</p>
+        <h2>Pour qui ?</h2><p>${esc(p.pour)}.</p>
+        <h2>Déroulement</h2>${ul(p.deroule.map(esc))}
+        <h2>Ce qui vous est remis</h2>${ul(p.livrables.map(esc))}
+        <h2>Matériel utilisé</h2>${ul(ms.map(m => `<a href="${U.materiel(m.id)}">${esc(m.nom)}</a> : aussi disponible en location, ${euros(m.jour)} HT / jour`))}
+        <h2>Demander un devis</h2>${zoneDemande('prestation', p.id)}
+        <h2>Autres prestations</h2>${ul(S.PRESTATIONS.filter(x => x.id !== p.id).map(x => `<a href="${U.prestation(x.id)}">${esc(x.nom)}</a>`))}</div>`,
+    };
+  }
+  function service(base, p) {
+    return { '@type': 'Service', name: p.nom, description: p.resume, serviceType: p.court, provider: { '@id': `${base}/#entreprise` }, url: `${base}${U.prestation(p.id)}`,
+      areaServed: Z.SECTEURS.map(s => ({ '@type': 'AdministrativeArea', name: s.nom })),
+      offers: { '@type': 'Offer', priceCurrency: 'EUR', price: p.prix, priceSpecification: { '@type': 'PriceSpecification', minPrice: p.prix, priceCurrency: 'EUR', valueAddedTaxIncluded: false } } };
+  }
+  function comptePro() {
+    return {
+      titre: 'Compte professionnel : remise et facture mensuelle | Tecniloc',
+      description: 'Ouvrez un compte professionnel Tecniloc : remise sur toutes les locations, facture mensuelle à 30 jours, bons de commande, certificats d\'étalonnage envoyés avec les appareils de mesure.',
+      fil: [['Accueil', '/'], ['Services', U.services], ['Compte professionnel', U.comptePro]],
+      contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Services', U.services], ['Compte professionnel', '']])}<h1>Compte professionnel</h1>
+        <p class="chapeau">Pour les entreprises, bureaux de contrôle, collectivités et gestionnaires qui louent régulièrement.</p>
+        <h2>Vos avantages</h2>${ul(S.COMPTE_PRO.avantages.map(esc))}
+        <h2>Comment ça marche ?</h2>${ul(['Envoyez la demande ci-dessous avec votre SIRET', 'Nous vous rappelons sous 48 h ouvrées et fixons votre remise selon votre volume', 'Réservez ensuite en ligne avec l\'adresse e-mail du compte : la remise s\'applique automatiquement'])}
+        <h2>Ouvrir un compte</h2>${zoneDemande('compte-pro')}</div>`,
+    };
+  }
+  function longueDuree() {
+    const ex = C.materiel('chaufferie-150') || C.MATERIELS[0];
+    const exemple = d => { const debut = '2027-01-04'; const p = C.prixUnitaire(ex, debut, C.ajouterJours(debut, d - 1)); return `${d} jours : ${euros(p.montant)} HT (${esc(p.formule)})`; };
+    return {
+      titre: 'Location longue durée de matériel : jusqu\'à −20 % | Tecniloc',
+      description: `Location de matériel sur plusieurs mois pour vos chantiers : ${C.texteRemises()}. Prolongation simple, entretien compris, échange en cas de panne.`,
+      fil: [['Accueil', '/'], ['Services', U.services], ['Location longue durée', U.longueDuree]],
+      contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Services', U.services], ['Location longue durée', '']])}<h1>Location longue durée</h1>
+        <p class="chapeau">Chantier de plusieurs mois, chaufferie provisoire, appareil de mesure à poste : la remise augmente avec la durée.</p>
+        <table class="tableau tableau-remises"><thead><tr><th>Durée de la location</th><th class="d">Remise</th></tr></thead><tbody>
+          ${C.REMISES_LONGUES.map(r => `<tr><td>Dès ${esc(r.nom)} (${r.jours} jours)</td><td class="d num">−${Math.round(r.taux * 100)} %</td></tr>`).join('')}</tbody></table>
+        <p class="discret">Remise calculée automatiquement à la réservation en ligne, jusqu'à ${C.DUREE_MAX} jours ; au-delà, sur devis. Elle se cumule avec la remise d'un <a href="${U.comptePro}">compte professionnel</a>.</p>
+        <h2>Exemple : ${esc(ex.nom)}</h2>${ul([28, 90, 180].map(exemple))}
+        <h2>Inclus</h2>${ul(['Entretien et contrôles périodiques du matériel pendant la location', 'Échange du matériel en cas de panne', 'Prolongation sur simple appel', 'Livraison et reprise sur chantier sur demande'])}
+        <h2>Plus d'un an, ou plusieurs matériels ?</h2>${zoneDemande('longue-duree')}</div>`,
+    };
+  }
+  function occasion(base, annonces) {
+    const l = (annonces || []).filter(a => a.statut !== 'vendue');
+    return {
+      titre: 'Matériel d\'occasion révisé et garanti | Tecniloc',
+      description: 'Matériel de location en fin de cycle vendu d\'occasion : sertisseuses, soudage, mesure, levage. Révisé par notre atelier de Davézieux, garanti 3 mois.',
+      fil: [['Accueil', '/'], ['Services', U.services], ['Matériel d\'occasion', U.occasion]],
+      jsonld: l.length ? [liste(base, 'Matériel d\'occasion', l.map(a => ({ nom: a.titre, url: `${U.occasion}#${a.id}` })))] : [],
+      contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Services', U.services], ['Matériel d\'occasion', '']])}<h1>Matériel d'occasion</h1>
+        <p class="chapeau">Le matériel de notre parc est renouvelé régulièrement. ${esc(S.OCCASION.garantie)}</p>
+        <div class="annonces" id="annonces">${l.length ? l.map(a => `<div class="annonce" id="${esc(a.id)}">${a.photo ? `<span class="picto a-photo"><img src="${esc(a.photo)}" alt="${esc(a.titre)}"></span>` : ''}
+          <div class="annonce-corps"><h3>${esc(a.titre)}${a.exemple ? ' <span class="exemple">exemple</span>' : ''}</h3>
+            <div class="discret">${[a.etat, a.annee ? `${a.annee}` : ''].filter(Boolean).map(esc).join(' · ')}${a.statut === 'reservee' ? ' · <strong>réservé</strong>' : ''}</div>
+            ${a.description ? `<p>${esc(a.description)}</p>` : ''}${a.materiel && C.materiel(a.materiel) ? `<p class="discret">Modèle : <a href="${U.materiel(a.materiel)}">fiche du matériel</a></p>` : ''}</div>
+          <div class="annonce-prix"><strong class="num">${euros(a.prix)}</strong> <small>HT</small>${a.statut === 'vente' ? `<button class="btn btn-primaire btn-petit" type="button" data-annonce="${esc(a.id)}">Je suis intéressé</button>` : ''}</div></div>`).join('')
+          : '<p class="discret">Aucun matériel d\'occasion en vente pour le moment. Laissez vos coordonnées : nous vous prévenons dès qu\'un matériel qui vous intéresse est disponible.</p>'}</div>
+        ${zoneDemande('occasion')}</div>`,
+    };
+  }
+  function saisonnier(base) {
+    const ch = C.MATERIELS.filter(m => m.cat === 'chaufferie');
+    return {
+      titre: 'Contrat chauffage provisoire saisonnier : syndics, collectivités | Tecniloc',
+      description: `Chaufferie mobile réservée pour la saison de chauffe (${S.SAISONNIER.periode}), raccordements préparés sur vos bâtiments, livraison sous 24 h et astreinte. Pour syndics, bailleurs, collectivités, EHPAD.`,
+      fil: [['Accueil', '/'], ['Services', U.services], ['Contrat chauffage saisonnier', U.saisonnier]],
+      jsonld: [{ '@type': 'Service', name: 'Contrat de chauffage provisoire saisonnier', serviceType: 'Chauffage de secours', provider: { '@id': `${base}/#entreprise` }, areaServed: Z.SECTEURS.map(s => ({ '@type': 'AdministrativeArea', name: s.nom })) }],
+      contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Services', U.services], ['Contrat chauffage saisonnier', '']])}<h1>Contrat chauffage provisoire saisonnier</h1>
+        <p class="chapeau">Syndics, bailleurs, collectivités, EHPAD : ne cherchez plus une chaufferie le jour de la panne. Nous la réservons pour vous ${esc(S.SAISONNIER.periode)}.</p>
+        <h2>Le contrat</h2>${ul(S.SAISONNIER.avantages.map(esc))}
+        <h2>Chaufferies disponibles</h2>${ul(ch.map(m => `<a href="${U.materiel(m.id)}">${esc(m.nom)}</a>`))}
+        <p>Panne en ce moment ? <a href="${U.urgence}">Demande d'urgence chauffage</a>.</p>
+        <h2>Demander une proposition</h2>${zoneDemande('saisonnier')}</div>`,
+    };
+  }
+
   const simple = (titre, description, h1, fil2, texte) => ({ titre, description, fil: fil2, contenu: `<div class="conteneur">${filAriane(fil2.map(([n, u], i) => [n, i < fil2.length - 1 ? u : '']))}<h1>${h1}</h1>${texte || ''}</div>` });
 
   // Page correspondant à une adresse : null si l'adresse n'existe pas
-  function page(chemin, base = '') {
+  // ctx.annonces : annonces d'occasion en ligne (page /occasion)
+  function page(chemin, base = '', ctx = {}) {
     const seg = String(chemin || '/').split('?')[0].split('/').filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
     const [a, b2, c2] = seg;
     let p = null, index = true;
@@ -242,6 +375,12 @@
     else if (a === 'kits' && !c2) p = kit(base, b2);
     else if (a === 'urgence-chauffage' && !b2) p = urgence(base);
     else if (a === 'zones' && !c2) p = zone(base, b2);
+    else if (a === 'services' && !b2) p = services(base);
+    else if (a === 'prestations' && !c2) p = prestations(base, b2);
+    else if (a === 'compte-pro' && !b2) p = comptePro(base);
+    else if (a === 'location-longue-duree' && !b2) p = longueDuree(base);
+    else if (a === 'occasion' && !b2) p = occasion(base, ctx.annonces);
+    else if (a === 'chauffage-saisonnier' && !b2) p = saisonnier(base);
     else if (a === 'comment-louer' && !b2) p = simple('Comment louer : tarifs, livraison, caution, assurance | Tecniloc', 'Tarifs jour, week-end et semaine, livraison sur chantier, caution non encaissée, garantie casse-vol, prolongation et annulation : comment louer du matériel chez Tecniloc.', 'Comment louer', [['Accueil', '/'], ['Comment louer', U.comment]]);
     else if (a === 'conditions' && !b2) p = simple('Conditions générales de location | Tecniloc', 'Conditions générales de location de matériel Tecniloc (TECNITUB SARL).', 'Conditions générales de location', [['Accueil', '/'], ['Conditions générales', U.conditions]]);
     else if ((a === 'reservation' || a === 'suivi') && !b2) { index = false; p = simple(a === 'suivi' ? 'Suivre ma réservation | Tecniloc' : 'Ma réservation | Tecniloc', 'Réservation de matériel Tecniloc.', a === 'suivi' ? 'Suivre ou annuler une réservation' : 'Ma réservation', [['Accueil', '/']]); }
@@ -260,8 +399,9 @@
   // Adresses à déclarer dans le plan du site (sitemap.xml)
   function adresses() {
     return ['/', U.catalogue, ...C.CATEGORIES.map(c => U.categorie(c.id)), ...C.MATERIELS.map(m => U.materiel(m.id)), U.besoins, ...B.BESOINS.map(b => U.besoin(b.id)),
-      U.kits, ...B.KITS.map(k => U.kit(k.id)), U.urgence, U.zones, ...Z.SECTEURS.map(s => U.zone(s.id)), U.comment, U.conditions];
+      U.kits, ...B.KITS.map(k => U.kit(k.id)), U.urgence, U.services, U.prestations, ...S.PRESTATIONS.map(p => U.prestation(p.id)), U.comptePro,
+      U.longueDuree, U.occasion, U.saisonnier, U.zones, ...Z.SECTEURS.map(s => U.zone(s.id)), U.comment, U.conditions];
   }
 
-  return { U, page, introuvable, adresses, absolue, zone };
+  return { U, page, introuvable, adresses, absolue, zone, listeServices };
 });

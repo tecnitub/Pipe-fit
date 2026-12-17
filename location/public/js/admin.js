@@ -1,12 +1,13 @@
 // Administration de la location : départs et retours du jour, réservations, planning d'occupation du parc, immobilisations.
 (function () {
   'use strict';
-  const C = window.Catalogue;
+  const C = window.Catalogue, S = window.Services;
   const app = document.getElementById('app');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const euros = C.euros;
   const auj = () => C.aujourdhui();
-  let donnees = { reservations: [], blocages: [], urgences: [] };
+  let donnees = { reservations: [], blocages: [], urgences: [], demandes: [], annonces: [] };
+  let filtreDemandes = 'ouvertes';
   let filtre = { statut: 'actives', texte: '' };
   let debutPlanning = null;
 
@@ -23,7 +24,7 @@
     if (!r.ok) throw new Error(j.error || 'Erreur du serveur');
     return j;
   }
-  async function charger() { donnees = await api('admin/donnees'); donnees.urgences = donnees.urgences || []; }
+  async function charger() { donnees = await api('admin/donnees'); ['urgences', 'demandes', 'annonces'].forEach(k => { donnees[k] = donnees[k] || []; }); }
 
   /* ---------- Connexion ---------- */
   function connexion() {
@@ -103,6 +104,7 @@
         ${r.reference ? `<dt>Bon de commande</dt><dd>${esc(r.reference)}</dd>` : ''}
         ${r.message ? `<dt>Message</dt><dd>${esc(r.message)}</dd>` : ''}
         ${r.certificats ? `<dt>Étalonnage</dt><dd><strong>Mesures pour un rapport</strong> : joindre la copie des certificats d'étalonnage, n° de série et dates de validité sur le bon de location.</dd>` : ''}
+        ${r.comptePro ? `<dt>Compte pro</dt><dd><strong>${esc(r.comptePro.societe)}</strong> : remise ${Math.round(r.comptePro.remise * 100)} %${r.comptePro.mensuelle ? ', facture mensuelle' : ''} <span class="discret">(${esc(r.comptePro.numero)})</span></dd>` : ''}
         <dt>Assurance</dt><dd>${r.assurance ? `Garantie casse-vol (${euros(r.montantAssurance)})` : 'Attestation du client à contrôler au retrait'}</dd>
       </dl>
       <table class="tableau"><thead><tr><th>Matériel</th><th>Période</th><th class="d">HT</th></tr></thead><tbody>
@@ -110,6 +112,7 @@
           <td>${C.dateCourte(x.debut)} → ${C.dateCourte(x.fin)}<br><span class="discret">${x.jours} j · ${esc(x.formule)}</span>
             ${['confirmee', 'sortie', 'demande'].includes(r.statut) ? `<div class="prolonger"><input type="date" min="${C.ajouterJours(x.fin, 1)}" value="${C.ajouterJours(x.fin, 1)}" data-prol="${i}" aria-label="Nouvelle date de retour"><button class="btn btn-petit btn-secondaire" data-prolonger="${i}">Prolonger</button></div>` : ''}</td>
           <td class="d num">${euros(x.montant)}</td></tr>`).join('')}
+        ${r.remisePro ? `<tr><td colspan="2">Remise compte pro (${Math.round(r.remisePro.taux * 100)} %)</td><td class="d num">−${euros(r.remisePro.montant)}</td></tr>` : ''}
         <tr><td colspan="2">Livraison${r.porteEngin ? ' + porte-engin' : ''}${r.assurance ? ' + garantie' : ''}</td><td class="d num">${euros(r.livraisonPrix + r.porteEngin + r.montantAssurance)}</td></tr>
         <tr><td colspan="2"><strong>Total</strong> (${euros(r.ht)} HT)</td><td class="d num"><strong>${euros(r.ttc)}</strong></td></tr>
         <tr><td colspan="2" class="discret">Caution</td><td class="d num discret">${euros(r.caution)}</td></tr>
@@ -187,6 +190,101 @@
       <div class="urgences">${l.map(carteUrgence).join('') || '<p class="discret">Aucune demande.</p>'}</div></div>`;
   }
 
+  /* ---------- Demandes de services : prestation, compte pro, occasion, saisonnier, longue durée ---------- */
+  const demandeOuverte = d => ['nouvelle', 'contacte', 'devis'].includes(d.statut);
+  function detailsDemande(d) {
+    const x = d.details || {};
+    if (d.type === 'prestation') return `<strong>${esc(x.nom)}</strong>${x.date ? ` · souhaitée le ${C.dateCourte(x.date)}` : ''}${x.quantite ? ` · ${esc(x.quantite)}` : ''}${x.adresse ? `<br>${esc(x.adresse)}` : ''}`;
+    if (d.type === 'compte-pro') return `${esc(x.activite)} · ${esc(x.volume)}${x.mensuelle ? ' · facture mensuelle' : ''}${d.siret ? ` · SIRET ${esc(d.siret)}` : ''}${x.adresseFacturation ? `<br>Facturation : ${esc(x.adresseFacturation)}` : ''}`;
+    if (d.type === 'occasion') return x.annonce ? `<strong>${esc(x.titre)}</strong> · prix ${euros(x.prix)} HT${x.offre ? ` · <strong>offre ${euros(x.offre)} HT</strong>` : ''}${x.livraison ? ' · livraison' : ''}` : `Alerte : <strong>${esc(x.recherche)}</strong>`;
+    if (d.type === 'saisonnier') return `${esc(x.typeSite)} · ${x.sites} site${x.sites > 1 ? 's' : ''}${x.kw ? ` · ${x.kw} kW` : ''}${x.energie ? ` · ${esc(x.energie)}` : ''}${x.astreinte ? ' · astreinte' : ''}`;
+    if (d.type === 'longue-duree') return `<strong>${esc(x.materiels)}</strong><br>${x.mois} mois${x.debut ? ` dès le ${C.dateCourte(x.debut)}` : ''}${x.livraison ? ' · livraison' : ''}`;
+    return '';
+  }
+  function carteDemande(d) {
+    const pro = d.type === 'compte-pro';
+    const suivants = Object.keys(S.STATUTS).filter(k => k !== d.statut && k !== 'nouvelle');
+    return `<div class="urgence-carte demande-carte ${d.statut}">
+      <div class="urgence-ligne"><strong>${esc(d.numero)}</strong> <span class="type-demande">${esc(S.TYPES[d.type])}</span> <span class="statut-dem ${d.statut}">${esc(S.STATUTS[d.statut])}</span> ${d.exemple ? '<span class="exemple">exemple</span>' : ''}<span class="discret">${depuis(d.created_at)}</span></div>
+      <div class="urgence-ligne"><strong>${esc(d.societe || d.nom)}</strong>${d.societe ? ` · ${esc(d.nom)}` : ''} · <a href="tel:${esc(d.tel.replace(/\s/g, ''))}">${esc(d.tel)}</a>${d.email ? ` · <a href="mailto:${esc(d.email)}">${esc(d.email)}</a>` : ''}${d.cp ? ` · ${esc(d.cp)} ${esc(d.ville)}` : ''}</div>
+      <div>${detailsDemande(d)}</div>
+      ${d.message ? `<div class="discret">${esc(d.message)}</div>` : ''}
+      ${pro ? `<label class="remise-pro">Remise accordée (%)<input type="number" min="0" max="${C.REMISE_PRO_MAX * 100}" step="1" data-remise="${d.numero}" value="${d.remise ? Math.round(d.remise * 100) : ''}" placeholder="ex. ${S.COMPTE_PRO.remises.map(x => x * 100).join(', ')}"></label>` : ''}
+      ${pro && d.statut === 'acceptee' ? `<div class="discret">Compte ouvert : la remise s'applique aux réservations faites avec ${esc(d.email)}.</div>` : ''}
+      <label class="urgence-note">Note interne<textarea data-dnote="${d.numero}" rows="2">${esc(d.note || '')}</textarea></label>
+      <div class="actions">${suivants.map(k => `<button class="btn btn-petit ${k === 'contacte' || k === 'acceptee' ? 'btn-primaire' : 'btn-secondaire'}" data-dem="${d.numero}" data-dstatut="${k}">${esc(pro && k === 'acceptee' ? 'Ouvrir le compte' : S.STATUTS[k])}</button>`).join('')}
+        <button class="btn btn-petit btn-lien" data-dem="${d.numero}" data-dstatut="">Enregistrer</button></div>
+    </div>`;
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-dem]'); if (!b) return;
+    const n = b.dataset.dem, note = document.querySelector(`[data-dnote="${n}"]`), remise = document.querySelector(`[data-remise="${n}"]`);
+    const corps = { note: note ? note.value : undefined };
+    if (remise && remise.value !== '') corps.remise = +remise.value;
+    if (b.dataset.dstatut) corps.statut = b.dataset.dstatut;
+    try {
+      const d = await api(`admin/demandes/${n}`, 'PUT', corps);
+      donnees.demandes[donnees.demandes.findIndex(x => x.numero === n)] = d;
+      toast(b.dataset.dstatut ? `${n} : ${S.STATUTS[d.statut].toLowerCase()}` : 'Enregistré');
+      route();
+    } catch (err) { toast(err.message, true); }
+  });
+  function demandesPage() {
+    const l = donnees.demandes.filter(d => filtreDemandes === 'toutes' || (filtreDemandes === 'ouvertes' ? demandeOuverte(d) : d.type === filtreDemandes));
+    const comptes = donnees.demandes.filter(d => d.type === 'compte-pro' && d.statut === 'acceptee' && d.remise > 0);
+    app.innerHTML = `<div class="conteneur"><h1>Demandes de services</h1>
+      <p class="discret">Prestations avec technicien, comptes professionnels, matériel d'occasion, contrats saisonniers et longue durée, envoyés depuis le site. Rappelez le client, puis notez la suite donnée.</p>
+      <div class="barre-outils"><label>Afficher<select id="f-dem"><option value="ouvertes">À traiter</option>${Object.entries(S.TYPES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}<option value="toutes">Toutes</option></select></label></div>
+      <div class="colonnes colonnes-demandes">
+        <div class="urgences">${l.map(carteDemande).join('') || '<p class="discret">Aucune demande.</p>'}</div>
+        <section class="panneau"><h2>Comptes professionnels <span class="badge">${comptes.length}</span></h2>
+          ${comptes.map(d => `<div class="mouvement"><div class="qui"><strong>${esc(d.societe)}</strong><span>${esc(d.email)}${d.details && d.details.mensuelle ? ' · facture mensuelle' : ''}</span></div><div class="d"><strong>−${Math.round(d.remise * 100)} %</strong></div></div>`).join('') || '<p class="discret">Aucun compte ouvert. Pour ouvrir un compte : indiquez la remise sur la demande, puis « Ouvrir le compte ».</p>'}
+          <p class="discret">La remise s'applique automatiquement aux réservations faites avec l'adresse e-mail du compte (${C.REMISE_PRO_MAX * 100} % au plus). Pour fermer un compte : passez la demande en « Sans suite ».</p></section>
+      </div></div>`;
+    const sel = document.getElementById('f-dem'); sel.value = filtreDemandes;
+    sel.addEventListener('change', () => { filtreDemandes = sel.value; demandesPage(); });
+  }
+
+  /* ---------- Matériel d'occasion ---------- */
+  function occasionAdmin() {
+    const l = donnees.annonces;
+    app.innerHTML = `<div class="conteneur"><h1>Matériel d'occasion</h1>
+      <div class="colonnes">
+        <section class="panneau"><h2>Mettre en vente</h2>
+          <form class="grille-champs" id="f-annonce">
+            <label class="large">Matériel du parc <span class="discret">(photo et fiche reprises)</span><select name="materiel"><option value="">Autre matériel</option>${C.MATERIELS.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('')}</select></label>
+            <label class="large">Titre de l'annonce <span class="discret">(par défaut : nom du matériel)</span><input name="titre"></label>
+            <label>Prix de vente HT (€)<input name="prix" inputmode="decimal" required></label>
+            <label>Année<input name="annee" inputmode="numeric" maxlength="4"></label>
+            <label>État<select name="etat">${S.OCCASION.etats.map(x => `<option>${esc(x)}</option>`).join('')}</select></label>
+            <label class="large">Description<textarea name="description" placeholder="Heures, accessoires fournis, révision faite…"></textarea></label>
+            <div class="large"><button class="btn btn-primaire" type="submit">Publier l'annonce</button></div>
+          </form>
+          <p class="discret">Pensez à retirer le matériel vendu du parc de location (<code>location/catalogue.js</code>) ou à l'immobiliser. ${esc(S.OCCASION.garantie)}</p></section>
+        <section class="panneau"><h2>Annonces <span class="badge">${l.filter(a => a.statut !== 'vendue').length}</span></h2>
+          ${l.map(a => `<div class="mouvement"><div class="qui"><strong>${esc(a.titre)}</strong> ${a.exemple ? '<span class="exemple">exemple</span>' : ''}<span>${euros(a.prix)} HT · ${esc(a.etat)}${a.annee ? ` · ${a.annee}` : ''} · <span class="statut-dem ${a.statut}">${esc(S.STATUTS_ANNONCE[a.statut])}</span></span></div>
+            <div class="actions">${Object.keys(S.STATUTS_ANNONCE).filter(k => k !== a.statut).map(k => `<button class="btn btn-petit btn-secondaire" data-ann="${a.id}" data-astatut="${k}">${esc(S.STATUTS_ANNONCE[k])}</button>`).join('')}<button class="btn btn-petit btn-lien" data-ann-suppr="${a.id}">Retirer</button></div></div>`).join('') || '<p class="discret">Aucune annonce.</p>'}
+        </section>
+      </div></div>`;
+    document.getElementById('f-annonce').addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target.elements;
+      try {
+        const a = await api('admin/annonces', 'POST', { materiel: f.materiel.value, titre: f.titre.value, prix: f.prix.value, annee: f.annee.value, etat: f.etat.value, description: f.description.value });
+        donnees.annonces.unshift(a); toast('Annonce publiée'); occasionAdmin();
+      } catch (err) { toast(err.message, true); }
+    });
+    app.querySelectorAll('[data-ann]').forEach(b => b.addEventListener('click', async () => {
+      try { const a = await api(`admin/annonces/${b.dataset.ann}`, 'PUT', { statut: b.dataset.astatut }); donnees.annonces[donnees.annonces.findIndex(x => x.id === a.id)] = a; toast(`Annonce : ${S.STATUTS_ANNONCE[a.statut].toLowerCase()}`); occasionAdmin(); }
+      catch (err) { toast(err.message, true); }
+    }));
+    app.querySelectorAll('[data-ann-suppr]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Retirer cette annonce du site ?')) return;
+      try { await api(`admin/annonces/${b.dataset.annSuppr}`, 'DELETE'); donnees.annonces = donnees.annonces.filter(x => x.id !== b.dataset.annSuppr); toast('Annonce retirée'); occasionAdmin(); }
+      catch (err) { toast(err.message, true); }
+    }));
+  }
+
   /* ---------- Aujourd'hui ---------- */
   function jour() {
     const a = auj(), rs = donnees.reservations;
@@ -206,6 +304,7 @@
     const urg = donnees.urgences.filter(urgenceOuverte);
     app.innerHTML = `<div class="conteneur">
       <h1>Aujourd'hui, ${C.dateCourte(a)}</h1>
+      ${(l => (l.length ? `<section class="panneau"><h2>Nouvelles demandes de services <span class="badge">${l.length}</span></h2>${l.map(d => `<div class="mouvement"><div class="qui"><a href="#/demandes"><strong>${esc(d.societe || d.nom)}</strong></a><span>${esc(d.numero)} · ${esc(S.TYPES[d.type])} · ${depuis(d.created_at)}</span></div></div>`).join('')}</section>` : ''))(donnees.demandes.filter(d => d.statut === 'nouvelle'))}
       ${urg.length ? `<section class="panneau panneau-urgence"><h2>Urgences chauffage à traiter <span class="badge">${urg.length}</span></h2><div class="urgences">${urg.map(carteUrgence).join('')}</div></section>` : ''}
       <div class="kpis">
         <div class="kpi"><small>Demandes à confirmer</small><strong>${demandes.length}</strong></div>
@@ -324,9 +423,11 @@
   function route() {
     const page = location.hash.replace(/^#\/?/, '') || 'jour';
     document.querySelectorAll('[data-onglet]').forEach(a => a.classList.toggle('actif', a.dataset.onglet === page));
-    ({ jour, reservations, planning, parc, urgences: urgencesPage }[page] || jour)();
+    ({ jour, reservations, planning, parc, urgences: urgencesPage, demandes: demandesPage, occasion: occasionAdmin }[page] || jour)();
     const n = donnees.urgences.filter(urgenceOuverte).length, o = document.getElementById('badge-urgences');
     if (o) { o.textContent = n; o.hidden = !n; }
+    const nd = donnees.demandes.filter(d => d.statut === 'nouvelle').length, od = document.getElementById('badge-demandes');
+    if (od) { od.textContent = nd; od.hidden = !nd; }
   }
   window.addEventListener('hashchange', () => { fermerVolet(); route(); });
   async function demarrer() {

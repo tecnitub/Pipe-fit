@@ -210,3 +210,95 @@ test('bureaux de contrôle : étalonnage affiché, recherche « rapport », dema
   assert.strictEqual(M.creer(demande, { numero: 'T2' }).certificats, undefined);
   assert.match(await (await fetch(base + '/location/enregistreurs-th')).text(), /Étalonnage et traçabilité/);
 });
+
+test('longue durée : remise par paliers, 365 jours en ligne', () => {
+  const m = C.materiel('sertisseuse'), l = lundi();
+  const p = j => C.prixUnitaire(m, l, C.ajouterJours(l, j - 1));
+  assert.strictEqual(p(27).formule.includes('longue durée'), false);
+  assert.match(p(28).formule, /− 10 % longue durée/);
+  assert.match(p(90).formule, /− 15 % longue durée/);
+  assert.match(p(180).formule, /− 20 % longue durée/);
+  assert.strictEqual(p(91).montant, Math.round((13 * 200) * 0.85 * 100) / 100);
+  assert.doesNotThrow(() => C.controlerPeriode(l, C.ajouterJours(l, 364)));
+  assert.throws(() => C.controlerPeriode(l, C.ajouterJours(l, 365)), /devis/);
+  assert.match(C.texteRemises(), /−10 % dès 4 semaines, −15 % dès 3 mois, −20 % dès 6 mois/);
+});
+
+test('services : demandes de prestation, compte pro accepté avec remise appliquée aux réservations', async () => {
+  const contact = { nom: 'Client services', tel: '06 11 22 33 44', email: 'achat@bureau-exemple.fr' };
+  // Demandes refusées : type inconnu, prestation inconnue, compte pro sans SIRET
+  assert.strictEqual((await json('/api/demandes', { ...contact, type: 'autre' })).status, 400);
+  assert.strictEqual((await json('/api/demandes', { ...contact, type: 'prestation', cp: '07100', ville: 'Annonay', details: { prestation: 'inconnue' } })).status, 400);
+  assert.strictEqual((await json('/api/demandes', { ...contact, type: 'compte-pro', societe: 'Bureau Exemple', details: {} })).status, 400);
+  const pr = await json('/api/demandes', { ...contact, type: 'prestation', cp: '07100', ville: 'Annonay', details: { prestation: 'thermographie', quantite: '1 appartement' } });
+  assert.strictEqual(pr.status, 201);
+  assert.match(pr.body.numero, /^DEM-\d{4}-\d{4}$/);
+  const cp = await json('/api/demandes', { ...contact, type: 'compte-pro', societe: 'Bureau Exemple', siret: '123 456 789 00011', details: { activite: 'Bureau de contrôle, diagnostic', mensuelle: true } });
+  assert.strictEqual(cp.status, 201);
+
+  const cookie = (await json('/api/admin/login', { password: 'mot-de-passe-test' })).headers.get('set-cookie').split(';')[0];
+  const h = { headers: { Cookie: cookie } };
+  const d = (await json('/api/admin/donnees', null, h)).body;
+  assert.ok(d.demandes.some(x => x.numero === pr.body.numero && x.details.nom.startsWith('Thermographie')));
+  // Ouverture du compte : remise obligatoire, 30 % au plus
+  const url = `/api/admin/demandes/${cp.body.numero}`;
+  assert.strictEqual((await json(url, { statut: 'acceptee' }, { method: 'PUT', ...h })).status, 400);
+  assert.strictEqual((await json(url, { remise: 40, statut: 'acceptee' }, { method: 'PUT', ...h })).status, 400);
+  const ok = await json(url, { remise: 10, statut: 'acceptee' }, { method: 'PUT', ...h });
+  assert.strictEqual(ok.body.statut, 'acceptee');
+  assert.strictEqual(ok.body.remise, 0.1);
+
+  const l = C.ajouterJours(lundi(), 21);
+  const resa = { lignes: [{ materiel: 'filiere', qte: 1, debut: l, fin: C.ajouterJours(l, 2) }], assurance: false, attestation: true, cgl: true, livraison: { zone: 'agence' } };
+  const sans = C.totaliser(resa.lignes, { livraison: 'agence' }, { admin: true });
+  const r = await json('/api/reservations', { ...resa, client: { ...contact, email: 'ACHAT@bureau-exemple.fr' } });
+  assert.strictEqual(r.status, 201);
+  assert.deepStrictEqual(r.body.remisePro, { taux: 0.1, montant: Math.round(sans.location * 10) / 100 });
+  assert.strictEqual(r.body.ht, Math.round(sans.location * 90) / 100);
+  const admin = (await json('/api/admin/donnees', null, h)).body.reservations.find(x => x.numero === r.body.numero);
+  assert.strictEqual(admin.comptePro.societe, 'Bureau Exemple');
+  // Une autre adresse n'a pas de remise
+  const autre = await json('/api/reservations', { ...resa, lignes: [{ ...resa.lignes[0], debut: C.ajouterJours(l, 7), fin: C.ajouterJours(l, 7) }], client: { ...contact, email: 'autre@exemple.fr' } });
+  assert.strictEqual(autre.body.remisePro, undefined);
+});
+
+test('occasion : annonce publiée par l\'agence, demande d\'achat, annonce vendue retirée du site', async () => {
+  const cookie = (await json('/api/admin/login', { password: 'mot-de-passe-test' })).headers.get('set-cookie').split(';')[0];
+  const h = { headers: { Cookie: cookie } };
+  assert.strictEqual((await json('/api/admin/annonces', { titre: 'Sans prix' })).status, 401);
+  assert.strictEqual((await json('/api/admin/annonces', { titre: 'Sans prix' }, h)).status, 400);
+  const a = (await json('/api/admin/annonces', { materiel: 'tig', prix: '650', annee: '2022', etat: 'Très bon état', description: 'Révisé' }, h)).body;
+  assert.strictEqual(a.titre, C.materiel('tig').nom);
+  const pub = (await json('/api/annonces')).body.annonces.find(x => x.id === a.id);
+  assert.strictEqual(pub.photo, C.materiel('tig').photo || null);
+  const page = await (await fetch(base + '/occasion')).text();
+  assert.ok(page.includes('650 €'));
+  const contact = { nom: 'Acheteur', tel: '06 22 33 44 55' };
+  const dem = await json('/api/demandes', { ...contact, type: 'occasion', details: { annonce: a.id, offre: '600' } });
+  assert.strictEqual(dem.status, 201);
+  assert.strictEqual((await json('/api/demandes', { ...contact, type: 'occasion', details: { recherche: 'Palan 2 t' } })).status, 201);
+  assert.strictEqual((await json(`/api/admin/annonces/${a.id}`, { statut: 'vendue' }, { method: 'PUT', ...h })).body.statut, 'vendue');
+  assert.ok(!(await json('/api/annonces')).body.annonces.some(x => x.id === a.id));
+  assert.strictEqual((await json('/api/demandes', { ...contact, type: 'occasion', details: { annonce: a.id } })).status, 400);
+  assert.strictEqual((await json(`/api/admin/annonces/${a.id}`, null, { method: 'DELETE', ...h })).status, 200);
+});
+
+test('services : contrat saisonnier, longue durée, pages et plan du site', async () => {
+  const contact = { nom: 'Gestionnaire', tel: '04 11 22 33 44', email: 'syndic@exemple.fr' };
+  assert.strictEqual((await json('/api/demandes', { ...contact, type: 'saisonnier', details: { sites: 3 } })).status, 400); // ville obligatoire
+  const s = await json('/api/demandes', { ...contact, type: 'saisonnier', cp: '07100', ville: 'Annonay', details: { typeSite: 'Logements collectifs', sites: '3', kw: '250', astreinte: true } });
+  assert.strictEqual(s.status, 201);
+  assert.strictEqual((await json('/api/demandes', { ...contact, type: 'longue-duree', details: { materiels: '', mois: 6 } })).status, 400);
+  assert.strictEqual((await json('/api/demandes', { ...contact, type: 'longue-duree', details: { materiels: '2 sertisseuses', mois: 14 } })).status, 201);
+  const plan = await (await fetch(base + '/sitemap.xml')).text();
+  for (const u of ['/services', '/prestations', '/prestations/equilibrage-aeraulique', '/compte-pro', '/location-longue-duree', '/occasion', '/chauffage-saisonnier']) {
+    assert.ok(plan.includes(`${u}</loc>`), u);
+    const r = await fetch(base + u);
+    assert.strictEqual(r.status, 200, u);
+    const html = await r.text();
+    assert.ok(html.includes('id="zone-demande"') || u === '/services', u);
+  }
+  assert.strictEqual((await fetch(base + '/prestations/inconnue')).status, 404);
+  const presta = await (await fetch(base + '/prestations/thermographie')).text();
+  assert.ok(presta.includes('"@type":"Service"') && presta.includes('/location/camera-thermique'));
+});

@@ -15,7 +15,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const DB_FILE = process.env.LOCATION_DB_FILE || path.join(__dirname, 'data', 'location.db');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PARTAGES = { '/catalogue.js': path.join(__dirname, 'catalogue.js'), '/moteur.js': path.join(__dirname, 'moteur.js'), '/besoins.js': path.join(__dirname, 'besoins.js'),
-  '/zones.js': path.join(__dirname, 'zones.js'), '/pages.js': path.join(__dirname, 'pages.js') };
+  '/zones.js': path.join(__dirname, 'zones.js'), '/pages.js': path.join(__dirname, 'pages.js'), '/services.js': path.join(__dirname, 'services.js') };
 // Adresse publique du site (adresses canoniques, plan du site) : https://www.exemple.fr ; à défaut, déduite de la requête
 // Lien vers le formulaire d'avis Google de la fiche d'établissement (Google Business Profile > « Demander des avis »)
 const AVIS_URL = /^https:\/\//.test(process.env.LOCATION_AVIS_URL || '') ? process.env.LOCATION_AVIS_URL : '';
@@ -28,6 +28,8 @@ const db = new DatabaseSync(DB_FILE);
 db.exec(`PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS reservations (numero TEXT PRIMARY KEY, email TEXT, statut TEXT, data TEXT NOT NULL, created_at TEXT, updated_at TEXT);
   CREATE TABLE IF NOT EXISTS urgences (numero TEXT PRIMARY KEY, statut TEXT, data TEXT NOT NULL, created_at TEXT);
+  CREATE TABLE IF NOT EXISTS demandes (numero TEXT PRIMARY KEY, type TEXT, statut TEXT, data TEXT NOT NULL, created_at TEXT);
+  CREATE TABLE IF NOT EXISTS annonces (id TEXT PRIMARY KEY, data TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS blocages (id TEXT PRIMARY KEY, data TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, created_at TEXT);
   CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT);`);
@@ -57,6 +59,16 @@ function enregistrerUrgence(u, nouvelle) {
   if (nouvelle) db.prepare('INSERT INTO urgences (numero, statut, data, created_at) VALUES (?, ?, ?, ?)').run(numero, statut, JSON.stringify(data), created_at);
   else db.prepare('UPDATE urgences SET statut = ?, data = ? WHERE numero = ?').run(statut, JSON.stringify(data), numero);
 }
+// Demandes de services (prestation, compte pro, occasion, contrat saisonnier) et annonces de matériel d'occasion
+const demandes = () => db.prepare('SELECT * FROM demandes ORDER BY created_at DESC').all().map(d => ({ ...JSON.parse(d.data), numero: d.numero, type: d.type, statut: d.statut, created_at: d.created_at }));
+function enregistrerDemande(d, nouvelle) {
+  const { numero, type, statut, created_at, ...data } = d;
+  if (nouvelle) db.prepare('INSERT INTO demandes (numero, type, statut, data, created_at) VALUES (?, ?, ?, ?, ?)').run(numero, type, statut, JSON.stringify(data), created_at);
+  else db.prepare('UPDATE demandes SET statut = ?, data = ? WHERE numero = ?').run(statut, JSON.stringify(data), numero);
+}
+const annonces = () => db.prepare('SELECT * FROM annonces').all().map(a => ({ ...JSON.parse(a.data), id: a.id })).sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
+const enregistrerAnnonce = a => { const { id, ...data } = a; db.prepare('INSERT INTO annonces (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(id, JSON.stringify(data)); };
+const annoncesPubliques = () => annonces().filter(a => a.statut !== 'vendue').map(M.vueAnnonce);
 const une = numero => { const r = db.prepare('SELECT * FROM reservations WHERE numero = ?').get(numero); return r && versObjet(r); };
 function enregistrer(r, nouvelle) {
   const { numero, statut, created_at, updated_at, ...data } = r;
@@ -120,7 +132,7 @@ async function api(req, res, url) {
     const b = await lireJSON(req);
     const r = transaction(() => {
       const numero = M.numero(db.prepare('SELECT numero FROM reservations').all().map(x => x.numero));
-      const r = M.creer(b, { reservations: actives(), blocages: blocages(), numero });
+      const r = M.creer(b, { reservations: actives(), blocages: blocages(), comptes: M.comptesPro(demandes()), numero });
       enregistrer(r, true);
       return r;
     });
@@ -138,6 +150,19 @@ async function api(req, res, url) {
     });
     return send(res, 201, { numero: u.numero, besoin: u.besoin });
   }
+
+  // Demandes de services : rappel par l'agence, suivi dans l'administration (onglet « Demandes »)
+  if (p === '/api/demandes' && m === 'POST') {
+    if (tropDeTentatives(req, 'demande', 20, 60)) return fail(res, 429, 'Trop de demandes envoyées : appelez directement l\'agence.');
+    const b = await lireJSON(req);
+    const d = transaction(() => {
+      const d = M.demande(b, { numero: M.numero(db.prepare('SELECT numero FROM demandes').all().map(x => x.numero), undefined, 'DEM'), annonces: annonces() });
+      enregistrerDemande(d, true);
+      return d;
+    });
+    return send(res, 201, { numero: d.numero, type: d.type });
+  }
+  if (p === '/api/annonces' && m === 'GET') return send(res, 200, { annonces: annoncesPubliques() });
 
   // Suivi et annulation : numéro + e-mail de la réservation (sans compte client)
   if ((p === '/api/suivi' || p === '/api/annuler') && m === 'POST') {
@@ -165,7 +190,7 @@ async function api(req, res, url) {
     db.prepare('DELETE FROM sessions WHERE sid = ?').run(empreinte(cookies(req).loc_sid));
     return send(res, 200, { ok: true }, { 'Set-Cookie': 'loc_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
   }
-  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages(), urgences: urgences(), config: { avisUrl: AVIS_URL } });
+  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages(), urgences: urgences(), demandes: demandes(), annonces: annonces(), config: { avisUrl: AVIS_URL } });
   let mm;
   if ((mm = p.match(/^\/api\/admin\/urgences\/(URG-\d{4}-\d{4,})$/)) && m === 'PUT') {
     const b = await lireJSON(req);
@@ -177,6 +202,30 @@ async function api(req, res, url) {
       return u;
     });
     return send(res, 200, u);
+  }
+  if ((mm = p.match(/^\/api\/admin\/demandes\/(DEM-\d{4}-\d{4,})$/)) && m === 'PUT') {
+    const b = await lireJSON(req);
+    const d = transaction(() => {
+      const d = demandes().find(x => x.numero === mm[1]);
+      if (!d) throw M.erreur('Demande introuvable', 404);
+      M.modifierDemande(d, b);
+      enregistrerDemande(d, false);
+      return d;
+    });
+    return send(res, 200, d);
+  }
+  if (p === '/api/admin/annonces' && m === 'POST') {
+    const a = M.annonce(await lireJSON(req), crypto.randomUUID());
+    enregistrerAnnonce(a);
+    return send(res, 201, a);
+  }
+  if ((mm = p.match(/^\/api\/admin\/annonces\/([0-9a-f-]{36})$/)) && (m === 'PUT' || m === 'DELETE')) {
+    const a = annonces().find(x => x.id === mm[1]);
+    if (!a) return fail(res, 404, 'Annonce introuvable');
+    if (m === 'DELETE') { db.prepare('DELETE FROM annonces WHERE id = ?').run(a.id); return send(res, 200, { ok: true }); }
+    M.modifierAnnonce(a, await lireJSON(req));
+    enregistrerAnnonce(a);
+    return send(res, 200, a);
   }
   if ((mm = p.match(/^\/api\/admin\/reservations\/(LOC-\d{4}-\d{4,})$/)) && m === 'PUT') {
     const b = await lireJSON(req);
@@ -207,7 +256,7 @@ const echapper = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&'
 const baseSite = req => SITE_URL || `${HS.estHttps(req) ? 'https' : 'http'}://${String(req.headers.host || 'localhost').replace(/[^\w.:-]/g, '')}`;
 function pageSite(req, res, url) {
   const base = baseSite(req);
-  const trouvee = Pages.page(url.pathname, base), p = trouvee || Pages.introuvable();
+  const trouvee = Pages.page(url.pathname, base, { annonces: annoncesPubliques() }), p = trouvee || Pages.introuvable();
   const gabarit = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const image = Pages.absolue(base, p.image || 'logo/logo-tecniloc.png');
   const tete = [
@@ -228,7 +277,7 @@ function pageSite(req, res, url) {
 }
 function robots(req, res) {
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
-  res.end(['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /reservation', 'Disallow: /suivi', 'Disallow: /confirmation/', '', `Sitemap: ${baseSite(req)}/sitemap.xml`, ''].join('\n'));
+  res.end(['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /reservation', 'Disallow: /suivi', 'Disallow: /confirmation/', 'Disallow: /demande-envoyee', '', `Sitemap: ${baseSite(req)}/sitemap.xml`, ''].join('\n'));
 }
 function planDuSite(req, res) {
   const base = baseSite(req);

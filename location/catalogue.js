@@ -9,8 +9,11 @@
 
   const TVA = 0.20;
   const ASSURANCE = 0.10;            // garantie casse-vol : 10 % du montant de location HT
-  const REMISE_LONGUE = { jours: 28, taux: 0.10 }; // −10 % dès 4 semaines
-  const DUREE_MAX = 180;             // au-delà : sur devis
+  // Location longue durée : remise sur l'ensemble de la ligne selon la durée (palier le plus élevé atteint)
+  const REMISES_LONGUES = [{ jours: 28, taux: 0.10, nom: '4 semaines' }, { jours: 90, taux: 0.15, nom: '3 mois' }, { jours: 180, taux: 0.20, nom: '6 mois' }];
+  const REMISE_LONGUE = REMISES_LONGUES[0]; // premier palier (textes courts « dès 4 semaines »)
+  const DUREE_MAX = 365;             // au-delà : sur devis
+  const REMISE_PRO_MAX = 0.30;       // remise d'un compte professionnel : 30 % au plus
   const DELAI_MIN_JOURS = 1;         // retrait au plus tôt le lendemain de la réservation
 
   // Parc repris du fichier « Materiel_location_liens_achat.xlsx » (mise à jour du 02/12/2026) :
@@ -618,6 +621,10 @@
     return j <= 4 && (a === 5 || a === 6) && (b === 0 || b === 1);
   }
 
+  const remiseLongue = j => REMISES_LONGUES.filter(p => j >= p.jours).pop() || null;
+  // « −10 % dès 4 semaines, −15 % dès 3 mois, −20 % dès 6 mois »
+  const texteRemises = () => REMISES_LONGUES.map(p => `−${Math.round(p.taux * 100)} % dès ${p.nom}`).join(', ');
+
   // Prix de location d'une unité : semaines complètes au tarif semaine, jours restants au tarif jour plafonnés à une semaine
   function prixUnitaire(m, debut, fin) {
     const j = ecart(debut, fin) + 1;
@@ -628,7 +635,8 @@
     if (semaines) parts.push(`${semaines} sem. × ${m.semaine} €`);
     if (reste) parts.push(reste * m.jour > m.semaine ? `${reste} j plafonnés à 1 sem.` : `${reste} j × ${m.jour} €`);
     let formule = parts.join(' + ');
-    if (j >= REMISE_LONGUE.jours) { montant *= 1 - REMISE_LONGUE.taux; formule += ` − ${REMISE_LONGUE.taux * 100} % longue durée`; }
+    const palier = remiseLongue(j);
+    if (palier) { montant *= 1 - palier.taux; formule += ` − ${Math.round(palier.taux * 100)} % longue durée`; }
     return { jours: j, montant: arrondi(montant), formule };
   }
 
@@ -664,7 +672,8 @@
     return Object.fromEntries(Object.entries(occ).map(([s, n]) => [s, Math.max(0, m.parc - n)]));
   }
 
-  // Total d'une réservation. lignes : [{ materiel, qte, debut, fin }] ; options : { livraison, assurance }
+  // Total d'une réservation. lignes : [{ materiel, qte, debut, fin }] ; options : { livraison, assurance, remisePro }
+  // remisePro : taux du compte professionnel (0 à REMISE_PRO_MAX), appliqué au montant de la location avant garantie
   function totaliser(lignes, options = {}, ctx = {}) {
     if (!Array.isArray(lignes) || !lignes.length) throw new Error('Aucun matériel sélectionné');
     if (lignes.length > 30) throw new Error('30 lignes au plus par réservation');
@@ -685,7 +694,10 @@
         throw new Error(`${m.nom} : se loue avec ${m.seulementAvec.map(id => materiel(id).nom.split(',')[0]).join(' ou ')}, aux mêmes dates`);
       }
     }
-    const location = arrondi(out.reduce((s, l) => s + l.montant, 0));
+    const brut = arrondi(out.reduce((s, l) => s + l.montant, 0));
+    const taux = Math.min(REMISE_PRO_MAX, Math.max(0, +options.remisePro || 0));
+    const remisePro = taux ? { taux, montant: arrondi(brut * taux) } : null;
+    const location = arrondi(brut - (remisePro ? remisePro.montant : 0));
     const liv = LIVRAISONS.find(z => z.id === options.livraison) || LIVRAISONS[0];
     const obligatoire = out.map(l => materiel(l.materiel)).find(m => m.livraisonObligatoire);
     if (obligatoire && liv.id === 'agence') throw new Error(`${obligatoire.nom} : livraison et mise en service par l'agence obligatoires, choisissez une zone de livraison`);
@@ -693,7 +705,7 @@
     const assurance = options.assurance ? arrondi(location * ASSURANCE) : 0;
     const ht = arrondi(location + liv.prix + porteEngin + assurance);
     const tva = arrondi(ht * TVA);
-    return { lignes: out, location, livraison: { id: liv.id, nom: liv.nom, prix: liv.prix }, porteEngin, assurance: !!options.assurance,
+    return { lignes: out, location, ...(remisePro ? { brut, remisePro } : {}), livraison: { id: liv.id, nom: liv.nom, prix: liv.prix }, porteEngin, assurance: !!options.assurance,
       montantAssurance: assurance, ht, tva, ttc: arrondi(ht + tva), caution: out.reduce((s, l) => s + l.caution, 0) };
   }
 
@@ -702,7 +714,7 @@
   const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const dateCourte = s => { const d = enDate(s); return d ? `${JOURS[d.getUTCDay()]} ${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}` : ''; };
 
-  return { TVA, ASSURANCE, REMISE_LONGUE, DUREE_MAX, PORTE_ENGIN, CATEGORIES, MATERIELS, LIVRAISONS, STATUTS, STATUTS_BLOQUANTS,
+  return { TVA, ASSURANCE, REMISE_LONGUE, REMISES_LONGUES, REMISE_PRO_MAX, remiseLongue, texteRemises, DUREE_MAX, PORTE_ENGIN, CATEGORIES, MATERIELS, LIVRAISONS, STATUTS, STATUTS_BLOQUANTS,
     materiel, categorie, enDate, ajouterJours, ecart, jourSemaine, aujourdhui, estWeekend, prixUnitaire, controlerPeriode,
     occupation, disponibles, calendrier, totaliser, euros, dateCourte, dateFr, etalonnage, etalonnageLignes, MOIS, JOURS };
 });
