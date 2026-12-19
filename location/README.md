@@ -137,6 +137,37 @@ nouvelle, client contacté, devis envoyé, acceptée, sans suite ; note interne)
 - **Contrat chauffage saisonnier** (`/chauffage-saisonnier`) : chaufferie réservée d'octobre à avril pour les syndics,
   bailleurs et collectivités ; demande avec type de bâtiment, nombre de sites, puissance, astreinte.
 
+## Assistant « J'ai un chantier » (`location/chantiers.js`)
+
+Pages `/chantier` et `/chantier/<id>` (menu « J'ai un chantier ») : réseau serti, tuyauterie soudée TIG, acier fileté,
+vanne sans vidange, PE / PP-R soudé, épreuve avec PV, équilibrage aéraulique et hydraulique, désembouage. Le client
+décrit son chantier (matière, Ø, épaisseur, nombre de raccords ou de soudures, équipes) ; l'assistant propose le lot
+de matériel (quantités bornées au parc), une **durée conseillée** (cadences moyennes) et une **estimation des
+consommables** chiffrée avec les prix du catalogue (`conso` de chaque matériel) : molettes, lames, baguettes, argon,
+électrodes, huile, rapport d'épreuve… Les règles (ordres de grandeur) sont affichées au client et modifiables dans
+`CHANTIERS`. « Tout ajouter à ma réservation » remplit le panier ; les consommables cochés partent avec la réservation
+(`consommables`, contrôlés et rechiffrés par le serveur), apparaissent dans le volet de l'administration pour être
+préparés, et sont **facturés au réel** : ils ne s'ajoutent pas au total de la location.
+
+## Avis et références (onglet « Avis et références » de l'administration)
+
+L'agence saisit les avis clients (auteur, note, texte, date, source Google ou client) et les références de chantiers
+(titre, client avec son accord, lieu, année, prestation, matériels utilisés, description), qu'elle peut masquer ou
+supprimer, ainsi que la note de la fiche Google (note, nombre d'avis, lien), recopiée à la main : les avis Google ne
+sont pas lus automatiquement. Publication : bloc « Ils nous font confiance » de l'accueil, page `/references`,
+références liées sur les fiches matériel et les pages de prestation. Pas de note agrégée en données structurées
+(Google ignore les avis publiés par l'entreprise sur son propre site).
+
+## Espace client pro (`/espace-pro`)
+
+Pour un compte pro ouvert, l'agence crée un **code d'accès** (panneau « Comptes professionnels » de l'onglet
+Demandes) : affiché une seule fois, avec un lien pour l'envoyer par e-mail ; seule son empreinte est gardée. Un nouveau
+code remplace l'ancien et ferme les sessions ; un compte passé « Sans suite » ne se connecte plus. Le client se
+connecte avec l'e-mail du compte et le code (`POST /api/pro/login`, limité à 10 essais / 15 min, cookie `pro_sid`
+HttpOnly de 30 jours) et retrouve : remise et mode de facturation, réservations en cours et passées (chantier, bon de
+commande, consommables), bouton « Relouer », appareils de mesure loués et certificats, demandes, **synthèse mensuelle**
+et export CSV. Connecté, ses coordonnées sont reprises et la remise s'affiche dans le récapitulatif de la réservation.
+
 ## Démonstration sans serveur
 
 `node location/build-demo.js` produit `dist/location-demo/index.html` (site) et `admin.html` (administration, mot de

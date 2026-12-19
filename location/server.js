@@ -15,12 +15,13 @@ const HOST = process.env.HOST || '0.0.0.0';
 const DB_FILE = process.env.LOCATION_DB_FILE || path.join(__dirname, 'data', 'location.db');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const PARTAGES = { '/catalogue.js': path.join(__dirname, 'catalogue.js'), '/moteur.js': path.join(__dirname, 'moteur.js'), '/besoins.js': path.join(__dirname, 'besoins.js'),
-  '/zones.js': path.join(__dirname, 'zones.js'), '/pages.js': path.join(__dirname, 'pages.js'), '/services.js': path.join(__dirname, 'services.js') };
+  '/zones.js': path.join(__dirname, 'zones.js'), '/pages.js': path.join(__dirname, 'pages.js'), '/services.js': path.join(__dirname, 'services.js'),
+  '/chantiers.js': path.join(__dirname, 'chantiers.js') };
 // Adresse publique du site (adresses canoniques, plan du site) : https://www.exemple.fr ; à défaut, déduite de la requête
 // Lien vers le formulaire d'avis Google de la fiche d'établissement (Google Business Profile > « Demander des avis »)
 const AVIS_URL = /^https:\/\//.test(process.env.LOCATION_AVIS_URL || '') ? process.env.LOCATION_AVIS_URL : '';
 const SITE_URL = String(process.env.LOCATION_SITE_URL || '').replace(/\/+$/, '');
-const MAX_JSON = 256 * 1024, SESSION_HEURES = 12;
+const MAX_JSON = 256 * 1024, SESSION_HEURES = 12, SESSION_PRO_JOURS = 30;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
@@ -30,6 +31,9 @@ db.exec(`PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS urgences (numero TEXT PRIMARY KEY, statut TEXT, data TEXT NOT NULL, created_at TEXT);
   CREATE TABLE IF NOT EXISTS demandes (numero TEXT PRIMARY KEY, type TEXT, statut TEXT, data TEXT NOT NULL, created_at TEXT);
   CREATE TABLE IF NOT EXISTS annonces (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS vitrine (id TEXT PRIMARY KEY, type TEXT, data TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS acces_pro (email TEXT PRIMARY KEY, hash TEXT NOT NULL, numero TEXT, created_at TEXT);
+  CREATE TABLE IF NOT EXISTS sessions_pro (sid TEXT PRIMARY KEY, email TEXT NOT NULL, created_at TEXT);
   CREATE TABLE IF NOT EXISTS blocages (id TEXT PRIMARY KEY, data TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, created_at TEXT);
   CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT);`);
@@ -69,6 +73,22 @@ function enregistrerDemande(d, nouvelle) {
 const annonces = () => db.prepare('SELECT * FROM annonces').all().map(a => ({ ...JSON.parse(a.data), id: a.id })).sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
 const enregistrerAnnonce = a => { const { id, ...data } = a; db.prepare('INSERT INTO annonces (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(id, JSON.stringify(data)); };
 const annoncesPubliques = () => annonces().filter(a => a.statut !== 'vendue').map(M.vueAnnonce);
+// Avis clients et références de chantiers (onglet « Vitrine » de l'administration), note de la fiche Google
+const contenus = () => db.prepare('SELECT * FROM vitrine').all().map(x => ({ ...JSON.parse(x.data), id: x.id, type: x.type }));
+const enregistrerContenu = x => { const { id, type, ...data } = x; db.prepare('INSERT INTO vitrine (id, type, data) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(id, type, JSON.stringify(data)); };
+const google = () => { try { return JSON.parse(lireConf('google') || 'null'); } catch (e) { return null; } };
+const vitrinePublique = () => M.vueVitrine(contenus(), google());
+// Espace client pro : code d'accès (empreinte scrypt) par adresse e-mail de compte, sessions de 30 jours
+const accesPro = () => db.prepare('SELECT email, numero, created_at FROM acces_pro').all().map(x => ({ ...x }));
+const compteActif = email => M.comptesPro(demandes()).find(c => c.email === email) || null;
+function clientPro(req) {
+  const sid = cookies(req).pro_sid;
+  if (!sid) return null;
+  const s = db.prepare('SELECT * FROM sessions_pro WHERE sid = ?').get(empreinte(sid));
+  if (!s) return null;
+  if (Date.now() - new Date(s.created_at) > SESSION_PRO_JOURS * 86400000) { db.prepare('DELETE FROM sessions_pro WHERE sid = ?').run(s.sid); return null; }
+  return compteActif(s.email);
+}
 const une = numero => { const r = db.prepare('SELECT * FROM reservations WHERE numero = ?').get(numero); return r && versObjet(r); };
 function enregistrer(r, nouvelle) {
   const { numero, statut, created_at, updated_at, ...data } = r;
@@ -163,6 +183,28 @@ async function api(req, res, url) {
     return send(res, 201, { numero: d.numero, type: d.type });
   }
   if (p === '/api/annonces' && m === 'GET') return send(res, 200, { annonces: annoncesPubliques() });
+  if (p === '/api/vitrine' && m === 'GET') return send(res, 200, vitrinePublique());
+
+  /* --- Espace client pro : adresse e-mail du compte + code d'accès remis par l'agence --- */
+  if (p === '/api/pro/login' && m === 'POST') {
+    if (tropDeTentatives(req, 'pro', 10, 15)) return fail(res, 429, 'Trop de tentatives : réessayez dans 15 minutes ou appelez l\'agence.');
+    const b = await lireJSON(req);
+    const email = M.texte(b.email, 160).toLowerCase(), code = M.normaliserCode(b.code);
+    const a = db.prepare('SELECT * FROM acces_pro WHERE email = ?').get(email);
+    if (!a || !compteActif(email) || !verifierMdp(code, a.hash)) return fail(res, 401, 'Adresse e-mail ou code d\'accès incorrect');
+    const sid = crypto.randomBytes(32).toString('hex');
+    db.prepare('INSERT INTO sessions_pro (sid, email, created_at) VALUES (?, ?, ?)').run(empreinte(sid), email, new Date().toISOString());
+    return send(res, 200, { ok: true }, { 'Set-Cookie': `pro_sid=${sid}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_PRO_JOURS * 86400}${HS.estHttps(req) ? '; Secure' : ''}` });
+  }
+  if (p === '/api/pro/logout' && m === 'POST') {
+    db.prepare('DELETE FROM sessions_pro WHERE sid = ?').run(empreinte(cookies(req).pro_sid));
+    return send(res, 200, { ok: true }, { 'Set-Cookie': 'pro_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
+  }
+  if (p === '/api/pro/donnees' && m === 'GET') {
+    const c = clientPro(req);
+    if (!c) return fail(res, 401, 'Connexion requise');
+    return send(res, 200, M.vuePro(c, toutes(), demandes()));
+  }
 
   // Suivi et annulation : numéro + e-mail de la réservation (sans compte client)
   if ((p === '/api/suivi' || p === '/api/annuler') && m === 'POST') {
@@ -190,7 +232,7 @@ async function api(req, res, url) {
     db.prepare('DELETE FROM sessions WHERE sid = ?').run(empreinte(cookies(req).loc_sid));
     return send(res, 200, { ok: true }, { 'Set-Cookie': 'loc_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
   }
-  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages(), urgences: urgences(), demandes: demandes(), annonces: annonces(), config: { avisUrl: AVIS_URL } });
+  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages(), urgences: urgences(), demandes: demandes(), annonces: annonces(), vitrine: contenus(), google: google(), acces: accesPro(), config: { avisUrl: AVIS_URL } });
   let mm;
   if ((mm = p.match(/^\/api\/admin\/urgences\/(URG-\d{4}-\d{4,})$/)) && m === 'PUT') {
     const b = await lireJSON(req);
@@ -213,6 +255,38 @@ async function api(req, res, url) {
       return d;
     });
     return send(res, 200, d);
+  }
+  // Code d'accès à l'espace pro : affiché une seule fois à l'agence, qui le transmet au client ; remplace l'ancien
+  if ((mm = p.match(/^\/api\/admin\/demandes\/(DEM-\d{4}-\d{4,})\/acces$/)) && m === 'POST') {
+    const d = demandes().find(x => x.numero === mm[1]);
+    if (!d) return fail(res, 404, 'Demande introuvable');
+    if (d.type !== 'compte-pro' || d.statut !== 'acceptee' || !(d.remise > 0)) return fail(res, 400, 'Ouvrez d\'abord le compte (statut « Acceptée » avec une remise)');
+    const code = M.codeAcces(crypto.randomBytes(8));
+    transaction(() => {
+      db.prepare('INSERT INTO acces_pro (email, hash, numero, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET hash = excluded.hash, numero = excluded.numero, created_at = excluded.created_at')
+        .run(d.email, hacher(code), d.numero, new Date().toISOString());
+      db.prepare('DELETE FROM sessions_pro WHERE email = ?').run(d.email);
+    });
+    return send(res, 201, { code, email: d.email });
+  }
+  if (p === '/api/admin/vitrine' && m === 'POST') {
+    const b = await lireJSON(req);
+    const x = b.type === 'reference' ? M.reference(b, crypto.randomUUID()) : M.avis(b, crypto.randomUUID());
+    enregistrerContenu(x);
+    return send(res, 201, x);
+  }
+  if ((mm = p.match(/^\/api\/admin\/vitrine\/([0-9a-f-]{36})$/)) && (m === 'PUT' || m === 'DELETE')) {
+    const x = contenus().find(y => y.id === mm[1]);
+    if (!x) return fail(res, 404, 'Contenu introuvable');
+    if (m === 'DELETE') { db.prepare('DELETE FROM vitrine WHERE id = ?').run(x.id); return send(res, 200, { ok: true }); }
+    M.modifierContenu(x, await lireJSON(req));
+    enregistrerContenu(x);
+    return send(res, 200, x);
+  }
+  if (p === '/api/admin/google' && m === 'PUT') {
+    const g = M.noteGoogle(await lireJSON(req));
+    ecrireConf('google', JSON.stringify(g));
+    return send(res, 200, { google: g });
   }
   if (p === '/api/admin/annonces' && m === 'POST') {
     const a = M.annonce(await lireJSON(req), crypto.randomUUID());
@@ -256,7 +330,7 @@ const echapper = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&'
 const baseSite = req => SITE_URL || `${HS.estHttps(req) ? 'https' : 'http'}://${String(req.headers.host || 'localhost').replace(/[^\w.:-]/g, '')}`;
 function pageSite(req, res, url) {
   const base = baseSite(req);
-  const trouvee = Pages.page(url.pathname, base, { annonces: annoncesPubliques() }), p = trouvee || Pages.introuvable();
+  const trouvee = Pages.page(url.pathname, base, { annonces: annoncesPubliques(), vitrine: vitrinePublique() }), p = trouvee || Pages.introuvable();
   const gabarit = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
   const image = Pages.absolue(base, p.image || 'logo/logo-tecniloc.png');
   const tete = [
@@ -277,7 +351,7 @@ function pageSite(req, res, url) {
 }
 function robots(req, res) {
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
-  res.end(['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /reservation', 'Disallow: /suivi', 'Disallow: /confirmation/', 'Disallow: /demande-envoyee', '', `Sitemap: ${baseSite(req)}/sitemap.xml`, ''].join('\n'));
+  res.end(['User-agent: *', 'Disallow: /admin', 'Disallow: /api/', 'Disallow: /reservation', 'Disallow: /suivi', 'Disallow: /confirmation/', 'Disallow: /demande-envoyee', 'Disallow: /espace-pro', '', `Sitemap: ${baseSite(req)}/sitemap.xml`, ''].join('\n'));
 }
 function planDuSite(req, res) {
   const base = baseSite(req);

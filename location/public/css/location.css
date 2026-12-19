@@ -392,3 +392,34 @@ textarea { min-height: 80px; resize: vertical; }
   .solutions.sans-visuel .solution-prix { justify-items: start; text-align: left; }
 }
 .form-demande [hidden] { display: none !important; }
+
+/* Avis clients et références de chantiers */
+.etoiles { color: #e0a100; letter-spacing: 1px; white-space: nowrap; }
+.etoiles-vides { color: #d7dce3; }
+.note-google { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 0 0 14px; }
+.note-google strong { font-size: 1.25rem; color: var(--marine-fonce); }
+.avis-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0 0 18px; }
+.avis { margin: 0; padding: 16px 18px; border: 1px solid var(--ligne); border-radius: var(--rayon); background: var(--fond-gris); display: grid; gap: 8px; align-content: start; }
+.avis blockquote { margin: 0; font-size: .95rem; }
+.avis figcaption { font-size: .88rem; }
+.references { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin: 0 0 18px; }
+.reference { padding: 16px 18px; border: 1px solid var(--ligne); border-left: 4px solid var(--accent); border-radius: var(--rayon); background: #fff; }
+.reference h3 { margin: 4px 0; font-size: 1.02rem; }
+.reference p { margin: 8px 0 0; font-size: .93rem; }
+.reference-liens { font-size: .88rem !important; }
+
+/* Assistant « J'ai un chantier » */
+.assistant { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px; align-items: start; margin-bottom: 20px; }
+.assistant > .encart, .assistant #c-resultat > .encart { margin-top: 0; }
+.assistant #f-chantier h2 { margin-top: 4px; }
+.tableau-conso td:first-child input { width: 18px; height: 18px; }
+.tableau-conso td { vertical-align: top; }
+@media (max-width: 1000px) { .assistant { grid-template-columns: 1fr; } }
+
+/* Espace client pro */
+.pro-resume { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0 12px; max-width: 720px; }
+.tableau-defile { overflow-x: auto; margin-bottom: 18px; }
+.tableau-pro { min-width: 720px; }
+.tableau-pro td { vertical-align: top; }
+.nav-pro { border: 1px solid var(--ligne); max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) { .pro-resume { grid-template-columns: 1fr; } }

@@ -3,16 +3,18 @@
 // sans serveur garde des adresses #/… (même chemin après le #). Les prix affichés sont calculés avec catalogue.js ; le serveur les recalcule à l'envoi.
 (function () {
   'use strict';
-  const C = window.Catalogue, P = window.Pictos, B = window.Besoins, S = window.Services;
+  const C = window.Catalogue, P = window.Pictos, B = window.Besoins, S = window.Services, K = window.Chantiers;
   // Urgence chauffage : numéro affiché et engagement de rappel (à ajuster selon l'organisation de l'astreinte)
   const URGENCE = { tel: '04 75 32 42 31', telLien: '+33475324231', rappel: 'Aux heures d\'ouverture, nous vous rappelons dans l\'heure' };
   const app = document.getElementById('app');
-  const CLE_PANIER = 'tecnitub-location-panier', CLE_CLIENT = 'tecnitub-location-client', CLE_DERNIERE = 'tecnitub-location-derniere';
+  const CLE_PANIER = 'tecnitub-location-panier', CLE_CLIENT = 'tecnitub-location-client', CLE_DERNIERE = 'tecnitub-location-derniere', CLE_CONSO = 'tecnitub-location-conso';
 
   /* ---------- Outils ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const euros = C.euros;
   const demain = () => C.ajouterJours(C.aujourdhui(), 1);
+  // Premier retrait possible : demain, ou lundi si demain est un dimanche (agence fermée)
+  const premierRetrait = () => (C.jourSemaine(demain()) === 0 ? C.ajouterJours(demain(), 1) : demain());
   const plage = (debut, fin) => `du ${C.dateCourte(debut)} au ${C.dateCourte(fin)}`;
   const nbJours = (debut, fin) => { const j = C.ecart(debut, fin) + 1; return `${j} jour${j > 1 ? 's' : ''}`; };
   const stocker = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* navigation privée */ } };
@@ -24,7 +26,7 @@
     clearTimeout(toastMinuteur); toastMinuteur = setTimeout(() => { t.className = 'toast'; }, 3800);
   }
   async function api(chemin, corps) {
-    const r = await fetch(`api/${chemin}`, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) } : {});
+    const r = await fetch(`api/${chemin}`, corps ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps), credentials: 'same-origin' } : { credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Service indisponible, réessayez ou appelez l\'agence');
     return j;
@@ -53,10 +55,29 @@
     const n = panier.reduce((s, l) => s + l.qte, 0);
     b.textContent = n; b.classList.toggle('vide', !n);
   }
+  // Consommables estimés par l'assistant chantier, joints à la réservation (facturés au réel au retour)
+  let consoPanier = relire(CLE_CONSO, []);
+  const consoValides = () => (consoPanier = consoPanier.filter(x => panier.some(l => l.materiel === x.materiel)));
+  function ajouterConso(liste) {
+    liste.forEach(x => { const d = consoPanier.find(y => y.materiel === x.materiel && y.nom === x.nom); if (d) d.qte = Math.min(1000, d.qte + x.qte); else consoPanier.push({ materiel: x.materiel, nom: x.nom, qte: x.qte }); });
+    stocker(CLE_CONSO, consoPanier);
+  }
   function ajouter(l) {
     const meme = panier.find(x => x.materiel === l.materiel && x.debut === l.debut && x.fin === l.fin);
     if (meme) meme.qte = Math.min(C.materiel(l.materiel).parc, meme.qte + l.qte); else panier.push(l);
     majPanier();
+  }
+
+  /* ---------- Avis et références, compte pro connecté ---------- */
+  let vitrine = null, pro = null;
+  const ctxPages = () => ({ annonces: annoncesChargees, vitrine });
+  async function chargerCommun() {
+    const [v, p] = await Promise.all([api('vitrine').catch(() => null), api('pro/donnees').catch(() => null)]);
+    vitrine = v; pro = p;
+    const lien = document.getElementById('lien-pro');
+    if (lien && pro) lien.textContent = pro.compte.societe || 'Espace pro';
+    const a = new URL(cheminActuel(), 'http://site').pathname.split('/').filter(Boolean)[0] || '';
+    if (['', 'location', 'prestations', 'references', 'reservation', 'espace-pro'].includes(a)) route();
   }
 
   /* ---------- Navigation ---------- */
@@ -77,8 +98,9 @@
       panier: '/reservation', kit: `/kits/${arg}`, urgence: '/urgence-chauffage', comment: '/comment-louer' };
     return (table[page] != null ? table[page] : `/${chemin}`) + suite;
   }
-  const NAV = { location: 'location', categorie: 'location', besoin: 'besoin', kits: 'kits', 'urgence-chauffage': 'urgence-chauffage', reservation: 'reservation', suivi: 'suivi', 'comment-louer': 'comment-louer',
-    services: 'services', prestations: 'services', 'compte-pro': 'services', 'location-longue-duree': 'services', occasion: 'services', 'chauffage-saisonnier': 'services' };
+  const NAV = { location: 'location', categorie: 'location', besoin: 'besoin', kits: 'chantier', 'urgence-chauffage': 'urgence-chauffage', reservation: 'reservation', suivi: 'suivi', 'comment-louer': 'comment-louer',
+    services: 'services', prestations: 'services', 'compte-pro': 'services', 'location-longue-duree': 'services', occasion: 'services', 'chauffage-saisonnier': 'services',
+    chantier: 'chantier', references: 'services', 'espace-pro': 'espace-pro' };
   function route() {
     const u = new URL(cheminActuel(), 'http://site');
     const seg = u.pathname.split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch (e) { return x; } });
@@ -101,17 +123,19 @@
     else if (a === 'comment-louer') comment();
     else if (a === 'conditions') conditions();
     else if (a === 'occasion' && !b) occasionPage();
+    else if (a === 'chantier') chantierPage(b || '', params);
+    else if (a === 'espace-pro' && !b) espacePro();
     else if (['services', 'prestations', 'compte-pro', 'location-longue-duree', 'chauffage-saisonnier'].includes(a)) { pageFixe(u.pathname); monterDemande(); }
     else pageFixe(u.pathname);
     // Même titre que la page envoyée par le serveur (lu par les moteurs de recherche)
-    const ref = window.Pages.page(u.pathname);
+    const ref = window.Pages.page(u.pathname, '', ctxPages());
     if (ref) document.title = ref.titre;
     window.scrollTo(0, 0);
     app.focus({ preventScroll: true });
   }
   // Pages sans interaction : même contenu que celui envoyé par le serveur (pages.js)
   function pageFixe(chemin) {
-    const p = window.Pages.page(chemin) || window.Pages.introuvable();
+    const p = window.Pages.page(chemin, '', ctxPages()) || window.Pages.introuvable();
     document.title = p.titre;
     app.innerHTML = p.contenu;
   }
@@ -196,7 +220,7 @@
           <label>Travail<select id="r-besoin">${B.BESOINS.map(b => `<option value="${b.id}">${esc(b.titre)}</option>`).join('')}</select></label>
           <div class="dates" id="r-criteres"></div>
           <button class="btn btn-primaire btn-large" type="submit">Trouver le bon matériel</button>
-          <span class="discret">Ou parcourez <a href="/location">tout le matériel</a> et nos <a href="/kits">kits chantier</a>.</span>
+          <span class="discret">Ou <a href="/chantier"><strong>décrivez votre chantier</strong></a> : matériel, durée et consommables à prévoir. Parcourez aussi <a href="/location">tout le matériel</a> et nos <a href="/kits">kits</a>.</span>
         </form>
       </div></section>
       <section class="section"><a class="bandeau-urgence" href="/urgence-chauffage"><span class="bandeau-urgence-icone" aria-hidden="true">!</span><span><strong>Chauffage en panne ?</strong> Chaufferie mobile de secours de 50 à 1 000 kW, livrée et mise en service par nos techniciens.</span><span class="btn btn-urgence btn-petit">Demande d'urgence</span></a></section>
@@ -207,6 +231,8 @@
       }).join('')}</div></section>
       <section class="section"><h2>Les plus demandés</h2><div class="cartes">${vedettes.map(m => carteMateriel(m)).join('')}</div></section>
       <section class="section"><a class="bandeau-pro" href="/besoin/rapport"><span class="bandeau-pro-icone" aria-hidden="true">✓</span><span><strong>Professionnels du contrôle et du diagnostic</strong> : appareils de mesure étalonnés pour vos rapports (débits d'eau et d'air, équilibrage, température, humidité, gaz, inspection vidéo). Certificat d'étalonnage, numéro de série et date de validité indiqués sur le bon de location ; location à la semaine, ${C.texteRemises()}.</span><span class="btn btn-secondaire btn-petit">Choisir un appareil</span></a></section>
+      <section class="section"><div class="titre-section"><h2>J'ai un chantier</h2><a href="/chantier">Tous les chantiers ›</a></div><div class="services">${K.CHANTIERS.slice(0, 4).map(tuileChantier).join('')}</div></section>
+      ${window.Pages.blocVitrine(vitrine, { max: 3 })}
       <section class="section"><div class="titre-section"><h2>Nos services</h2><a href="/services">Tous les services ›</a></div><div class="services">${window.Pages.listeServices().map(x => `<a class="service-tuile" href="${x.url}"><span class="picto">${P.html(x.picto, x.nom)}</span><strong>${esc(x.nom)}</strong><span>${esc(x.desc)}</span></a>`).join('')}</div></section>
       <section class="section"><h2>Comment ça marche</h2><div class="etapes">
         <div class="etape"><h3>Choisissez</h3><p>Le matériel et vos dates : le calendrier montre ce qui est libre, jour par jour.</p></div>
@@ -620,6 +646,199 @@
     });
   }
 
+  /* ---------- Assistant « J'ai un chantier » ---------- */
+  const tuileChantier = c => `<a class="service-tuile" href="/chantier/${c.id}"><span class="picto">${P.html(c.picto, c.titre)}</span><strong>${esc(c.titre)}</strong><span>${esc(c.desc)}</span></a>`;
+  function champQuestion(q, v) {
+    const id = `q-${q.cle}`;
+    if (q.type === 'case') return `<label class="case large"><input type="checkbox" id="${id}" name="${q.cle}" ${v ? 'checked' : ''}><span>${esc(q.label)}</span></label>`;
+    if (q.type === 'choix') return `<label>${esc(q.label)}<select id="${id}" name="${q.cle}">${q.options.map(o => option(o.id, o.nom, v)).join('')}</select></label>`;
+    return `<label>${esc(q.label)}<input id="${id}" name="${q.cle}" inputmode="decimal" value="${esc(dTexte(v))}"${q.liste ? ' list="diametres"' : ''}>${q.aide ? `<span class="discret">${esc(q.aide)}</span>` : ''}</label>`;
+  }
+  function chantierPage(id, params) {
+    const c = K.chantier(id);
+    if (!c) {
+      pageFixe('/chantier');
+      app.querySelectorAll('[data-picto]').forEach(t => t.insertAdjacentHTML('afterbegin', `<span class="picto">${P.html(t.dataset.picto, '')}</span>`));
+      return;
+    }
+    document.title = `${c.titre} — J'ai un chantier — Tecniloc`;
+    const v0 = K.valeurs(c, params);
+    const presta = c.prestation && S.prestation(c.prestation);
+    app.innerHTML = `<div class="conteneur">
+      <div class="fil"><a href="/">Accueil</a> › <a href="/chantier">J'ai un chantier</a> › ${esc(c.titre)}</div>
+      <h1>${esc(c.titre)}</h1><p class="chapeau">${esc(c.desc)}</p>
+      <div class="assistant">
+        <form class="encart" id="f-chantier" novalidate><h2>Votre chantier</h2>
+          <div class="grille-champs">${c.questions.map(q => champQuestion(q, v0[q.cle])).join('')}</div>${listeDiametres()}
+          <h2>Vos dates</h2>${champsDates('c', '', '')}
+          <p class="discret" id="c-duree"></p>
+        </form>
+        <div id="c-resultat" aria-live="polite"></div>
+      </div>
+      ${presta ? `<div class="alerte info">Pas le temps ou pas l'habitude ? <strong>${esc(presta.nom)}</strong> par nos techniciens, dès ${euros(presta.prix)} HT ${esc(presta.unite)}, rapport remis. <a href="/prestations/${presta.id}">Demander un devis</a></div>` : ''}
+      <p class="discret">Estimations indicatives, calculées avec des cadences et des consommations moyennes : l'agence les ajuste avec vous à la confirmation. Les consommables sont facturés au réel au retour.</p>
+      <h2>Autres chantiers</h2><div class="services">${K.CHANTIERS.filter(x => x.id !== c.id).map(tuileChantier).join('')}</div></div>`;
+    const f = document.getElementById('f-chantier'), $ = s2 => document.getElementById(s2);
+    let finManuelle = false, estimation = null, periode = null;
+    const lire = () => { const o = {}; c.questions.forEach(q => { const el = f.elements[q.cle]; o[q.cle] = q.type === 'case' ? el.checked : el.value; }); return o; };
+    $('c-debut').value = datesChoisies ? datesChoisies.debut : premierRetrait();
+    let signature = '';
+    async function calculer(forcer) {
+      // Même saisie que le dernier calcul (ex. « change » au départ du champ déjà calculé) : rien à refaire,
+      // pour ne pas remplacer le bouton « Tout ajouter » au moment où il est cliqué
+      const sig = JSON.stringify([lire(), $('c-debut').value, finManuelle ? $('c-fin').value : '']);
+      if (sig === signature && !forcer) return;
+      signature = sig;
+      const debut = $('c-debut').value;
+      const brut = K.estimer(c.id, lire());
+      if (!finManuelle && debut) {
+        let fin = C.ajouterJours(debut, brut.joursConseilles - 1);
+        $('c-fin').value = fin;
+      }
+      $('c-duree').innerHTML = `Durée conseillée : <strong>${brut.joursConseilles} jour${brut.joursConseilles > 1 ? 's' : ''}</strong>${brut.cadence ? ` (≈ ${brut.cadence} ${esc(brut.unite)})` : ''}.${finManuelle ? ' <button type="button" class="btn-lien" id="c-conseil">Reprendre la durée conseillée</button>' : ''}`;
+      const btn = $('c-conseil'); if (btn) btn.addEventListener('click', () => { finManuelle = false; calculer(true); });
+      let x = null, err = '';
+      try { C.controlerPeriode($('c-debut').value, $('c-fin').value); x = { debut: $('c-debut').value, fin: $('c-fin').value }; } catch (e) { err = e.message; }
+      const jours = x ? C.ecart(x.debut, x.fin) + 1 : brut.joursConseilles;
+      const e = estimation = K.estimer(c.id, lire(), jours);
+      periode = x;
+      const prix = x ? e.lignes.map(l => C.prixUnitaire(C.materiel(l.materiel), x.debut, x.fin).montant * l.qte) : [];
+      const location = prix.reduce((a2, b2) => a2 + b2, 0);
+      $('c-resultat').innerHTML = `<div class="encart"><h2>Matériel proposé</h2>
+        ${e.lignes.length ? `<div class="solutions">${e.lignes.map((l, i) => { const m = C.materiel(l.materiel); return `<div class="solution">
+          <a class="solution-visuel" href="/location/${m.id}">${visuel(m)}</a>
+          <div><h3>${l.qte > 1 ? `${l.qte} × ` : ''}<a href="/location/${m.id}">${esc(m.nom)}</a></h3><div class="discret">${esc(l.pourquoi)}</div><span data-cdispo="${m.id}"></span></div>
+          <div class="solution-prix">${x ? `<span><strong class="num">${euros(prix[i])}</strong> HT</span><span class="discret">${nbJours(x.debut, x.fin)}</span>` : `<span>dès <strong class="num">${euros(m.jour)}</strong> HT / jour</span>`}</div></div>`; }).join('')}</div>` : '<p class="discret">Aucun matériel de notre parc ne convient : appelez l\'agence.</p>'}
+        ${e.conseils.map(t => `<div class="alerte info">${esc(t)}</div>`).join('')}
+        ${e.consommables.length ? `<h2>Consommables à prévoir</h2>
+          <table class="tableau tableau-conso"><thead><tr><th></th><th>Consommable</th><th class="d">Qté</th><th class="d">Montant HT</th></tr></thead><tbody>
+          ${e.consommables.map((k, i) => `<tr><td><input type="checkbox" data-conso="${i}" checked aria-label="Prévoir ${esc(k.nom)}"></td><td>${esc(k.nom)}<br><span class="discret">${esc(k.regle)}</span></td>
+            <td class="d num">${k.qte} ${esc(k.unite)}</td><td class="d num">${k.prix ? euros(k.montant) : 'sur demande'}</td></tr>`).join('')}</tbody></table>` : ''}
+        <div class="calcul">
+          ${x ? `<div class="ligne"><span>Location HT, ${plage(x.debut, x.fin)}</span><span class="num">${euros(location)}</span></div>` : `<span class="erreur">${esc(err || 'Choisissez les dates')}</span>`}
+          ${e.consommables.length ? `<div class="ligne"><span>Consommables estimés HT <span class="discret">(au réel)</span></span><span class="num" id="c-total-conso">${euros(e.totalConso)}</span></div>` : ''}
+          ${x ? `<div class="ligne total"><span>Budget estimé HT</span><span class="num" id="c-budget">${euros(location + e.totalConso)}</span></div>` : ''}
+          ${pro && x ? `<div class="ligne discret"><span>Remise compte pro (${Math.round(pro.compte.remise * 100)} %) appliquée à la réservation</span><span class="num">−${euros(location * pro.compte.remise)}</span></div>` : ''}
+        </div>
+        <button class="btn btn-primaire btn-large" id="c-ajouter" type="button" ${x && e.lignes.length ? '' : 'disabled'}>Tout ajouter à ma réservation</button>
+        <span class="discret">Vous pourrez retirer un élément ou changer les quantités dans votre réservation.</span></div>`;
+      const choisis = () => e.consommables.filter((k, i) => { const cb = app.querySelector(`[data-conso="${i}"]`); return cb && cb.checked; });
+      app.querySelectorAll('[data-conso]').forEach(cb => cb.addEventListener('change', () => {
+        const t = choisis().reduce((a2, k) => a2 + k.montant, 0);
+        $('c-total-conso').textContent = euros(t); if ($('c-budget')) $('c-budget').textContent = euros(location + t);
+      }));
+      $('c-ajouter').addEventListener('click', () => {
+        if (!periode) return;
+        retenirDates(periode.debut, periode.fin);
+        e.lignes.forEach(l => ajouter({ materiel: l.materiel, qte: l.qte, debut: periode.debut, fin: periode.fin }));
+        ajouterConso(choisis());
+        toast(`Ajouté à votre réservation : ${e.lignes.length} matériel${e.lignes.length > 1 ? 's' : ''}${choisis().length ? ' et les consommables' : ''}`);
+        $('c-ajouter').outerHTML = `<div class="grille-champs"><a class="btn btn-primaire" href="/reservation">Finaliser la réservation</a><a class="btn btn-secondaire" href="/chantier">Autre chantier</a></div>`;
+      });
+      if (x) {
+        const libres = await Promise.all(e.lignes.map(l => dispo(l.materiel, x.debut, x.fin).then(libresSur).catch(() => null)));
+        if (estimation !== e) return;
+        e.lignes.forEach((l, i) => { const el = app.querySelector(`[data-cdispo="${l.materiel}"]`); if (el && libres[i] != null) el.innerHTML = libres[i] < l.qte ? `<span class="pastille complet">${libres[i] ? `${libres[i]} disponible${libres[i] > 1 ? 's' : ''} seulement` : 'Indisponible'}</span>` : pastille(libres[i], C.materiel(l.materiel).parc); });
+      }
+    }
+    f.addEventListener('change', ev => { if (ev.target.id === 'c-fin') finManuelle = true; calculer(); });
+    f.addEventListener('input', ev => { if (ev.target.inputMode === 'decimal') { clearTimeout(f.minuteur); f.minuteur = setTimeout(calculer, 350); } });
+    f.addEventListener('submit', ev => ev.preventDefault());
+    calculer();
+  }
+
+  /* ---------- Espace client pro ---------- */
+  const moisTexte = m => new Date(`${m}-01T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  async function espacePro() {
+    document.title = 'Espace client pro — Tecniloc';
+    if (!pro) {
+      try { pro = await api('pro/donnees'); } catch (e) { pro = null; }
+    }
+    if (!pro) {
+      const cl = relire(CLE_CLIENT, {});
+      app.innerHTML = `<div class="conteneur" style="max-width:640px">
+        <div class="fil"><a href="/">Accueil</a> › Espace client pro</div>
+        <h1>Espace client pro</h1>
+        <p>Vos réservations, vos remises, vos demandes et la synthèse mensuelle pour votre comptabilité. Connectez-vous avec l'adresse e-mail de votre compte et le code d'accès remis par l'agence.</p>
+        <form class="encart grille-champs" id="f-pro" novalidate>
+          <label class="large">E-mail du compte<input name="email" type="email" autocomplete="email" required value="${esc(cl.email || '')}"></label>
+          <label class="large">Code d'accès<input name="code" autocomplete="one-time-code" placeholder="XXXX-XXXX" required></label>
+          <div class="large"><button class="btn btn-primaire" type="submit">Se connecter</button></div>
+        </form>
+        <p class="discret">Pas encore de compte ? <a href="/compte-pro">Ouvrir un compte professionnel</a>. Code perdu ? Appelez l'agence au <a href="tel:${URGENCE.telLien}">${esc(URGENCE.tel)}</a> : nous vous en donnons un nouveau.</p></div>`;
+      const f = document.getElementById('f-pro');
+      f.addEventListener('submit', async e => {
+        e.preventDefault();
+        try {
+          await api('pro/login', { email: f.elements.email.value, code: f.elements.code.value });
+          pro = await api('pro/donnees');
+          const lien = document.getElementById('lien-pro'); if (lien) lien.textContent = pro.compte.societe || 'Espace pro';
+          espacePro();
+        } catch (err) { toast(err.message, true); }
+      });
+      return;
+    }
+    const d = pro, cpt = d.compte, auj = C.aujourdhui();
+    const enCours = d.reservations.filter(r => ['demande', 'confirmee', 'sortie'].includes(r.statut));
+    const finies = d.reservations.filter(r => !['demande', 'confirmee', 'sortie'].includes(r.statut));
+    const mesures = d.reservations.filter(r => r.statut !== 'annulee').flatMap(r => r.lignes.filter(l => l.etalonnage).map(l => ({ ...l, numero: r.numero, certificats: r.certificats })));
+    const ligneResa = r => `<tr><td><strong>${esc(r.numero)}</strong><br><span class="statut ${r.statut}">${esc(r.libelle)}</span></td>
+      <td>${r.lignes.map(l => `${l.qte > 1 ? `${l.qte} × ` : ''}${esc(l.nom)}`).join('<br>')}${r.consommables ? `<br><span class="discret">+ consommables estimés ${euros(r.consommablesEstimes)} HT</span>` : ''}</td>
+      <td>${plage(r.lignes.reduce((a2, l) => (l.debut < a2 ? l.debut : a2), r.lignes[0].debut), r.lignes.reduce((a2, l) => (l.fin > a2 ? l.fin : a2), r.lignes[0].fin))}</td>
+      <td>${esc(r.chantier || '')}${r.reference ? `<br><span class="discret">BC ${esc(r.reference)}</span>` : ''}</td>
+      <td class="d num">${euros(r.ht)}${r.remisePro ? `<br><span class="discret">dont −${euros(r.remisePro.montant)}</span>` : ''}</td>
+      <td class="d"><button type="button" class="btn btn-secondaire btn-petit" data-relouer="${esc(r.numero)}">Relouer</button>${r.annulable ? ` <a class="btn-lien" href="/suivi?numero=${encodeURIComponent(r.numero)}">Annuler</a>` : ''}</td></tr>`;
+    const tableResa = l => (l.length ? `<div class="tableau-defile"><table class="tableau tableau-pro"><thead><tr><th>Réservation</th><th>Matériel</th><th>Période</th><th>Chantier</th><th class="d">HT</th><th></th></tr></thead><tbody>${l.map(ligneResa).join('')}</tbody></table></div>` : '<p class="discret">Aucune réservation.</p>');
+    app.innerHTML = `<div class="conteneur">
+      <div class="fil"><a href="/">Accueil</a> › Espace client pro</div>
+      <div class="titre-section"><h1>${esc(cpt.societe || 'Espace client pro')}</h1><button class="btn btn-lien" type="button" id="pro-sortir">Se déconnecter</button></div>
+      <div class="pro-resume">
+        <div class="tarif"><small>Remise compte pro</small><strong class="num">${Math.round(cpt.remise * 100)} %</strong><small>sur toutes les locations</small></div>
+        <div class="tarif"><small>Facturation</small><strong>${cpt.mensuelle ? 'Mensuelle' : 'Au retour'}</strong><small>${cpt.mensuelle ? 'paiement à 30 jours' : 'à chaque location'}</small></div>
+        <div class="tarif"><small>En cours ou à venir</small><strong class="num">${enCours.length}</strong><small>réservation${enCours.length > 1 ? 's' : ''}</small></div>
+      </div>
+      <p class="discret">Compte ${esc(cpt.numero)} · ${esc(cpt.email)} · La remise s'applique automatiquement aux réservations faites avec cette adresse. <a href="/chantier">Préparer un chantier</a> · <a href="/location">Réserver du matériel</a></p>
+      <h2>En cours et à venir</h2>${tableResa(enCours)}
+      <h2>Historique</h2>${tableResa(finies)}
+      ${d.synthese.length ? `<div class="titre-section"><h2>Synthèse mensuelle</h2><button class="btn btn-secondaire btn-petit" type="button" id="pro-csv">Exporter (CSV)</button></div>
+        <table class="tableau"><thead><tr><th>Mois de retrait</th><th class="d">Réservations</th><th class="d">Remise HT</th><th class="d">Total HT</th></tr></thead><tbody>
+        ${d.synthese.map(x => `<tr><td>${esc(moisTexte(x.mois))}</td><td class="d num">${x.reservations}</td><td class="d num">${x.remise ? `−${euros(x.remise)}` : '—'}</td><td class="d num">${euros(x.ht)}</td></tr>`).join('')}</tbody></table>
+        <p class="discret">Montants des réservations hors annulations ; la facture fait foi (prolongations, consommables, carburant).</p>` : ''}
+      ${mesures.length ? `<h2>Appareils de mesure loués</h2><table class="tableau"><thead><tr><th>Appareil</th><th>Réservation</th><th>Certificat d'étalonnage</th></tr></thead><tbody>
+        ${mesures.map(l => `<tr><td><a href="/location/${esc(l.materiel)}">${esc(l.nom)}</a><br><span class="discret">${plage(l.debut, l.fin)}</span></td><td>${esc(l.numero)}</td><td>${l.certificats ? 'Copie jointe au bon de location' : 'Sur demande à l\'agence'}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${d.demandes.length ? `<h2>Mes demandes</h2><table class="tableau"><thead><tr><th>Demande</th><th>Objet</th><th>Statut</th></tr></thead><tbody>
+        ${d.demandes.map(x => `<tr><td>${esc(x.numero)}<br><span class="discret">${new Date(x.created_at).toLocaleDateString('fr-FR')}</span></td><td>${esc(x.libelle)}${x.objet ? `<br><span class="discret">${esc(x.objet)}</span>` : ''}</td><td>${esc(x.statutLibelle)}</td></tr>`).join('')}</tbody></table>` : ''}
+      <p class="discret">Une question, une prolongation ? Appelez votre agence au <a href="tel:${URGENCE.telLien}">${esc(URGENCE.tel)}</a>.</p></div>`;
+    document.getElementById('pro-sortir').addEventListener('click', async () => {
+      try { await api('pro/logout', {}); } catch (e) { /* session déjà fermée */ }
+      pro = null; const lien = document.getElementById('lien-pro'); if (lien) lien.textContent = 'Espace pro';
+      espacePro();
+    });
+    app.querySelectorAll('[data-relouer]').forEach(b => b.addEventListener('click', () => {
+      // Mêmes matériels et quantités, même durée, dès le premier retrait possible (dates modifiables dans la réservation)
+      const r = d.reservations.find(x => x.numero === b.dataset.relouer);
+      let n = 0;
+      r.lignes.forEach(l => {
+        const m = C.materiel(l.materiel); if (!m) return;
+        const debut = premierRetrait(), fin = C.ajouterJours(debut, C.ecart(l.debut, l.fin));
+        ajouter({ materiel: m.id, qte: Math.min(l.qte, m.parc), debut, fin }); n++;
+      });
+      toast(`${n} matériel${n > 1 ? 's' : ''} ajouté${n > 1 ? 's' : ''} au ${C.dateCourte(premierRetrait())} : changez les dates si besoin`);
+      aller('/reservation');
+    }));
+    const csv = document.getElementById('pro-csv');
+    if (csv) csv.addEventListener('click', () => {
+      const q = t => `"${String(t == null ? '' : t).replace(/"/g, '""')}"`;
+      const lignes = [['Réservation', 'Statut', 'Créée le', 'Matériel', 'Retrait', 'Retour', 'Chantier', 'Bon de commande', 'Remise HT', 'Total HT', 'Total TTC'].map(q).join(';'),
+        ...d.reservations.map(r => [r.numero, r.libelle, r.created_at.slice(0, 10), r.lignes.map(l => `${l.qte} x ${l.nom}`).join(' / '),
+          r.lignes.reduce((a2, l) => (l.debut < a2 ? l.debut : a2), r.lignes[0].debut), r.lignes.reduce((a2, l) => (l.fin > a2 ? l.fin : a2), r.lignes[0].fin),
+          r.chantier, r.reference, r.remisePro ? String(r.remisePro.montant).replace('.', ',') : '0', String(r.ht).replace('.', ','), String(r.ttc).replace('.', ',')].map(q).join(';'))];
+      const url = URL.createObjectURL(new Blob(['\ufeff' + lignes.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+      const a2 = document.createElement('a'); a2.href = url; a2.download = `tecniloc-reservations-${auj}.csv`; document.body.appendChild(a2); a2.click(); a2.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+  }
+
   /* ---------- Fiche matériel avec calendrier ---------- */
   function fiche(id) {
     const m = C.materiel(id);
@@ -653,6 +872,7 @@
           ${detailsTechniques(m)}
           ${galerie(m)}
           ${m.porteEngin ? `<p class="discret">Livraison par camion porte-engin : supplément de ${euros(C.PORTE_ENGIN)} HT.</p>` : ''}
+          ${window.Pages.blocVitrine(vitrine, { materiel: m.id, max: 3, titre: 'Utilisé sur ces chantiers', seulRefs: true })}
         </div>
         <aside class="resa" id="resa" aria-label="Réserver">
           <h2>Choisir les dates</h2>
@@ -824,15 +1044,17 @@
       app.innerHTML = `<div class="conteneur vide-etat"><h1>Votre réservation est vide</h1><p>Choisissez du matériel et vos dates sur sa fiche.</p><a class="btn btn-primaire" href="/location">Voir le matériel</a></div>`;
       return;
     }
-    const cl = relire(CLE_CLIENT, {});
+    const cl = { ...relire(CLE_CLIENT, {}), ...(pro ? { email: pro.compte.email, societe: pro.compte.societe || relire(CLE_CLIENT, {}).societe } : {}) };
     const v = k => esc(cl[k] || '');
     app.innerHTML = `<div class="conteneur">
       <div class="fil"><a href="/">Accueil</a> › Réservation</div>
       <h1>Ma réservation</h1>
+      ${pro ? `<div class="alerte info">Connecté au compte pro <strong>${esc(pro.compte.societe || pro.compte.email)}</strong> : remise de ${Math.round(pro.compte.remise * 100)} % appliquée à l'envoi. <a href="/espace-pro">Espace pro</a></div>` : ''}
       <form class="reserver" id="f-resa" novalidate>
         <div>
           <div class="lignes" id="lignes"></div>
           <a class="btn-lien" href="/location">+ Ajouter du matériel</a>
+          <div class="encart" id="encart-conso" hidden></div>
 
           <div class="encart"><h2>Retrait ou livraison</h2>
             <div class="choix">${C.LIVRAISONS.map((z, i) => `<label><span class="gauche"><input type="radio" name="zone" value="${z.id}" ${(cl.zone || 'agence') === z.id ? 'checked' : ''}>${esc(z.nom)}</span><span class="num">${z.prix ? `${euros(z.prix)} HT` : 'Gratuit'}</span></label>`).join('')}</div>
@@ -892,6 +1114,16 @@
         </div>`;
       }).join('');
     }
+    function dessinerConso() {
+      consoValides(); stocker(CLE_CONSO, consoPanier);
+      const e = document.getElementById('encart-conso');
+      e.hidden = !consoPanier.length;
+      if (!consoPanier.length) return;
+      const l = K.controler(consoPanier, panier);
+      e.innerHTML = `<h2>Consommables à préparer</h2><p class="discret">Estimés avec l'assistant chantier : l'agence les prépare avec le matériel et les facture au réel au retour (hors total de la location).</p>
+        <table class="tableau tableau-conso"><tbody>${l.map((x, i) => `<tr><td>${esc(x.nom)}</td><td class="d num">${x.qte} ${esc(x.unite)}</td><td class="d num">${x.prix ? euros(x.montant) : 'sur demande'}</td><td class="d"><button type="button" class="btn-lien" data-retirer-conso="${i}">Retirer</button></td></tr>`).join('')}
+        <tr><td colspan="2"><strong>Estimation HT</strong></td><td class="d num"><strong>${euros(K.totalConso(l))}</strong></td><td></td></tr></tbody></table>`;
+    }
     function recap() {
       const z = zone();
       document.getElementById('adresse-chantier').hidden = z === 'agence';
@@ -899,11 +1131,14 @@
       document.getElementById('case-attestation').hidden = val('assurance');
       document.getElementById('case-certificats').hidden = !panier.some(l => C.materiel(l.materiel) && C.materiel(l.materiel).etalonnage);
       let t, err = '';
-      try { t = C.totaliser(panier, { livraison: z, assurance: val('assurance') }); } catch (e) { err = e.message; }
+      const remisePro = pro && val('email').trim().toLowerCase() === pro.compte.email ? pro.compte.remise : 0;
+      try { t = C.totaliser(panier, { livraison: z, assurance: val('assurance'), remisePro }); } catch (e) { err = e.message; }
       document.getElementById('recap').innerHTML = t ? `
         <h2>Récapitulatif</h2>
         <div class="calcul">
-          <div class="ligne"><span>Location (${panier.reduce((s, l) => s + l.qte, 0)} matériel${panier.length > 1 ? 's' : ''})</span><span class="num">${euros(t.location)}</span></div>
+          ${t.remisePro ? `<div class="ligne"><span>Location (${panier.reduce((s, l) => s + l.qte, 0)} matériel${panier.length > 1 ? 's' : ''})</span><span class="num">${euros(t.brut)}</span></div>
+          <div class="ligne"><span>Remise compte pro (${Math.round(t.remisePro.taux * 100)} %)</span><span class="num">−${euros(t.remisePro.montant)}</span></div>`
+          : `<div class="ligne"><span>Location (${panier.reduce((s, l) => s + l.qte, 0)} matériel${panier.length > 1 ? 's' : ''})</span><span class="num">${euros(t.location)}</span></div>`}
           <div class="ligne"><span>${z === 'agence' ? 'Retrait à l\'agence' : 'Livraison et reprise'}</span><span class="num">${t.livraison.prix ? euros(t.livraison.prix) : 'Gratuit'}</span></div>
           ${t.porteEngin ? `<div class="ligne"><span>Porte-engin</span><span class="num">${euros(t.porteEngin)}</span></div>` : ''}
           ${t.assurance ? `<div class="ligne"><span>Garantie casse-vol</span><span class="num">${euros(t.montantAssurance)}</span></div>` : ''}
@@ -911,6 +1146,7 @@
           <div class="ligne"><span>TVA 20 %</span><span class="num">${euros(t.tva)}</span></div>
           <div class="ligne"><strong>Total TTC</strong><strong class="num">${euros(t.ttc)}</strong></div>
           <div class="ligne discret"><span>Caution (non encaissée)</span><span class="num">${euros(t.caution)}</span></div>
+          ${consoPanier.length ? `<div class="ligne discret"><span>Consommables estimés, au réel</span><span class="num">≈ ${euros(K.totalConso(K.controler(consoPanier, panier)))} HT</span></div>` : ''}
         </div>
         <label class="case"><input type="checkbox" name="cgl" form="f-resa"><span>J'accepte les <a href="/conditions" target="_blank">conditions générales de location</a>.</span></label>
         <button class="btn btn-primaire btn-large" type="submit" form="f-resa" id="envoyer">Envoyer la demande</button>
@@ -931,29 +1167,31 @@
         chAdresse: val('adresse'), chCp: val('cp'), chVille: val('ville'), chContact: val('contact'), chCreneau: val('creneau') });
     }
     f.addEventListener('click', e => {
-      const b = e.target.closest('[data-i]'), r = e.target.closest('[data-retirer]');
+      const b = e.target.closest('[data-i]'), r = e.target.closest('[data-retirer]'), rc = e.target.closest('[data-retirer-conso]');
+      if (rc) { const x = K.controler(consoPanier, panier)[+rc.dataset.retirerConso]; consoPanier = consoPanier.filter(y => !(y.materiel === x.materiel && y.nom === x.nom)); dessinerConso(); recap(); return; }
       if (b) { const l = panier[+b.dataset.i]; l.qte = Math.max(1, Math.min(C.materiel(l.materiel).parc, l.qte + +b.dataset.d)); }
       else if (r) panier.splice(+r.dataset.retirer, 1);
       else return;
       majPanier();
       if (!panier.length) return reserver();
-      dessinerLignes(); recap(); verifier();
+      dessinerLignes(); dessinerConso(); recap(); verifier();
     });
     f.addEventListener('change', e => { if (['zone', 'assurance'].includes(e.target.name)) recap(); memoriser(); });
-    f.addEventListener('input', memoriser);
+    f.addEventListener('input', e => { memoriser(); if (e.target.name === 'email' && pro) recap(); });
     f.addEventListener('submit', async e => {
       e.preventDefault();
       const btn = document.getElementById('envoyer');
       btn.disabled = true; btn.textContent = 'Envoi…';
       try {
         const r = await api('reservations', {
-          lignes: panier, assurance: val('assurance'), attestation: val('attestation'), certificats: val('certificats') && !document.getElementById('case-certificats').hidden, cgl: val('cgl'),
+          lignes: panier, consommables: K.controler(consoPanier, panier).map(x => ({ materiel: x.materiel, nom: x.nom, qte: x.qte })), assurance: val('assurance'), attestation: val('attestation'), certificats: val('certificats') && !document.getElementById('case-certificats').hidden, cgl: val('cgl'),
           livraison: { zone: zone(), adresse: val('adresse'), cp: val('cp'), ville: val('ville'), contact: val('contact'), creneau: val('creneau') },
           client: { societe: val('societe'), siret: val('siret'), nom: val('nom'), tel: val('tel'), email: val('email') },
           chantier: val('chantier'), reference: val('reference'), message: val('message'),
         });
         stocker(CLE_DERNIERE, { ...r, email: val('email') });
-        panier = []; majPanier(); cacheDispo.clear();
+        panier = []; majPanier(); cacheDispo.clear(); consoPanier = []; stocker(CLE_CONSO, []);
+        if (pro) api('pro/donnees').then(x => { pro = x; }).catch(() => {});
         aller(`/confirmation/${r.numero}`);
       } catch (err) {
         toast(err.message, true);
@@ -961,7 +1199,7 @@
         cacheDispo.clear(); verifier();
       }
     });
-    dessinerLignes(); recap(); verifier();
+    dessinerLignes(); dessinerConso(); recap(); verifier();
   }
 
   /* ---------- Confirmation et suivi ---------- */
@@ -972,6 +1210,7 @@
       <tr><td colspan="2">${esc(r.livraison.nom)}${r.livraison.ville ? ` — ${esc(r.livraison.ville)}` : ''}</td><td></td></tr>
       <tr><td colspan="2"><strong>Total TTC</strong> <span class="discret">(${euros(r.ht)} HT)</span></td><td class="d num"><strong>${euros(r.ttc)}</strong></td></tr>
       <tr><td colspan="2" class="discret">Caution non encaissée</td><td class="d num discret">${euros(r.caution)}</td></tr>
+      ${r.consommables ? `<tr><td colspan="2" class="discret">Consommables préparés, facturés au réel : ${r.consommables.map(x => `${x.qte} ${esc(x.unite)} ${esc(x.nom)}`).join(', ')}</td><td class="d num discret">≈ ${euros(r.consommablesEstimes)}</td></tr>` : ''}
       </tbody></table>`;
   }
   function confirmation(numero) {
@@ -1058,4 +1297,5 @@
 
   majPanier();
   route();
+  chargerCommun();
 })();

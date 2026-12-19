@@ -302,3 +302,119 @@ test('services : contrat saisonnier, longue durée, pages et plan du site', asyn
   const presta = await (await fetch(base + '/prestations/thermographie')).text();
   assert.ok(presta.includes('"@type":"Service"') && presta.includes('/location/camera-thermique'));
 });
+
+const K = require('../location/chantiers');
+test('assistant chantier : lot de matériel, durée conseillée, consommables chiffrés au catalogue', () => {
+  const s = K.estimer('sertissage', { mat: 'cuivre', d: '28', raccords: '1200', equipes: '1', epreuve: true });
+  assert.deepStrictEqual(s.lignes.map(l => l.materiel), ['sertisseuse', 'pinces-m', 'cento', 'pompe-epreuve', 'enregistreur-pression']);
+  assert.strictEqual(s.joursConseilles, 9); // 1 200 raccords à 150 par jour + 1 jour d'épreuve
+  const molettes = s.consommables.find(x => x.nom.startsWith('Molette de coupe Cu-INOX'));
+  assert.strictEqual(molettes.qte, 2); // 1 200 coupes / 500, une molette fournie
+  assert.strictEqual(molettes.montant, 230);
+  // Multicouche Ø 63 : pinces profil TH, molette V
+  assert.ok(K.estimer('sertissage', { mat: 'multicouche', d: 63 }).lignes.some(l => l.materiel === 'pinces-th'));
+  // Tuyauterie inox DN 200 : coupe orbitale 222, chanfrein orbital, argon et baguettes inox ; deux équipes bornées au parc
+  const t = K.estimer('tuyauterie-soudee', { mat: 'inox', d: 219.1, ep: 3.76, soudures: 30, equipes: 2 });
+  assert.deepStrictEqual(t.lignes.map(l => [l.materiel, l.qte]), [['coupe-orbitale-222', 1], ['chanfrein-orbital', 1], ['tig', 1], ['affuteuse', 1]]);
+  assert.ok(t.conseils.some(c => /1 au parc, 2 demandés/.test(c)));
+  assert.ok(t.consommables.some(x => x.nom.startsWith('Baguette d\'apport inox')) && t.consommables.some(x => x.nom === 'Argon : gaz consommé'));
+  assert.strictEqual(t.totalConso, Math.round(t.consommables.reduce((a, x) => a + x.montant, 0) * 100) / 100);
+  // Consommables à la journée : selon la durée choisie
+  assert.strictEqual(K.estimer('tuyauterie-soudee', {}, 12).consommables.find(x => x.parJour).qte, 12);
+  // Hors parc : conseil plutôt que matériel
+  assert.deepStrictEqual(K.estimer('vanne-sans-vidange', { d: 88.9 }).lignes, []);
+  assert.strictEqual(K.estimer('inconnu', {}), null);
+  // Contrôle des consommables d'une réservation : seulement ceux des matériels réservés, prix du catalogue
+  const c = K.controler([{ materiel: 'tig', nom: 'Argon : gaz consommé', qte: 3, prix: 0 }, { materiel: 'cento', nom: 'Molette de coupe St (acier, fonte SML)', qte: 1 }, { materiel: 'tig', nom: 'inventé', qte: 1 }], [{ materiel: 'tig' }]);
+  assert.deepStrictEqual(c, [{ materiel: 'tig', nom: 'Argon : gaz consommé', unite: 'm³', prix: 15, qte: 3, montant: 45 }]);
+});
+
+test('assistant chantier : consommables joints à la réservation, hors total, pages référencées', async () => {
+  const l = C.ajouterJours(lundi(), 35);
+  const lignes = [{ materiel: 'filiere', qte: 1, debut: l, fin: C.ajouterJours(l, 1) }];
+  const r = await json('/api/reservations', { lignes, consommables: [{ materiel: 'filiere', nom: 'Huile de coupe, bidon 5 L', qte: 2 }, { materiel: 'tig', nom: 'Argon : gaz consommé', qte: 4 }],
+    assurance: false, attestation: true, cgl: true, livraison: { zone: 'agence' }, client });
+  assert.strictEqual(r.status, 201);
+  assert.deepStrictEqual(r.body.consommables.map(x => [x.nom, x.qte, x.montant]), [['Huile de coupe, bidon 5 L', 2, 96]]);
+  assert.strictEqual(r.body.consommablesEstimes, 96);
+  assert.strictEqual(r.body.ht, C.totaliser(lignes, { livraison: 'agence' }, { admin: true }).ht); // facturés au réel : hors total
+  const plan = await (await fetch(base + '/sitemap.xml')).text();
+  for (const u of ['/chantier', '/chantier/sertissage', '/chantier/tuyauterie-soudee', '/references']) {
+    assert.ok(plan.includes(`${u}</loc>`), u);
+    assert.strictEqual((await fetch(base + u)).status, 200, u);
+  }
+  const page = await (await fetch(base + '/chantier/acier-filete')).text();
+  assert.ok(page.includes('Huile de coupe') && page.includes('Durée conseillée'));
+  assert.ok(!plan.includes('/espace-pro<'));
+  assert.match(await (await fetch(base + '/espace-pro')).text(), /noindex/);
+});
+
+test('avis et références : saisis par l\'agence, masquables, publiés sur le site', async () => {
+  const cookie = (await json('/api/admin/login', { password: 'mot-de-passe-test' })).headers.get('set-cookie').split(';')[0];
+  const h = { headers: { Cookie: cookie } };
+  assert.strictEqual((await json('/api/admin/vitrine', { type: 'avis', auteur: 'Marc D.', note: 5, texte: 'Parfait' })).status, 401);
+  assert.strictEqual((await json('/api/admin/vitrine', { type: 'avis', auteur: 'Marc D.', note: 6, texte: 'Parfait' }, h)).status, 400);
+  assert.strictEqual((await json('/api/admin/vitrine', { type: 'reference', titre: 'Sans description' }, h)).status, 400);
+  const a = (await json('/api/admin/vitrine', { type: 'avis', auteur: 'Marc D.', societe: 'Plomberie Test', note: 5, texte: 'Sertisseuse prête à l\'heure <b>', date: '2026-11', source: 'Google' }, h)).body;
+  const ref = (await json('/api/admin/vitrine', { type: 'reference', titre: 'Équilibrage d\'un collège', lieu: 'Annonay (07)', annee: '2026', nature: 'prestation', prestation: 'equilibrage-aeraulique',
+    materiels: ['balometre', 'inconnu'], description: '180 bouches en 4 jours' }, h)).body;
+  assert.deepStrictEqual(ref.materiels, ['balometre']);
+  assert.strictEqual((await json('/api/admin/google', { note: '4,8', nombre: '27', url: 'javascript:alert(1)' }, { method: 'PUT', ...h })).status, 400);
+  assert.deepStrictEqual((await json('/api/admin/google', { note: '4,8', nombre: '27', url: 'https://g.page/r/test' }, { method: 'PUT', ...h })).body.google, { note: 4.8, nombre: 27, url: 'https://g.page/r/test' });
+  const v = (await json('/api/vitrine')).body;
+  assert.ok(v.avis.some(x => x.id === a.id) && v.references.some(x => x.id === ref.id) && v.google.nombre === 27);
+  const accueil = await (await fetch(base + '/')).text();
+  assert.ok(accueil.includes('Ils nous font confiance') && accueil.includes('&lt;b&gt;') && accueil.includes('sur 27 avis Google'));
+  assert.ok((await (await fetch(base + '/location/balometre')).text()).includes('Équilibrage d&#39;un collège'));
+  assert.ok((await (await fetch(base + '/prestations/equilibrage-aeraulique')).text()).includes('Équilibrage d&#39;un collège'));
+  assert.ok(!(await (await fetch(base + '/location/sertisseuse')).text()).includes('Équilibrage d&#39;un collège'));
+  // Masqué : retiré du site
+  await json(`/api/admin/vitrine/${a.id}`, { visible: false }, { method: 'PUT', ...h });
+  assert.ok(!(await json('/api/vitrine')).body.avis.some(x => x.id === a.id));
+  assert.strictEqual((await json(`/api/admin/vitrine/${ref.id}`, null, { method: 'DELETE', ...h })).status, 200);
+  assert.ok(!(await (await fetch(base + '/references')).text()).includes('Équilibrage d&#39;un collège'));
+});
+
+test('espace client pro : code d\'accès remis par l\'agence, réservations et synthèse du compte seulement', async () => {
+  const cookie = (await json('/api/admin/login', { password: 'mot-de-passe-test' })).headers.get('set-cookie').split(';')[0];
+  const h = { headers: { Cookie: cookie } };
+  const contact = { nom: 'Gérant', tel: '04 22 33 44 55', email: 'compta@pro-exemple.fr', societe: 'Pro Exemple', siret: '98765432100012' };
+  const dem = (await json('/api/demandes', { ...contact, type: 'compte-pro', details: { mensuelle: true } })).body;
+  // Pas de code tant que le compte n'est pas ouvert
+  assert.strictEqual((await json(`/api/admin/demandes/${dem.numero}/acces`, {}, h)).status, 400);
+  await json(`/api/admin/demandes/${dem.numero}`, { remise: 15, statut: 'acceptee' }, { method: 'PUT', ...h });
+  const code = (await json(`/api/admin/demandes/${dem.numero}/acces`, {}, h)).body.code;
+  assert.match(code, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  const d = (await json('/api/admin/donnees', null, h)).body;
+  assert.ok(d.acces.some(x => x.email === contact.email && !x.hash));
+
+  const l = C.ajouterJours(lundi(), 42);
+  const resa = { lignes: [{ materiel: 'balometre', qte: 1, debut: l, fin: C.ajouterJours(l, 2) }], assurance: false, attestation: true, cgl: true, livraison: { zone: 'agence' }, chantier: 'EHPAD', reference: 'BC-7' };
+  const r = (await json('/api/reservations', { ...resa, client: { ...contact } })).body;
+  await json('/api/reservations', { ...resa, lignes: [{ ...resa.lignes[0], debut: C.ajouterJours(l, 7), fin: C.ajouterJours(l, 7) }], client: { ...client, email: 'autre-client@exemple.fr' } });
+
+  assert.strictEqual((await json('/api/pro/donnees')).status, 401);
+  assert.strictEqual((await json('/api/pro/login', { email: contact.email, code: 'AAAA-AAAA' })).status, 401);
+  const log = await json('/api/pro/login', { email: contact.email.toUpperCase(), code: code.toLowerCase().replace('-', ' ') });
+  assert.strictEqual(log.status, 200);
+  const pro = { headers: { Cookie: log.headers.get('set-cookie').split(';')[0] } };
+  assert.match(log.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  const v = (await json('/api/pro/donnees', null, pro)).body;
+  assert.strictEqual(v.compte.remise, 0.15);
+  assert.deepStrictEqual(v.reservations.map(x => x.numero), [r.numero]);
+  assert.strictEqual(v.reservations[0].reference, 'BC-7');
+  assert.ok(v.reservations[0].lignes[0].etalonnage);
+  assert.deepStrictEqual(v.synthese, [{ mois: l.slice(0, 7), reservations: 1, ht: r.ht, remise: r.remisePro.montant }]);
+  assert.ok(v.demandes.some(x => x.numero === dem.numero));
+  // La session admin ne donne pas accès à l'espace pro, et inversement
+  assert.strictEqual((await json('/api/pro/donnees', null, h)).status, 401);
+  assert.strictEqual((await json('/api/admin/donnees', null, pro)).status, 401);
+  // Nouveau code : l'ancien ne marche plus, la session est fermée
+  const code2 = (await json(`/api/admin/demandes/${dem.numero}/acces`, {}, h)).body.code;
+  assert.notStrictEqual(code2, code);
+  assert.strictEqual((await json('/api/pro/donnees', null, pro)).status, 401);
+  assert.strictEqual((await json('/api/pro/login', { email: contact.email, code })).status, 401);
+  // Compte fermé : connexion refusée
+  await json(`/api/admin/demandes/${dem.numero}`, { statut: 'sansSuite' }, { method: 'PUT', ...h });
+  assert.strictEqual((await json('/api/pro/login', { email: contact.email, code: code2 })).status, 401);
+});

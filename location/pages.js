@@ -3,9 +3,9 @@
 // Le serveur s'en sert pour envoyer des pages complètes (avant tout JavaScript) et pour le plan du site ;
 // le site s'en sert pour les pages sans interaction (secteurs desservis, page introuvable).
 (function (racine, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'), require('./besoins'), require('./zones'), require('./services'));
-  else racine.Pages = fabrique(racine.Catalogue, racine.Besoins, racine.Zones, racine.Services);
-})(typeof self !== 'undefined' ? self : this, function (C, B, Z, S) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'), require('./besoins'), require('./zones'), require('./services'), require('./chantiers'));
+  else racine.Pages = fabrique(racine.Catalogue, racine.Besoins, racine.Zones, racine.Services, racine.Chantiers);
+})(typeof self !== 'undefined' ? self : this, function (C, B, Z, S, K) {
   'use strict';
 
   const E = Z.ENTREPRISE;
@@ -28,6 +28,7 @@
     comment: '/comment-louer', conditions: '/conditions',
     services: '/services', prestations: '/prestations', prestation: id => `/prestations/${id}`, comptePro: '/compte-pro', occasion: '/occasion',
     saisonnier: '/chauffage-saisonnier', longueDuree: '/location-longue-duree',
+    references: '/references', chantiers: '/chantier', chantier: id => `/chantier/${id}`, espacePro: '/espace-pro',
   };
 
   /* ---------- Données structurées (schema.org) ---------- */
@@ -70,7 +71,7 @@
   const contact = () => `<p>Agence : ${esc(E.rue)}, ${E.cp} ${esc(E.ville)} · <a href="tel:${E.telIntl}">${E.tel}</a> · ${esc(E.horairesTexte)}.</p>`;
 
   /* ---------- Pages ---------- */
-  function accueil() {
+  function accueil(base, ctx = {}) {
     const vedettes = ['sertisseuse', 'cento', 'coupe-orbitale-222', 'frigo', 'pompe-epreuve', 'chaufferie-150'].map(C.materiel);
     return {
       titre: 'Location de matériel à Annonay (Davézieux) | Tecniloc',
@@ -83,6 +84,8 @@
         <section class="section"><h2>Notre parc</h2><ul class="liste-caracs">${C.CATEGORIES.map(c => `<li><a href="${U.categorie(c.id)}">Location ${esc(min(c.nom))}</a> : ${esc(c.desc)}</li>`).join('')}</ul></section>
         <section class="section"><h2>Les plus demandés</h2><div class="cartes">${vedettes.map(carte).join('')}</div></section>
         <section class="section"><h2>Professionnels du contrôle et du diagnostic</h2><p>Appareils de mesure étalonnés pour vos rapports : débits d'eau et d'air, équilibrage, température, humidité, gaz, inspection vidéo des canalisations. Certificat d'étalonnage, numéro de série et date de validité indiqués sur le bon de location ; location à la semaine, ${C.texteRemises()}. <a href="${U.besoin('rapport')}">Choisir un appareil de mesure</a>.</p></section>
+        <section class="section"><h2>Préparer un chantier</h2><p><a href="${U.chantiers}">J'ai un chantier</a> : décrivez-le (diamètre, matière, nombre de raccords ou de soudures), nous proposons le lot de matériel, la durée et les consommables à prévoir.</p></section>
+        ${blocVitrine(ctx.vitrine, { max: 3 })}
         <section class="section"><h2>Nos services</h2>${ul(listeServices().map(x => `<a href="${x.url}">${esc(x.nom)}</a> : ${esc(x.desc)}`))}</section>
         <section class="section"><h2>Secteurs desservis</h2>${liensSecteurs()}<p><a href="${U.urgence}">Chauffage en panne ? Chaufferie mobile de secours</a></p>${contact()}</section>`,
     };
@@ -103,7 +106,7 @@
         <div class="cartes">${ms.map(carte).join('')}</div></div>`,
     };
   }
-  function materiel(base, id) {
+  function materiel(base, id, ctx = {}) {
     const m = C.materiel(id);
     if (!m) return null;
     const cat = C.categorie(m.cat);
@@ -132,6 +135,7 @@
           ${m.conso.length ? `<h2>Consommables et options</h2>${ul(m.conso.map(c => `${esc(c.nom)}${c.ref ? ` (réf. ${esc(c.ref)})` : ''} : ${c.prix ? `${euros(c.prix)} HT / ${esc(c.unite)}` : esc(c.unite)}`))}` : ''}
           ${kits.length ? `<h2>Existe en kit</h2>${ul(kits.map(k => `<a href="${U.kit(k.id)}">${esc(k.nom)}</a>`))}` : ''}
           <p><a href="${U.ficheProduit(m.id)}">Fiche produit à imprimer</a>${m.fiche ? ` · <a href="${esc(m.fiche)}">Fiche technique du fabricant</a>` : ''}</p>
+          ${blocVitrine(ctx.vitrine, { materiel: m.id, max: 3, titre: 'Utilisé sur ces chantiers', seulRefs: true })}
         </div></div></div>`,
     };
   }
@@ -252,7 +256,7 @@
         <div class="services">${l.map(x => `<a class="service-tuile" href="${x.url}"><strong>${esc(x.nom)}</strong><span>${esc(x.desc)}</span></a>`).join('')}</div></div>`,
     };
   }
-  function prestations(base, id) {
+  function prestations(base, id, ctx = {}) {
     if (!id) {
       return {
         titre: 'Prestations avec technicien : équilibrage, thermographie, inspection | Tecniloc',
@@ -284,6 +288,7 @@
         <h2>Déroulement</h2>${ul(p.deroule.map(esc))}
         <h2>Ce qui vous est remis</h2>${ul(p.livrables.map(esc))}
         <h2>Matériel utilisé</h2>${ul(ms.map(m => `<a href="${U.materiel(m.id)}">${esc(m.nom)}</a> : aussi disponible en location, ${euros(m.jour)} HT / jour`))}
+        ${blocVitrine(ctx.vitrine, { prestation: p.id, max: 3, titre: 'Ils nous ont confié cette prestation', seulRefs: true })}
         <h2>Demander un devis</h2>${zoneDemande('prestation', p.id)}
         <h2>Autres prestations</h2>${ul(S.PRESTATIONS.filter(x => x.id !== p.id).map(x => `<a href="${U.prestation(x.id)}">${esc(x.nom)}</a>`))}</div>`,
     };
@@ -356,6 +361,74 @@
     };
   }
 
+  /* ---------- Avis et références ---------- */
+  const etoiles = n => `<span class="etoiles" role="img" aria-label="${n} sur 5">${'★'.repeat(n)}<span class="etoiles-vides">${'★'.repeat(5 - n)}</span></span>`;
+  const moisAnnee = d => { if (!d) return ''; const [a, m] = d.split('-'); return `${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][+m - 1] || ''} ${a}`.trim(); };
+  const carteAvis = a => `<figure class="avis">${etoiles(a.note)}<blockquote>${esc(a.texte)}</blockquote>
+    <figcaption><strong>${esc(a.auteur)}</strong>${a.societe ? `, ${esc(a.societe)}` : ''}<span class="discret"> · ${esc(a.source === 'Google' ? 'avis Google' : 'avis client')}${a.date ? `, ${esc(moisAnnee(a.date))}` : ''}</span>${a.exemple ? ' <span class="exemple">exemple</span>' : ''}</figcaption></figure>`;
+  const carteReference = r => `<article class="reference" id="ref-${esc(r.id)}"><span class="etiquette">${esc(M_TYPES[r.nature] || '')}${r.annee ? ` · ${r.annee}` : ''}</span>
+    <h3>${esc(r.titre)}${r.exemple ? ' <span class="exemple">exemple</span>' : ''}</h3>
+    <div class="discret">${[r.client, r.lieu].filter(Boolean).map(esc).join(' · ')}</div><p>${esc(r.description)}</p>
+    ${r.materiels.length || r.prestation ? `<p class="reference-liens">${[r.prestation && S.prestation(r.prestation) ? `<a href="${U.prestation(r.prestation)}">${esc(S.prestation(r.prestation).court)}</a>` : '', ...r.materiels.map(C.materiel).filter(Boolean).map(m => `<a href="${U.materiel(m.id)}">${esc(court(m.nom))}</a>`)].filter(Boolean).join(' · ')}</p>` : ''}</article>`;
+  const M_TYPES = { location: 'Location de matériel', prestation: 'Prestation avec technicien', urgence: 'Chauffage de secours' };
+  const resumeGoogle = g => (g ? `<p class="note-google"><strong>${String(g.note).replace('.', ',')} / 5</strong> ${etoiles(Math.round(g.note))} <span>sur ${g.nombre} avis Google</span>${g.exemple ? ' <span class="exemple">exemple</span>' : ''}${g.url ? ` · <a href="${esc(g.url)}" rel="noopener" target="_blank">Voir tous les avis</a>` : ''}</p>` : '');
+  // Bloc « Ils nous font confiance » : avis et références, filtrés par matériel ou prestation ; vide sans contenu
+  function blocVitrine(v, { materiel: idm, prestation: idp, max = 3, titre = 'Ils nous font confiance', seulRefs = false } = {}) {
+    if (!v) return '';
+    const refs = (v.references || []).filter(r => (!idm || r.materiels.includes(idm)) && (!idp || r.prestation === idp)).slice(0, max);
+    const avis = seulRefs ? [] : (v.avis || []).slice(0, max);
+    if (!refs.length && !avis.length) return '';
+    return `<section class="section vitrine"><div class="titre-section"><h2>${esc(titre)}</h2><a href="${U.references}">Avis et références ›</a></div>
+      ${seulRefs ? '' : resumeGoogle(v.google)}${avis.length ? `<div class="avis-liste">${avis.map(carteAvis).join('')}</div>` : ''}${refs.length ? `<div class="references">${refs.map(carteReference).join('')}</div>` : ''}</section>`;
+  }
+  function references(base, v) {
+    v = v || { avis: [], references: [], google: null };
+    return {
+      titre: 'Avis clients et références de chantiers | Tecniloc',
+      description: 'Ce que disent nos clients et les chantiers où notre matériel et nos techniciens sont intervenus : tuyauterie, génie climatique, mesures, chauffage de secours, en Ardèche, Loire, Drôme, Isère et Rhône.',
+      fil: [['Accueil', '/'], ['Avis et références', U.references]],
+      contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Avis et références', '']])}<h1>Avis clients et références</h1>
+        ${resumeGoogle(v.google)}
+        <h2>Références de chantiers</h2>${v.references.length ? `<div class="references">${v.references.map(carteReference).join('')}</div>` : '<p class="discret">Nos premières références seront publiées ici, avec l\'accord de nos clients.</p>'}
+        <h2>Avis de nos clients</h2>${v.avis.length ? `<div class="avis-liste">${v.avis.map(carteAvis).join('')}</div>` : '<p class="discret">Aucun avis publié pour le moment.</p>'}
+        <p class="discret">Avis recopiés avec l'accord de leurs auteurs depuis notre fiche Google ou reçus directement ; références publiées avec l'accord des clients.${v.google && v.google.url ? ` <a href="${esc(v.google.url)}" rel="noopener" target="_blank">Donner votre avis sur Google</a>.` : ''}</p></div>`,
+    };
+  }
+
+  /* ---------- Assistant « J'ai un chantier » ---------- */
+  function chantiers(base, id) {
+    if (!id) {
+      return {
+        titre: 'J\'ai un chantier : le matériel et les consommables à prévoir | Tecniloc',
+        description: 'Décrivez votre chantier (réseau serti, tuyauterie soudée, acier fileté, PE, épreuve, équilibrage, désembouage) : lot de matériel, durée conseillée et estimation des consommables.',
+        fil: [['Accueil', '/'], ['J\'ai un chantier', U.chantiers]],
+        jsonld: [liste(base, 'Assistant chantier', K.CHANTIERS.map(c => ({ nom: c.titre, url: U.chantier(c.id) })))],
+        contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['J\'ai un chantier', '']])}<h1>J'ai un chantier</h1>
+          <p class="chapeau">Choisissez votre type de chantier et répondez à quelques questions : nous proposons le lot de matériel, la durée de location conseillée et une estimation des consommables (molettes, lames, baguettes, argon, huile…), prêts à réserver.</p>
+          <div class="services">${K.CHANTIERS.map(c => `<a class="service-tuile" href="${U.chantier(c.id)}" data-picto="${esc(c.picto)}"><strong>${esc(c.titre)}</strong><span>${esc(c.desc)}</span></a>`).join('')}</div></div>`,
+      };
+    }
+    const c = K.chantier(id);
+    if (!c) return null;
+    const e = K.estimer(c.id, {});
+    return {
+      titre: `${c.titre} : matériel et consommables à prévoir | Tecniloc`,
+      description: `${c.desc} Lot de matériel, durée conseillée et estimation des consommables selon votre chantier.`,
+      fil: [['Accueil', '/'], ['J\'ai un chantier', U.chantiers], [c.titre, U.chantier(c.id)]],
+      contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['J\'ai un chantier', U.chantiers], [c.titre, '']])}<h1>${esc(c.titre)}</h1>
+        <p class="chapeau">${esc(c.desc)}</p>
+        <div id="assistant-chantier" data-chantier="${esc(c.id)}">
+          <h2>Exemple de chantier</h2>${ul(c.questions.map(q => `${esc(q.label)} : ${esc(q.type === 'case' ? (e.valeurs[q.cle] ? 'oui' : 'non') : q.type === 'choix' ? (q.options.find(o => o.id === e.valeurs[q.cle]) || {}).nom : String(e.valeurs[q.cle]).replace('.', ','))}`))}
+          <h2>Matériel proposé</h2>
+          ${ul(e.lignes.map(l => `<a href="${U.materiel(l.materiel)}">${esc(C.materiel(l.materiel).nom)}</a> : ${esc(l.pourquoi)}`))}
+          ${e.consommables.length ? `<h2>Consommables estimés</h2>${ul(e.consommables.map(x => `${x.qte} × ${esc(x.nom)} (${esc(x.regle)})`))}` : ''}
+          <p>Durée conseillée : ${e.joursConseilles} jour${e.joursConseilles > 1 ? 's' : ''}${e.cadence ? ` (≈ ${e.cadence} ${esc(e.unite)})` : ''}.</p>
+        </div>
+        ${c.prestation && S.prestation(c.prestation) ? `<p>Pas le temps ? <a href="${U.prestation(c.prestation)}">${esc(S.prestation(c.prestation).nom)}</a> par nos techniciens.</p>` : ''}
+        <h2>Autres chantiers</h2>${ul(K.CHANTIERS.filter(x => x.id !== c.id).map(x => `<a href="${U.chantier(x.id)}">${esc(x.titre)}</a>`))}</div>`,
+    };
+  }
+
   const simple = (titre, description, h1, fil2, texte) => ({ titre, description, fil: fil2, contenu: `<div class="conteneur">${filAriane(fil2.map(([n, u], i) => [n, i < fil2.length - 1 ? u : '']))}<h1>${h1}</h1>${texte || ''}</div>` });
 
   // Page correspondant à une adresse : null si l'adresse n'existe pas
@@ -364,9 +437,9 @@
     const seg = String(chemin || '/').split('?')[0].split('/').filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
     const [a, b2, c2] = seg;
     let p = null, index = true;
-    if (!a) p = accueil(base);
+    if (!a) p = accueil(base, ctx);
     else if (a === 'location' && !b2) p = catalogue(base);
-    else if (a === 'location' && b2 && !c2) p = materiel(base, b2);
+    else if (a === 'location' && b2 && !c2) p = materiel(base, b2, ctx);
     else if (a === 'location' && b2 && c2 === 'fiche-produit' && C.materiel(b2)) {
       const m = C.materiel(b2);
       p = { titre: `Fiche produit ${m.nom} | Tecniloc`, description: m.resume, canonique: U.materiel(m.id), fil: [], contenu: materiel(base, b2).contenu };
@@ -376,7 +449,10 @@
     else if (a === 'urgence-chauffage' && !b2) p = urgence(base);
     else if (a === 'zones' && !c2) p = zone(base, b2);
     else if (a === 'services' && !b2) p = services(base);
-    else if (a === 'prestations' && !c2) p = prestations(base, b2);
+    else if (a === 'prestations' && !c2) p = prestations(base, b2, ctx);
+    else if (a === 'references' && !b2) p = references(base, ctx.vitrine);
+    else if (a === 'chantier' && !c2) p = chantiers(base, b2);
+    else if (a === 'espace-pro' && !b2) { index = false; p = simple('Espace client pro | Tecniloc', 'Espace réservé aux clients ayant un compte professionnel Tecniloc.', 'Espace client pro', [['Accueil', '/'], ['Espace client pro', U.espacePro]], `<div id="espace-pro"><p>Connectez-vous avec l'adresse e-mail de votre compte professionnel et le code d'accès remis par l'agence. <a href="${U.comptePro}">Ouvrir un compte</a>.</p></div>`); }
     else if (a === 'compte-pro' && !b2) p = comptePro(base);
     else if (a === 'location-longue-duree' && !b2) p = longueDuree(base);
     else if (a === 'occasion' && !b2) p = occasion(base, ctx.annonces);
@@ -400,8 +476,8 @@
   function adresses() {
     return ['/', U.catalogue, ...C.CATEGORIES.map(c => U.categorie(c.id)), ...C.MATERIELS.map(m => U.materiel(m.id)), U.besoins, ...B.BESOINS.map(b => U.besoin(b.id)),
       U.kits, ...B.KITS.map(k => U.kit(k.id)), U.urgence, U.services, U.prestations, ...S.PRESTATIONS.map(p => U.prestation(p.id)), U.comptePro,
-      U.longueDuree, U.occasion, U.saisonnier, U.zones, ...Z.SECTEURS.map(s => U.zone(s.id)), U.comment, U.conditions];
+      U.longueDuree, U.occasion, U.saisonnier, U.references, U.chantiers, ...K.CHANTIERS.map(c => U.chantier(c.id)), U.zones, ...Z.SECTEURS.map(s => U.zone(s.id)), U.comment, U.conditions];
   }
 
-  return { U, page, introuvable, adresses, absolue, zone, listeServices };
+  return { U, page, introuvable, adresses, absolue, zone, listeServices, blocVitrine };
 });

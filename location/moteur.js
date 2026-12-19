@@ -1,9 +1,9 @@
 // Règles de gestion des réservations, sans stockage : partagées par le serveur (SQLite) et la démonstration (stockage de l'appareil).
 // Toutes les données reçues du navigateur sont filtrées ici ; prix et disponibilités sont recalculés avec le catalogue.
 (function (racine, fabrique) {
-  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'), require('./besoins'), require('./services'));
-  else racine.Moteur = fabrique(racine.Catalogue, racine.Besoins, racine.Services);
-})(typeof self !== 'undefined' ? self : this, function (C, B, S) {
+  if (typeof module === 'object' && module.exports) module.exports = fabrique(require('./catalogue'), require('./besoins'), require('./services'), require('./chantiers'));
+  else racine.Moteur = fabrique(racine.Catalogue, racine.Besoins, racine.Services, racine.Chantiers);
+})(typeof self !== 'undefined' ? self : this, function (C, B, S, K) {
   'use strict';
 
   const erreur = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -62,7 +62,10 @@
     let total;
     try { total = C.totaliser(lignes, { livraison: liv.zone, assurance, remisePro: compte ? compte.remise : 0 }, { aujourdhuiIso: aujourdhui }); } catch (e) { throw erreur(e.message); }
     verifierDisponibilite(total.lignes, reservations, blocages);
+    // Consommables estimés par l'assistant chantier : préparés par l'agence, facturés au réel au retour (hors total)
+    const conso = K.controler(b.consommables, total.lignes);
     return { numero, statut: 'demande', created_at: maintenant, updated_at: maintenant, client: cl,
+      ...(conso.length ? { consommables: conso, consommablesEstimes: K.totalConso(conso) } : {}),
       reference: texte(b.reference, 60), chantier: texte(b.chantier, 120), message: texte(b.message, 2000),
       ...(b.certificats ? { certificats: true } : {}),
       ...(compte ? { comptePro: { societe: compte.societe, remise: compte.remise, mensuelle: compte.mensuelle, numero: compte.numero } } : {}),
@@ -75,6 +78,7 @@
     lignes: r.lignes.map(l => ({ nom: l.nom, qte: l.qte, debut: l.debut, fin: l.fin, jours: l.jours, montant: l.montant })),
     livraison: { nom: r.livraison.nom, ville: r.livraison.ville }, ht: r.ht, ttc: r.ttc, caution: r.caution,
     ...(r.remisePro ? { remisePro: r.remisePro } : {}),
+    ...(r.consommables ? { consommables: r.consommables, consommablesEstimes: r.consommablesEstimes } : {}),
     annulable: ['demande', 'confirmee'].includes(r.statut) && r.lignes.every(l => l.debut > C.aujourdhui()) });
 
   function annulerParClient(r, maintenant = new Date().toISOString()) {
@@ -253,5 +257,73 @@
   // Ce que le public voit d'une annonce (photo du matériel du catalogue)
   const vueAnnonce = a => { const m = C.materiel(a.materiel); return { id: a.id, titre: a.titre, prix: a.prix, annee: a.annee, etat: a.etat, description: a.description, statut: a.statut, materiel: a.materiel, photo: m && m.photo ? m.photo : null, ...(a.exemple ? { exemple: true } : {}) }; };
 
-  return { erreur, texte, creer, comptesPro, demande, modifierDemande, annonce, modifierAnnonce, vueAnnonce, vueClient, annulerParClient, modifierAdmin, blocage, numero, verifierDisponibilite, STATUTS_URGENCE, urgence, modifierUrgence };
+  /* ---------- Avis clients et références de chantiers (saisis par l'agence, affichés sur le site) ---------- */
+  const SOURCES_AVIS = ['Google', 'Client (courrier, e-mail)'];
+  const TYPES_REFERENCE = { location: 'Location de matériel', prestation: 'Prestation avec technicien', urgence: 'Chauffage de secours' };
+  const annee = v => { const a = Math.floor(+v); return a >= 2000 && a <= new Date().getFullYear() ? a : null; };
+  function avis(b = {}, id, maintenant = new Date().toISOString()) {
+    const date = texte(b.date, 10);
+    const r = { id, type: 'avis', auteur: texte(b.auteur, 60), societe: texte(b.societe, 80), note: Math.floor(+b.note) || 0, texte: texte(b.texte, 1200),
+      date: /^\d{4}-\d{2}(-\d{2})?$/.test(date) ? date : '', source: parmi(b.source, SOURCES_AVIS, SOURCES_AVIS[0]), materiel: C.materiel(texte(b.materiel, 40)) ? texte(b.materiel, 40) : '',
+      visible: b.visible !== false, created_at: maintenant };
+    if (!r.auteur) throw erreur('Auteur obligatoire (prénom et initiale, avec son accord)');
+    if (!(r.note >= 1 && r.note <= 5)) throw erreur('Note entre 1 et 5');
+    if (!r.texte) throw erreur('Texte de l\'avis obligatoire');
+    return r;
+  }
+  function reference(b = {}, id, maintenant = new Date().toISOString()) {
+    const ids = (Array.isArray(b.materiels) ? b.materiels : String(b.materiels || '').split(',')).map(x => texte(x, 40)).filter(x => C.materiel(x));
+    const r = { id, type: 'reference', titre: texte(b.titre, 140), client: texte(b.client, 120), lieu: texte(b.lieu, 80), annee: annee(b.annee),
+      nature: parmi(b.nature, Object.keys(TYPES_REFERENCE), 'location'), prestation: S.prestation(texte(b.prestation, 40)) ? texte(b.prestation, 40) : '',
+      materiels: [...new Set(ids)].slice(0, 10), description: texte(b.description, 1500), visible: b.visible !== false, created_at: maintenant };
+    if (!r.titre) throw erreur('Titre obligatoire');
+    if (!r.description) throw erreur('Description obligatoire');
+    return r;
+  }
+  function modifierContenu(x, b = {}) {
+    if (b.visible != null) x.visible = !!b.visible;
+    return x;
+  }
+  // Note de la fiche Google de l'agence, recopiée par l'agence (pas d'accès automatique aux avis Google)
+  function noteGoogle(b = {}) {
+    const note = Math.round(+String(b.note || '').replace(',', '.') * 10) / 10, nombre = Math.floor(+b.nombre) || 0, url = texte(b.url, 300);
+    if (!note && !nombre && !url) return null;
+    if (!(note >= 1 && note <= 5)) throw erreur('Note Google entre 1 et 5');
+    if (nombre < 1) throw erreur('Nombre d\'avis Google obligatoire');
+    if (url && !/^https:\/\/[^\s"<>]+$/.test(url)) throw erreur('Lien de la fiche Google invalide (https://…)');
+    return { note, nombre, url };
+  }
+  // Ce que le site publie : contenus visibles, avis les plus récents d'abord
+  function vueVitrine(contenus = [], google = null) {
+    const vis = contenus.filter(x => x.visible);
+    const tri = (a, b) => ((b.date || b.created_at || '') > (a.date || a.created_at || '') ? 1 : -1);
+    const pub = x => { const { visible, created_at, ...y } = x; return y; };
+    return { avis: vis.filter(x => x.type === 'avis').sort(tri).map(pub), references: vis.filter(x => x.type === 'reference').sort((a, b) => (b.annee || 0) - (a.annee || 0) || tri(a, b)).map(pub), google };
+  }
+
+  /* ---------- Espace client pro ---------- */
+  // Code d'accès remis par l'agence (téléphone, e-mail) : 8 caractères sans lettres ambiguës, ex. 7KQM-4TZP
+  const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const codeAcces = octets => { const c = Array.from(octets).slice(0, 8).map(o => ALPHABET[o % 32]).join(''); return `${c.slice(0, 4)}-${c.slice(4)}`; };
+  const normaliserCode = c => texte(c, 20).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.{4})$/, '$1-$2');
+  const moisDe = r => (r.lignes.reduce((a, l) => (l.debut < a ? l.debut : a), r.lignes[0] ? r.lignes[0].debut : r.created_at.slice(0, 10))).slice(0, 7);
+  // Tableau de bord du client : réservations et demandes de son adresse e-mail, synthèse par mois de retrait
+  function vuePro(compte, reservations = [], demandes = []) {
+    const rs = reservations.filter(r => r.client && r.client.email === compte.email).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    const synthese = {};
+    rs.filter(r => r.statut !== 'annulee').forEach(r => {
+      const m = moisDe(r), x = synthese[m] || (synthese[m] = { mois: m, reservations: 0, ht: 0, remise: 0 });
+      x.reservations++; x.ht = Math.round((x.ht + r.ht) * 100) / 100; x.remise = Math.round((x.remise + (r.remisePro ? r.remisePro.montant : 0)) * 100) / 100;
+    });
+    return {
+      compte: { email: compte.email, societe: compte.societe, remise: compte.remise, mensuelle: compte.mensuelle, numero: compte.numero },
+      reservations: rs.map(r => ({ ...vueClient(r), chantier: r.chantier, reference: r.reference, certificats: !!r.certificats,
+        lignes: r.lignes.map(l => ({ materiel: l.materiel, nom: l.nom, qte: l.qte, debut: l.debut, fin: l.fin, jours: l.jours, montant: l.montant, etalonnage: !!(C.materiel(l.materiel) && C.materiel(l.materiel).etalonnage) })) })),
+      demandes: demandes.filter(d => d.email === compte.email).map(d => ({ numero: d.numero, type: d.type, libelle: S.TYPES[d.type], statut: d.statut, statutLibelle: S.STATUTS[d.statut], created_at: d.created_at,
+        objet: d.details ? d.details.nom || d.details.titre || d.details.materiels || d.details.recherche || d.details.typeSite || '' : '' })),
+      synthese: Object.values(synthese).sort((a, b) => (a.mois < b.mois ? 1 : -1)),
+    };
+  }
+
+  return { erreur, texte, creer, avis, reference, modifierContenu, noteGoogle, vueVitrine, SOURCES_AVIS, TYPES_REFERENCE, codeAcces, normaliserCode, vuePro, comptesPro, demande, modifierDemande, annonce, modifierAnnonce, vueAnnonce, vueClient, annulerParClient, modifierAdmin, blocage, numero, verifierDisponibilite, STATUTS_URGENCE, urgence, modifierUrgence };
 });

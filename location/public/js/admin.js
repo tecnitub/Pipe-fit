@@ -6,7 +6,8 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const euros = C.euros;
   const auj = () => C.aujourdhui();
-  let donnees = { reservations: [], blocages: [], urgences: [], demandes: [], annonces: [] };
+  let donnees = { reservations: [], blocages: [], urgences: [], demandes: [], annonces: [], vitrine: [], acces: [], google: null };
+  const codesAffiches = {}; // code d'accès espace pro tout juste créé (affiché une fois, jamais stocké)
   let filtreDemandes = 'ouvertes';
   let filtre = { statut: 'actives', texte: '' };
   let debutPlanning = null;
@@ -24,7 +25,7 @@
     if (!r.ok) throw new Error(j.error || 'Erreur du serveur');
     return j;
   }
-  async function charger() { donnees = await api('admin/donnees'); ['urgences', 'demandes', 'annonces'].forEach(k => { donnees[k] = donnees[k] || []; }); }
+  async function charger() { donnees = await api('admin/donnees'); ['urgences', 'demandes', 'annonces', 'vitrine', 'acces'].forEach(k => { donnees[k] = donnees[k] || []; }); }
 
   /* ---------- Connexion ---------- */
   function connexion() {
@@ -117,6 +118,9 @@
         <tr><td colspan="2"><strong>Total</strong> (${euros(r.ht)} HT)</td><td class="d num"><strong>${euros(r.ttc)}</strong></td></tr>
         <tr><td colspan="2" class="discret">Caution</td><td class="d num discret">${euros(r.caution)}</td></tr>
       </tbody></table>
+      ${r.consommables ? `<h3>Consommables à préparer <span class="discret">(estimation du client, facturés au réel)</span></h3><table class="tableau"><tbody>
+        ${r.consommables.map(x => `<tr><td>${esc(x.nom)}</td><td class="d num">${x.qte} ${esc(x.unite)}</td><td class="d num">${x.prix ? euros(x.montant) : 'sur demande'}</td></tr>`).join('')}
+        <tr><td colspan="2">Estimation HT</td><td class="d num">${euros(r.consommablesEstimes)}</td></tr></tbody></table>` : ''}
       ${r.statut === 'retournee' ? `<div class="bloc-avis"><strong>Avis Google</strong> ${r.avisDemande ? `<span class="discret">demandé le ${new Date(r.avisDemande).toLocaleDateString('fr-FR')}</span>` : '<span class="discret">pas encore demandé</span>'}<div class="actions">${liensAvis(r)}</div></div>` : ''}
       ${['sortie', 'retournee'].includes(r.statut) ? `<label>État au retour<textarea id="etat-retour" placeholder="Accessoires complets, propreté, dommages, carburant…">${esc(r.etatRetour || '')}</textarea></label>` : ''}
       <label>Note interne<textarea id="note">${esc(r.note || '')}</textarea></label>
@@ -210,12 +214,34 @@
       <div>${detailsDemande(d)}</div>
       ${d.message ? `<div class="discret">${esc(d.message)}</div>` : ''}
       ${pro ? `<label class="remise-pro">Remise accordée (%)<input type="number" min="0" max="${C.REMISE_PRO_MAX * 100}" step="1" data-remise="${d.numero}" value="${d.remise ? Math.round(d.remise * 100) : ''}" placeholder="ex. ${S.COMPTE_PRO.remises.map(x => x * 100).join(', ')}"></label>` : ''}
-      ${pro && d.statut === 'acceptee' ? `<div class="discret">Compte ouvert : la remise s'applique aux réservations faites avec ${esc(d.email)}.</div>` : ''}
+      ${pro && d.statut === 'acceptee' ? `<div class="discret">Compte ouvert : la remise s'applique aux réservations faites avec ${esc(d.email)}. Code d'accès à l'espace pro : panneau « Comptes professionnels ».</div>` : ''}
       <label class="urgence-note">Note interne<textarea data-dnote="${d.numero}" rows="2">${esc(d.note || '')}</textarea></label>
       <div class="actions">${suivants.map(k => `<button class="btn btn-petit ${k === 'contacte' || k === 'acceptee' ? 'btn-primaire' : 'btn-secondaire'}" data-dem="${d.numero}" data-dstatut="${k}">${esc(pro && k === 'acceptee' ? 'Ouvrir le compte' : S.STATUTS[k])}</button>`).join('')}
         <button class="btn btn-petit btn-lien" data-dem="${d.numero}" data-dstatut="">Enregistrer</button></div>
     </div>`;
   }
+  // Accès à l'espace client pro : code à transmettre au client (affiché une seule fois)
+  const accesDe = email => donnees.acces.find(a => a.email === email);
+  function blocAcces(d) {
+    const a = accesDe(d.email), code = codesAffiches[d.numero];
+    const sujet = 'Votre accès à l\'espace client pro Tecniloc';
+    const corps = `Bonjour,\n\nVotre espace client pro est ouvert : ${location.origin}/espace-pro\nE-mail : ${d.email}\nCode d'accès : ${code}\n\nVous y retrouvez vos réservations, votre remise de ${Math.round(d.remise * 100)} % et la synthèse mensuelle.\n\nL'agence Tecniloc`;
+    return `<div class="bloc-acces"><strong>Espace pro</strong> ${a ? `<span class="discret">code créé le ${new Date(a.created_at).toLocaleDateString('fr-FR')}</span>` : '<span class="discret">pas encore de code d\'accès</span>'}
+      ${code ? `<div class="code-acces"><span class="num">${esc(code)}</span> <a class="btn btn-petit btn-primaire" href="mailto:${esc(d.email)}?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}">Envoyer par e-mail</a>
+        <span class="discret">Notez-le ou envoyez-le maintenant : il ne sera plus affiché.</span></div>` : ''}
+      <button class="btn btn-petit btn-secondaire" data-acces="${d.numero}">${a ? 'Nouveau code (remplace l\'ancien)' : 'Créer le code d\'accès'}</button></div>`;
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-acces]'); if (!b) return;
+    const d = donnees.demandes.find(x => x.numero === b.dataset.acces);
+    if (accesDe(d.email) && !confirm('Créer un nouveau code ? L\'ancien ne fonctionnera plus et le client sera déconnecté.')) return;
+    try {
+      const r = await api(`admin/demandes/${d.numero}/acces`, 'POST', {});
+      codesAffiches[d.numero] = r.code;
+      donnees.acces = donnees.acces.filter(a => a.email !== r.email).concat([{ email: r.email, numero: d.numero, created_at: new Date().toISOString() }]);
+      toast('Code d\'accès créé'); route();
+    } catch (err) { toast(err.message, true); }
+  });
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-dem]'); if (!b) return;
     const n = b.dataset.dem, note = document.querySelector(`[data-dnote="${n}"]`), remise = document.querySelector(`[data-remise="${n}"]`);
@@ -238,8 +264,8 @@
       <div class="colonnes colonnes-demandes">
         <div class="urgences">${l.map(carteDemande).join('') || '<p class="discret">Aucune demande.</p>'}</div>
         <section class="panneau"><h2>Comptes professionnels <span class="badge">${comptes.length}</span></h2>
-          ${comptes.map(d => `<div class="mouvement"><div class="qui"><strong>${esc(d.societe)}</strong><span>${esc(d.email)}${d.details && d.details.mensuelle ? ' · facture mensuelle' : ''}</span></div><div class="d"><strong>−${Math.round(d.remise * 100)} %</strong></div></div>`).join('') || '<p class="discret">Aucun compte ouvert. Pour ouvrir un compte : indiquez la remise sur la demande, puis « Ouvrir le compte ».</p>'}
-          <p class="discret">La remise s'applique automatiquement aux réservations faites avec l'adresse e-mail du compte (${C.REMISE_PRO_MAX * 100} % au plus). Pour fermer un compte : passez la demande en « Sans suite ».</p></section>
+          ${comptes.map(d => `<div class="compte-pro"><div class="mouvement"><div class="qui"><strong>${esc(d.societe)}</strong><span>${esc(d.email)}${d.details && d.details.mensuelle ? ' · facture mensuelle' : ''}</span></div><div class="d"><strong>−${Math.round(d.remise * 100)} %</strong></div></div>${blocAcces(d)}</div>`).join('') || '<p class="discret">Aucun compte ouvert. Pour ouvrir un compte : indiquez la remise sur la demande, puis « Ouvrir le compte ».</p>'}
+          <p class="discret">La remise s'applique automatiquement aux réservations faites avec l'adresse e-mail du compte (${C.REMISE_PRO_MAX * 100} % au plus). Pour fermer un compte : passez la demande en « Sans suite » (l'espace pro est alors fermé aussi).</p></section>
       </div></div>`;
     const sel = document.getElementById('f-dem'); sel.value = filtreDemandes;
     sel.addEventListener('change', () => { filtreDemandes = sel.value; demandesPage(); });
@@ -281,6 +307,73 @@
     app.querySelectorAll('[data-ann-suppr]').forEach(b => b.addEventListener('click', async () => {
       if (!confirm('Retirer cette annonce du site ?')) return;
       try { await api(`admin/annonces/${b.dataset.annSuppr}`, 'DELETE'); donnees.annonces = donnees.annonces.filter(x => x.id !== b.dataset.annSuppr); toast('Annonce retirée'); occasionAdmin(); }
+      catch (err) { toast(err.message, true); }
+    }));
+  }
+
+  /* ---------- Vitrine : avis clients, références de chantiers, note Google ---------- */
+  const SOURCES_AVIS = ['Google', 'Client (courrier, e-mail)'];
+  const NATURES = { location: 'Location de matériel', prestation: 'Prestation avec technicien', urgence: 'Chauffage de secours' };
+  const optionsMateriels = () => C.MATERIELS.map(m => `<option value="${m.id}">${esc(m.nom)}</option>`).join('');
+  function vitrinePage() {
+    const avis = donnees.vitrine.filter(x => x.type === 'avis'), refs = donnees.vitrine.filter(x => x.type === 'reference'), g = donnees.google || {};
+    const ligne = x => `<div class="mouvement${x.visible ? '' : ' masque'}"><div class="qui"><strong>${esc(x.type === 'avis' ? `${'★'.repeat(x.note)} ${x.auteur}` : x.titre)}</strong> ${x.exemple ? '<span class="exemple">exemple</span>' : ''}${x.visible ? '' : ' <span class="statut-dem sansSuite">masqué</span>'}
+        <span>${esc(x.type === 'avis' ? x.texte : [x.client, x.lieu, x.annee].filter(Boolean).join(' · '))}</span></div>
+      <div class="actions"><button class="btn btn-petit btn-secondaire" data-vit="${x.id}" data-visible="${x.visible ? '' : '1'}">${x.visible ? 'Masquer' : 'Afficher'}</button><button class="btn btn-petit btn-lien" data-vit-suppr="${x.id}">Supprimer</button></div></div>`;
+    app.innerHTML = `<div class="conteneur"><h1>Vitrine : avis et références</h1>
+      <p class="discret">Ce qui est publié sur la page d'accueil, la page « Avis et références », les fiches matériel et les pages de prestation. Publiez un avis ou le nom d'un client <strong>seulement avec son accord</strong>.</p>
+      <section class="panneau"><h2>Note de la fiche Google</h2>
+        <form class="grille-champs" id="f-google">
+          <label>Note moyenne (sur 5)<input name="note" inputmode="decimal" value="${g.note ? String(g.note).replace('.', ',') : ''}" placeholder="ex. 4,8"></label>
+          <label>Nombre d'avis<input name="nombre" inputmode="numeric" value="${g.nombre || ''}"></label>
+          <label class="large">Lien de la fiche Google <span class="discret">(avis visibles par tous)</span><input name="url" value="${esc(g.url || '')}" placeholder="https://g.page/r/…"></label>
+          <div class="large"><button class="btn btn-primaire" type="submit">Enregistrer</button> <span class="discret">Recopiez la note affichée sur votre fiche Google Business Profile (mise à jour à la main). Champs vides : rien n'est affiché.</span></div>
+        </form></section>
+      <div class="colonnes">
+        <section class="panneau"><h2>Ajouter un avis</h2>
+          <form class="grille-champs" id="f-avis">
+            <label>Auteur <span class="discret">(prénom, initiale)</span><input name="auteur" required placeholder="ex. Marc D."></label>
+            <label>Entreprise <span class="discret">(facultatif)</span><input name="societe"></label>
+            <label>Note<select name="note">${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${'★'.repeat(n)} ${n}/5</option>`).join('')}</select></label>
+            <label>Date de l'avis<input name="date" type="month"></label>
+            <label>Source<select name="source">${SOURCES_AVIS.map(x => `<option>${esc(x)}</option>`).join('')}</select></label>
+            <label>Matériel concerné <span class="discret">(facultatif)</span><select name="materiel"><option value="">—</option>${optionsMateriels()}</select></label>
+            <label class="large">Texte de l'avis<textarea name="texte" required></textarea></label>
+            <div class="large"><button class="btn btn-primaire" type="submit">Publier l'avis</button></div>
+          </form>
+          <h2>Avis <span class="badge">${avis.filter(x => x.visible).length}</span></h2>${avis.map(ligne).join('') || '<p class="discret">Aucun avis.</p>'}</section>
+        <section class="panneau"><h2>Ajouter une référence de chantier</h2>
+          <form class="grille-champs" id="f-ref">
+            <label class="large">Titre<input name="titre" required placeholder="ex. Équilibrage aéraulique d'un collège de 640 élèves"></label>
+            <label>Client <span class="discret">(avec son accord)</span><input name="client"></label>
+            <label>Lieu<input name="lieu" placeholder="ex. Annonay (07)"></label>
+            <label>Année<input name="annee" inputmode="numeric" maxlength="4" value="${new Date().getFullYear()}"></label>
+            <label>Nature<select name="nature">${Object.entries(NATURES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
+            <label>Prestation <span class="discret">(si technicien)</span><select name="prestation"><option value="">—</option>${S.PRESTATIONS.map(p => `<option value="${p.id}">${esc(p.court)}</option>`).join('')}</select></label>
+            <label class="large">Matériels utilisés <span class="discret">(Ctrl + clic pour plusieurs)</span><select name="materiels" multiple size="5">${optionsMateriels()}</select></label>
+            <label class="large">Description<textarea name="description" required placeholder="Contexte, contraintes, ce qui a été fait, résultat (délai, mesures remises…)"></textarea></label>
+            <div class="large"><button class="btn btn-primaire" type="submit">Publier la référence</button></div>
+          </form>
+          <h2>Références <span class="badge">${refs.filter(x => x.visible).length}</span></h2>${refs.map(ligne).join('') || '<p class="discret">Aucune référence.</p>'}</section>
+      </div></div>`;
+    const envoyer = (id, f) => document.getElementById(id).addEventListener('submit', async e => { e.preventDefault(); try { await f(e.target.elements); } catch (err) { toast(err.message, true); } });
+    envoyer('f-google', async f => { const r = await api('admin/google', 'PUT', { note: f.note.value, nombre: f.nombre.value, url: f.url.value.trim() }); donnees.google = r.google; toast('Note Google enregistrée'); vitrinePage(); });
+    envoyer('f-avis', async f => {
+      const x = await api('admin/vitrine', 'POST', { type: 'avis', auteur: f.auteur.value, societe: f.societe.value, note: f.note.value, date: f.date.value, source: f.source.value, materiel: f.materiel.value, texte: f.texte.value });
+      donnees.vitrine.unshift(x); toast('Avis publié'); vitrinePage();
+    });
+    envoyer('f-ref', async f => {
+      const x = await api('admin/vitrine', 'POST', { type: 'reference', titre: f.titre.value, client: f.client.value, lieu: f.lieu.value, annee: f.annee.value, nature: f.nature.value, prestation: f.prestation.value,
+        materiels: [...f.materiels.selectedOptions].map(o => o.value), description: f.description.value });
+      donnees.vitrine.unshift(x); toast('Référence publiée'); vitrinePage();
+    });
+    app.querySelectorAll('[data-vit]').forEach(b => b.addEventListener('click', async () => {
+      try { const x = await api(`admin/vitrine/${b.dataset.vit}`, 'PUT', { visible: !!b.dataset.visible }); donnees.vitrine[donnees.vitrine.findIndex(y => y.id === x.id)] = x; toast(x.visible ? 'Affiché sur le site' : 'Masqué du site'); vitrinePage(); }
+      catch (err) { toast(err.message, true); }
+    }));
+    app.querySelectorAll('[data-vit-suppr]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Supprimer définitivement ?')) return;
+      try { await api(`admin/vitrine/${b.dataset.vitSuppr}`, 'DELETE'); donnees.vitrine = donnees.vitrine.filter(x => x.id !== b.dataset.vitSuppr); toast('Supprimé'); vitrinePage(); }
       catch (err) { toast(err.message, true); }
     }));
   }
@@ -423,7 +516,7 @@
   function route() {
     const page = location.hash.replace(/^#\/?/, '') || 'jour';
     document.querySelectorAll('[data-onglet]').forEach(a => a.classList.toggle('actif', a.dataset.onglet === page));
-    ({ jour, reservations, planning, parc, urgences: urgencesPage, demandes: demandesPage, occasion: occasionAdmin }[page] || jour)();
+    ({ jour, reservations, planning, parc, urgences: urgencesPage, demandes: demandesPage, occasion: occasionAdmin, vitrine: vitrinePage }[page] || jour)();
     const n = donnees.urgences.filter(urgenceOuverte).length, o = document.getElementById('badge-urgences');
     if (o) { o.textContent = n; o.hidden = !n; }
     const nd = donnees.demandes.filter(d => d.statut === 'nouvelle').length, od = document.getElementById('badge-demandes');

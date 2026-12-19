@@ -90,3 +90,11 @@ body.admin { background: var(--fond-gris); }
 .colonnes-demandes { grid-template-columns: 2fr 1fr; align-items: start; }
 .badge[hidden] { display: none; }
 @media (max-width: 900px) { .colonnes-demandes { grid-template-columns: 1fr; } }
+
+/* Espace pro (code d'accès) et vitrine */
+.bloc-acces { border: 1px dashed var(--ligne); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; justify-items: start; }
+.code-acces { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.code-acces .num { font-size: 1.3rem; font-weight: 700; letter-spacing: .08em; background: #fef3c7; padding: 2px 10px; border-radius: 6px; }
+.mouvement.masque { opacity: .55; }
+.compte-pro { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--ligne); margin-bottom: 10px; }
+.compte-pro .mouvement { border: 0; padding-bottom: 0; }

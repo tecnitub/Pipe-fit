@@ -22,8 +22,8 @@ const styleDemo = `
 .entete { top: env(safe-area-inset-top, 0px); }
 .toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }`;
 const bandeau = lien => `<div class="bandeau-demo"><span>Démonstration : les réservations restent sur cet appareil, rien n'est envoyé.</span>${lien}<button type="button" data-demo="reinitialiser">Remettre à zéro</button></div>`;
-const reinit = `document.addEventListener('click', e => { if (e.target.closest('[data-demo="reinitialiser"]')) { window.DemoLocation.reinitialiser(); try { ['tecnitub-location-panier', 'tecnitub-location-derniere', 'tecnitub-location-dates'].forEach(k => localStorage.removeItem(k)); } catch (er) {} location.reload(); } });`;
-const communs = [script(avecPhotos(lire('catalogue.js'))), script(lire('besoins.js')), script(lire('zones.js')), script(lire('services.js')), script(lire('pages.js')), script(lire('moteur.js')), script(lire('demo-backend.js')), script(reinit)];
+const reinit = `document.addEventListener('click', e => { if (e.target.closest('[data-demo="reinitialiser"]')) { window.DemoLocation.reinitialiser(); try { ['tecnitub-location-panier', 'tecnitub-location-derniere', 'tecnitub-location-dates', 'tecnitub-location-conso'].forEach(k => localStorage.removeItem(k)); } catch (er) {} location.reload(); } });`;
+const communs = [script(avecPhotos(lire('catalogue.js'))), script(lire('besoins.js')), script(lire('zones.js')), script(lire('services.js')), script(lire('chantiers.js')), script(lire('pages.js')), script(lire('moteur.js')), script(lire('demo-backend.js')), script(reinit)];
 
 // Site public (contenu seul : la page d'accueil de l'artefact reçoit son squelette HTML à la publication)
 const site = [
@@ -31,7 +31,7 @@ const site = [
   '<title>Tecniloc démo</title>',
   `<link rel="icon" href="${logo}">`,
   `<style>\n${lire('public/css/location.css')}\n${styleDemo}\n</style>`,
-  bandeau('<a href="admin.html">Ouvrir l\'administration</a>'),
+  bandeau('<a href="admin.html">Ouvrir l\'administration</a><span>Espace pro : pro@exemple.fr, code DEMO-2026.</span>'),
   avecLogo(corps(lire('public/index.html'))),
   ...communs,
   script(lire('public/js/pictos.js')),

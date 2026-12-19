@@ -10,8 +10,8 @@
   // Exemples datés autour d'aujourd'hui, pour que l'administration ne soit pas vide (marqués « exemple »)
   function exemples() {
     const a = C.aujourdhui(), j = n => C.ajouterJours(a, n), ilya = n => new Date(Date.now() - n * 86400000).toISOString();
-    const faire = (numero, statut, cree, client, lignes, livraison, extra = {}) => {
-      const t = C.totaliser(lignes, { livraison: livraison.zone, assurance: true }, { admin: true });
+    const faire = (numero, statut, cree, client, lignes, livraison, { remise, ...extra } = {}) => {
+      const t = C.totaliser(lignes, { livraison: livraison.zone, assurance: true, remisePro: remise || 0 }, { admin: true });
       const hist = [{ statut: 'demande', date: ilya(cree) }];
       if (['confirmee', 'sortie', 'retournee'].includes(statut)) hist.push({ statut: 'confirmee', date: ilya(cree - 0.1), par: 'agence' });
       if (['sortie', 'retournee'].includes(statut)) hist.push({ statut: 'sortie', date: ilya(Math.max(0, cree - 1)), par: 'agence' });
@@ -35,6 +35,13 @@
         faire(`LOC-${an}-0005`, 'confirmee', 2, { societe: 'Exemple — Inox Process', nom: 'Client exemple', email: 'exemple@exemple.fr', tel: '04 00 00 00 05' },
           [{ materiel: 'orbital', qte: 1, debut: j(1), fin: j(14) }, { materiel: 'chanfreineuse', qte: 1, debut: j(1), fin: j(14) }],
           { zone: 'z3', adresse: '3 rue de l\'Exemple', cp: '26000', ville: 'Valence' }),
+        // Compte pro d'exemple (pro@exemple.fr, remise 10 %) : visible dans l'espace pro de la démonstration
+        faire(`LOC-${an}-0006`, 'retournee', 25, { societe: 'Exemple — Contrôle Technique Vivarais', nom: 'Gérant exemple', email: 'pro@exemple.fr', tel: '04 00 00 00 08' },
+          [{ materiel: 'balometre', qte: 1, debut: j(-21), fin: j(-17) }, { materiel: 'enregistreurs-th', qte: 2, debut: j(-21), fin: j(-17) }], { zone: 'agence' },
+          { remise: 0.10, chantier: 'Exemple — Réception EHPAD', reference: 'BC-EX-118', certificats: true, comptePro: { societe: 'Exemple — Contrôle Technique Vivarais', remise: 0.10, mensuelle: true, numero: `DEM-${an}-0002` } }),
+        faire(`LOC-${an}-0007`, 'confirmee', 1, { societe: 'Exemple — Contrôle Technique Vivarais', nom: 'Gérant exemple', email: 'pro@exemple.fr', tel: '04 00 00 00 08' },
+          [{ materiel: 'camera-thermique', qte: 1, debut: j(3), fin: j(5) }], { zone: 'agence' },
+          { remise: 0.10, chantier: 'Exemple — Expertise fuite plancher', comptePro: { societe: 'Exemple — Contrôle Technique Vivarais', remise: 0.10, mensuelle: true, numero: `DEM-${an}-0002` } }),
       ],
       urgences: [Object.assign(M.urgence({ nom: 'Gestionnaire exemple', societe: 'Exemple — Syndic du Vivarais', tel: '04 00 00 00 06', typeSite: 'Logements collectifs',
         adresse: '8 place de l\'Exemple', cp: '07100', ville: 'Annonay', kw: 120, ecs: true, energie: 'Gaz', message: 'Exemple : chaudière en panne, 40 logements sans chauffage.' },
@@ -50,13 +57,27 @@
         { id: 'exemple-occ-1', materiel: 'tig', titre: 'Poste TIG (exemple d\'annonce)', prix: 690, annee: 2021, etat: 'Très bon état', description: 'Exemple : révisé par l\'atelier, torche et câble de masse fournis.', statut: 'vente', created_at: ilya(3), exemple: true },
         { id: 'exemple-occ-2', materiel: 'palan', titre: 'Palan à chaîne manuel 1 t (exemple d\'annonce)', prix: 180, annee: 2019, etat: 'Bon état', description: 'Exemple : chaîne contrôlée, rapport de VGP fourni.', statut: 'vente', created_at: ilya(5), exemple: true },
       ],
+      // Avis et références d'exemple (l'agence saisit les vrais, avec l'accord des clients)
+      vitrine: [
+        { id: 'exemple-avis-1', type: 'avis', auteur: 'Client exemple', societe: 'Exemple — Plomberie', note: 5, texte: 'Exemple d\'avis : sertisseuse prête à 7 h 30, pinces complètes et explications claires. Retour rapide, facture le jour même.', date: `${an}-10`, source: 'Google', materiel: 'sertisseuse', visible: true, created_at: ilya(20), exemple: true },
+        { id: 'exemple-avis-2', type: 'avis', auteur: 'Client exemple', societe: 'Exemple — Bureau de contrôle', note: 5, texte: 'Exemple d\'avis : balomètre étalonné avec son certificat, idéal pour nos relevés de réception.', date: `${an}-09`, source: 'Google', materiel: 'balometre', visible: true, created_at: ilya(40), exemple: true },
+        { id: 'exemple-avis-3', type: 'avis', auteur: 'Client exemple', note: 4, texte: 'Exemple d\'avis : chaufferie livrée le lendemain de la panne, 40 logements rechauffés dans la journée.', date: `${an}-01`, source: 'Client (courrier, e-mail)', materiel: 'chaufferie-150', visible: true, created_at: ilya(300), exemple: true },
+      ].concat([
+        { id: 'exemple-ref-1', type: 'reference', titre: 'Équilibrage aéraulique d\'un collège (exemple)', client: 'Exemple — Département', lieu: 'Annonay (07)', annee: an, nature: 'prestation', prestation: 'equilibrage-aeraulique', materiels: ['balometre', 'valise-aeraulique'], description: 'Exemple de référence : 180 bouches mesurées et réglées en 4 jours, relevé remis pour le DOE avant la réception.', visible: true, created_at: ilya(30), exemple: true },
+        { id: 'exemple-ref-2', type: 'reference', titre: 'Chaufferie de secours pour une résidence (exemple)', client: 'Exemple — Syndic', lieu: 'Saint-Étienne (42)', annee: an, nature: 'urgence', prestation: '', materiels: ['chaufferie-150'], description: 'Exemple de référence : chaudière hors service en janvier, chaufferie 150 kW livrée et raccordée en 24 h, 3 semaines de location.', visible: true, created_at: ilya(60), exemple: true },
+        { id: 'exemple-ref-3', type: 'reference', titre: 'Tuyauterie inox DN 100 en process (exemple)', client: '', lieu: 'Valence (26)', annee: an - 1, nature: 'location', prestation: '', materiels: ['coupe-orbitale-222', 'chanfrein-orbital', 'tig'], description: 'Exemple de référence : 120 soudures TIG sur 3 semaines, coupe orbitale et chanfrein, consommables préparés par l\'agence.', visible: true, created_at: ilya(200), exemple: true },
+      ]),
+      google: { note: 4.8, nombre: 27, url: 'https://g.page/r/EXEMPLE/review', exemple: true },
+      // Accès à l'espace pro du compte d'exemple (démonstration : code en clair, sur l'appareil)
+      acces: [{ email: 'pro@exemple.fr', numero: `DEM-${an}-0002`, created_at: ilya(2), code: 'DEMO-2026' }],
+      sessionPro: null,
       blocages: [{ id: 'exemple-vgp', materiel: 'gerbeur', qte: 1, debut: j(5), fin: j(7), motif: 'Vérification générale périodique (exemple)' }],
       session: false,
     };
   }
   function lire() {
     if (memoire) return memoire;
-    try { const v = localStorage.getItem(CLE); if (v) { memoire = JSON.parse(v); ['urgences', 'demandes', 'annonces'].forEach(k => { memoire[k] = memoire[k] || []; }); return memoire; } } catch (e) { /* stockage indisponible */ }
+    try { const v = localStorage.getItem(CLE); if (v) { memoire = JSON.parse(v); ['urgences', 'demandes', 'annonces', 'vitrine', 'acces'].forEach(k => { memoire[k] = memoire[k] || []; }); return memoire; } } catch (e) { /* stockage indisponible */ }
     return (memoire = exemples());
   }
   function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* reste en mémoire */ } }
@@ -91,6 +112,19 @@
         return reponse(201, { numero: d.numero, type: d.type });
       }
       if (chemin === '/api/annonces') return reponse(200, { annonces: db.annonces.filter(a => a.statut !== 'vendue').map(M.vueAnnonce) });
+      if (chemin === '/api/vitrine') return reponse(200, M.vueVitrine(db.vitrine, db.google || null));
+      if (chemin === '/api/pro/login' && m === 'POST') {
+        const email = M.texte(b.email, 160).toLowerCase(), a = db.acces.find(x => x.email === email);
+        if (!a || a.code !== M.normaliserCode(b.code) || !M.comptesPro(db.demandes).some(c => c.email === email)) return reponse(401, { error: 'Adresse e-mail ou code d\'accès incorrect' });
+        db.sessionPro = email; ecrire();
+        return reponse(200, { ok: true });
+      }
+      if (chemin === '/api/pro/logout') { db.sessionPro = null; ecrire(); return reponse(200, { ok: true }); }
+      if (chemin === '/api/pro/donnees') {
+        const c = db.sessionPro && M.comptesPro(db.demandes).find(x => x.email === db.sessionPro);
+        if (!c) return reponse(401, { error: 'Connexion requise' });
+        return reponse(200, M.vuePro(c, db.reservations, db.demandes));
+      }
       if ((chemin === '/api/suivi' || chemin === '/api/annuler') && m === 'POST') {
         const r = db.reservations.find(x => x.numero === M.texte(b.numero, 20).toUpperCase());
         if (!r || r.client.email !== M.texte(b.email, 160).toLowerCase()) return reponse(404, { error: 'Aucune réservation avec ce numéro et cette adresse e-mail' });
@@ -100,7 +134,7 @@
       if (chemin === '/api/admin/login') { db.session = true; ecrire(); return reponse(200, { ok: true }); }
       if (!db.session) return reponse(401, { error: 'Connexion requise' });
       if (chemin === '/api/admin/logout') { db.session = false; ecrire(); return reponse(200, { ok: true }); }
-      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages, urgences: db.urgences, demandes: db.demandes, annonces: db.annonces, config: { avisUrl: 'https://g.page/r/EXEMPLE/review' } }));
+      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages, urgences: db.urgences, demandes: db.demandes, annonces: db.annonces, vitrine: db.vitrine, google: db.google || null, acces: db.acces.map(({ code, ...a }) => a), config: { avisUrl: 'https://g.page/r/EXEMPLE/review' } }));
       let mm;
       if ((mm = chemin.match(/^\/api\/admin\/reservations\/(LOC-\d{4}-\d{4,})$/)) && m === 'PUT') {
         const r = db.reservations.find(x => x.numero === mm[1]);
@@ -124,6 +158,28 @@
         Object.assign(d, essai); ecrire();
         return reponse(200, copie(d));
       }
+      if ((mm = chemin.match(/^\/api\/admin\/demandes\/(DEM-\d{4}-\d{4,})\/acces$/)) && m === 'POST') {
+        const d = db.demandes.find(x => x.numero === mm[1]);
+        if (!d || d.type !== 'compte-pro' || d.statut !== 'acceptee' || !(d.remise > 0)) return reponse(400, { error: 'Ouvrez d\'abord le compte (statut « Acceptée » avec une remise)' });
+        const code = M.codeAcces(crypto.getRandomValues(new Uint8Array(8)));
+        db.acces = db.acces.filter(a => a.email !== d.email).concat([{ email: d.email, numero: d.numero, created_at: new Date().toISOString(), code }]);
+        if (db.sessionPro === d.email) db.sessionPro = null;
+        ecrire();
+        return reponse(201, { code, email: d.email });
+      }
+      if (chemin === '/api/admin/vitrine' && m === 'POST') {
+        const x = b.type === 'reference' ? M.reference(b, `ref-${Date.now().toString(36)}`) : M.avis(b, `avis-${Date.now().toString(36)}`);
+        db.vitrine.unshift(x); ecrire();
+        return reponse(201, x);
+      }
+      if ((mm = chemin.match(/^\/api\/admin\/vitrine\/(.+)$/)) && (m === 'PUT' || m === 'DELETE')) {
+        const x = db.vitrine.find(y => y.id === mm[1]);
+        if (!x) return reponse(404, { error: 'Contenu introuvable' });
+        if (m === 'DELETE') db.vitrine = db.vitrine.filter(y => y !== x); else M.modifierContenu(x, b);
+        ecrire();
+        return reponse(200, m === 'DELETE' ? { ok: true } : copie(x));
+      }
+      if (chemin === '/api/admin/google' && m === 'PUT') { db.google = M.noteGoogle(b); ecrire(); return reponse(200, { google: db.google }); }
       if (chemin === '/api/admin/annonces' && m === 'POST') {
         const a = M.annonce(b, `occ-${Date.now().toString(36)}`);
         db.annonces.unshift(a); ecrire();
