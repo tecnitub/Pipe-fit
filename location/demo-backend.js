@@ -97,7 +97,7 @@
         return reponse(200, { materiel: mat.id, parc: mat.parc, jours: C.calendrier(mat.id, q.get('debut'), q.get('fin'), actives(db), db.blocages) });
       }
       if (chemin === '/api/reservations' && m === 'POST') {
-        const r = M.creer(b, { reservations: actives(db), blocages: db.blocages, comptes: M.comptesPro(db.demandes), numero: M.numero(db.reservations.map(x => x.numero)) });
+        const r = M.creer(b, { reservations: actives(db), blocages: db.blocages, comptes: M.comptesPro(db.demandes).filter(c => c.email === db.sessionPro), numero: M.numero(db.reservations.map(x => x.numero)) });
         db.reservations.unshift(r); ecrire();
         return reponse(201, M.vueClient(r));
       }

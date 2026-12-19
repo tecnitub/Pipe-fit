@@ -152,7 +152,9 @@ async function api(req, res, url) {
     const b = await lireJSON(req);
     const r = transaction(() => {
       const numero = M.numero(db.prepare('SELECT numero FROM reservations').all().map(x => x.numero));
-      const r = M.creer(b, { reservations: actives(), blocages: blocages(), comptes: M.comptesPro(demandes()), numero });
+      // Remise pro : seulement pour un client connecté à son espace pro, et pour l'adresse e-mail de son compte
+      const pro = clientPro(req);
+      const r = M.creer(b, { reservations: actives(), blocages: blocages(), comptes: pro ? [pro] : [], numero });
       enregistrer(r, true);
       return r;
     });

@@ -306,7 +306,8 @@
       contenu: `<div class="conteneur">${filAriane([['Accueil', '/'], ['Services', U.services], ['Compte professionnel', '']])}<h1>Compte professionnel</h1>
         <p class="chapeau">Pour les entreprises, bureaux de contrôle, collectivités et gestionnaires qui louent régulièrement.</p>
         <h2>Vos avantages</h2>${ul(S.COMPTE_PRO.avantages.map(esc))}
-        <h2>Comment ça marche ?</h2>${ul(['Envoyez la demande ci-dessous avec votre SIRET', 'Nous vous rappelons sous 48 h ouvrées et fixons votre remise selon votre volume', 'Réservez ensuite en ligne avec l\'adresse e-mail du compte : la remise s\'applique automatiquement'])}
+        <h2>Comment ça marche ?</h2>${ul(['Envoyez la demande ci-dessous avec votre SIRET', 'Nous vous rappelons sous 48 h ouvrées et fixons votre remise selon votre volume', 'Nous vous remettons un code d\'accès à votre espace pro : connecté, vous réservez en ligne s\'applique automatiquement'])}
+        <p><a href="${U.espacePro}">Déjà client ? Espace pro</a></p>
         <h2>Ouvrir un compte</h2>${zoneDemande('compte-pro')}</div>`,
     };
   }

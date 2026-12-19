@@ -224,7 +224,7 @@ test('longue durée : remise par paliers, 365 jours en ligne', () => {
   assert.match(C.texteRemises(), /−10 % dès 4 semaines, −15 % dès 3 mois, −20 % dès 6 mois/);
 });
 
-test('services : demandes de prestation, compte pro accepté avec remise appliquée aux réservations', async () => {
+test('services : demandes de prestation, compte pro accepté, remise seulement pour le client connecté à son espace pro', async () => {
   const contact = { nom: 'Client services', tel: '06 11 22 33 44', email: 'achat@bureau-exemple.fr' };
   // Demandes refusées : type inconnu, prestation inconnue, compte pro sans SIRET
   assert.strictEqual((await json('/api/demandes', { ...contact, type: 'autre' })).status, 400);
@@ -251,14 +251,22 @@ test('services : demandes de prestation, compte pro accepté avec remise appliqu
   const l = C.ajouterJours(lundi(), 21);
   const resa = { lignes: [{ materiel: 'filiere', qte: 1, debut: l, fin: C.ajouterJours(l, 2) }], assurance: false, attestation: true, cgl: true, livraison: { zone: 'agence' } };
   const sans = C.totaliser(resa.lignes, { livraison: 'agence' }, { admin: true });
-  const r = await json('/api/reservations', { ...resa, client: { ...contact, email: 'ACHAT@bureau-exemple.fr' } });
+  // Sans connexion à l'espace pro : pas de remise, même avec l'adresse e-mail du compte
+  const sansConnexion = await json('/api/reservations', { ...resa, lignes: [{ ...resa.lignes[0], debut: C.ajouterJours(l, 4), fin: C.ajouterJours(l, 4) }], client: { ...contact } });
+  assert.strictEqual(sansConnexion.status, 201);
+  assert.strictEqual(sansConnexion.body.remisePro, undefined);
+  // Connecté à l'espace pro avec le code remis par l'agence : remise appliquée
+  const code = (await json(`/api/admin/demandes/${cp.body.numero}/acces`, {}, h)).body.code;
+  const sid = (await json('/api/pro/login', { email: contact.email, code })).headers.get('set-cookie').split(';')[0];
+  const r = await json('/api/reservations', { ...resa, client: { ...contact, email: 'ACHAT@bureau-exemple.fr' } }, { headers: { Cookie: sid } });
   assert.strictEqual(r.status, 201);
   assert.deepStrictEqual(r.body.remisePro, { taux: 0.1, montant: Math.round(sans.location * 10) / 100 });
   assert.strictEqual(r.body.ht, Math.round(sans.location * 90) / 100);
   const admin = (await json('/api/admin/donnees', null, h)).body.reservations.find(x => x.numero === r.body.numero);
   assert.strictEqual(admin.comptePro.societe, 'Bureau Exemple');
   // Une autre adresse n'a pas de remise
-  const autre = await json('/api/reservations', { ...resa, lignes: [{ ...resa.lignes[0], debut: C.ajouterJours(l, 7), fin: C.ajouterJours(l, 7) }], client: { ...contact, email: 'autre@exemple.fr' } });
+  // Connecté mais une autre adresse : pas de remise
+  const autre = await json('/api/reservations', { ...resa, lignes: [{ ...resa.lignes[0], debut: C.ajouterJours(l, 7), fin: C.ajouterJours(l, 7) }], client: { ...contact, email: 'autre@exemple.fr' } }, { headers: { Cookie: sid } });
   assert.strictEqual(autre.body.remisePro, undefined);
 });
 
@@ -390,7 +398,9 @@ test('espace client pro : code d\'accès remis par l\'agence, réservations et s
 
   const l = C.ajouterJours(lundi(), 42);
   const resa = { lignes: [{ materiel: 'balometre', qte: 1, debut: l, fin: C.ajouterJours(l, 2) }], assurance: false, attestation: true, cgl: true, livraison: { zone: 'agence' }, chantier: 'EHPAD', reference: 'BC-7' };
-  const r = (await json('/api/reservations', { ...resa, client: { ...contact } })).body;
+  const log0 = await json('/api/pro/login', { email: contact.email, code });
+  const r = (await json('/api/reservations', { ...resa, client: { ...contact } }, { headers: { Cookie: log0.headers.get('set-cookie').split(';')[0] } })).body;
+  assert.strictEqual(r.remisePro.taux, 0.15);
   await json('/api/reservations', { ...resa, lignes: [{ ...resa.lignes[0], debut: C.ajouterJours(l, 7), fin: C.ajouterJours(l, 7) }], client: { ...client, email: 'autre-client@exemple.fr' } });
 
   assert.strictEqual((await json('/api/pro/donnees')).status, 401);

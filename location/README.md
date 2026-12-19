@@ -125,8 +125,8 @@ nouvelle, client contacté, devis envoyé, acceptée, sans suite ; note interne)
   thermographie, inspection vidéo, contrôle de combustion, désembouage. Prix « dès » indicatifs dans `PRESTATIONS`
   (à ajuster), déroulement, livrables, matériel utilisé (lien vers la location).
 - **Compte professionnel** (`/compte-pro`) : demande avec raison sociale, SIRET et e-mail. L'agence indique la remise
-  (30 % au plus) puis « Ouvrir le compte » : les réservations faites avec cette adresse e-mail reçoivent la remise,
-  calculée par le serveur sur le montant de la location (ligne « Remise compte professionnel » ; compte pro affiché
+  (30 % au plus) puis « Ouvrir le compte » et crée le code d'accès à l'espace pro : seules les réservations faites
+  par le client **connecté à son espace pro** (avec l'adresse e-mail du compte) reçoivent la remise, calculée par le serveur sur le montant de la location (ligne « Remise compte professionnel » ; compte pro affiché
   dans le volet de la réservation). Fermer un compte : passer la demande en « Sans suite ».
 - **Location longue durée** (`/location-longue-duree`) : −10 % dès 4 semaines, −15 % dès 3 mois, −20 % dès 6 mois
   (`REMISES_LONGUES` dans `catalogue.js`), réservation en ligne jusqu'à 365 jours ; au-delà ou pour plusieurs
@@ -166,7 +166,8 @@ code remplace l'ancien et ferme les sessions ; un compte passé « Sans suite »
 connecte avec l'e-mail du compte et le code (`POST /api/pro/login`, limité à 10 essais / 15 min, cookie `pro_sid`
 HttpOnly de 30 jours) et retrouve : remise et mode de facturation, réservations en cours et passées (chantier, bon de
 commande, consommables), bouton « Relouer », appareils de mesure loués et certificats, demandes, **synthèse mensuelle**
-et export CSV. Connecté, ses coordonnées sont reprises et la remise s'affiche dans le récapitulatif de la réservation.
+et export CSV. Connecté, ses coordonnées sont reprises (e-mail du compte non modifiable) et la remise s'affiche dans le récapitulatif ;
+sans connexion, aucune remise, même avec l'adresse e-mail du compte.
 
 ## Démonstration sans serveur
 

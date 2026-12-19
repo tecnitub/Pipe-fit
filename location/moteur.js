@@ -44,7 +44,8 @@
     }
   }
 
-  // Compte professionnel ouvert pour cette adresse e-mail (demande « compte-pro » acceptée par l'agence avec une remise)
+  // Compte professionnel ouvert pour cette adresse e-mail (demande « compte-pro » acceptée par l'agence avec une remise).
+  // comptes : le compte du client connecté à l'espace pro (aucun sinon) : la remise n'est jamais accordée sur la seule adresse e-mail.
   const comptePour = (email, comptes = []) => comptes.find(c => c.email === email) || null;
   function comptesPro(demandes = []) {
     return demandes.filter(d => d.type === 'compte-pro' && d.statut === 'acceptee' && d.remise > 0 && d.email)

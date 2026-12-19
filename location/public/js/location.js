@@ -797,7 +797,7 @@
         <div class="tarif"><small>Facturation</small><strong>${cpt.mensuelle ? 'Mensuelle' : 'Au retour'}</strong><small>${cpt.mensuelle ? 'paiement à 30 jours' : 'à chaque location'}</small></div>
         <div class="tarif"><small>En cours ou à venir</small><strong class="num">${enCours.length}</strong><small>réservation${enCours.length > 1 ? 's' : ''}</small></div>
       </div>
-      <p class="discret">Compte ${esc(cpt.numero)} · ${esc(cpt.email)} · La remise s'applique automatiquement aux réservations faites avec cette adresse. <a href="/chantier">Préparer un chantier</a> · <a href="/location">Réserver du matériel</a></p>
+      <p class="discret">Compte ${esc(cpt.numero)} · ${esc(cpt.email)} · La remise s'applique automatiquement aux réservations faites en restant connecté. <a href="/chantier">Préparer un chantier</a> · <a href="/location">Réserver du matériel</a></p>
       <h2>En cours et à venir</h2>${tableResa(enCours)}
       <h2>Historique</h2>${tableResa(finies)}
       ${d.synthese.length ? `<div class="titre-section"><h2>Synthèse mensuelle</h2><button class="btn btn-secondaire btn-petit" type="button" id="pro-csv">Exporter (CSV)</button></div>
@@ -1079,7 +1079,7 @@
               <label>SIRET <span class="discret">(facultatif)</span><input name="siret" inputmode="numeric" value="${v('siret')}"></label>
               <label>Nom et prénom<input name="nom" autocomplete="name" required value="${v('nom')}"></label>
               <label>Téléphone<input name="tel" type="tel" autocomplete="tel" required value="${v('tel')}"></label>
-              <label class="large">E-mail<input name="email" type="email" autocomplete="email" required value="${v('email')}"><span class="discret">Compte professionnel : utilisez l'adresse e-mail du compte, la remise s'applique automatiquement à l'envoi. <a href="/compte-pro">Ouvrir un compte</a></span></label>
+              <label class="large">E-mail<input name="email" type="email" autocomplete="email" required value="${v('email')}"${pro ? ' readonly' : ''}><span class="discret">${pro ? 'Adresse du compte pro connecté.' : 'Compte professionnel : <a href="/espace-pro">connectez-vous à votre espace pro</a> avant d\'envoyer pour bénéficier de votre remise. <a href="/compte-pro">Ouvrir un compte</a>'}</span></label>
               <label>Chantier <span class="discret">(facultatif)</span><input name="chantier" value=""></label>
               <label>N° de bon de commande <span class="discret">(facultatif)</span><input name="reference" value=""></label>
               <label class="large">Message <span class="discret">(facultatif)</span><textarea name="message" placeholder="Accès au chantier, accessoires supplémentaires…"></textarea></label>

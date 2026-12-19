@@ -49,7 +49,7 @@
 
   const COMPTE_PRO = {
     remises: [0.05, 0.10, 0.15],
-    avantages: ['Remise sur toutes les locations, appliquée automatiquement avec l\'adresse e-mail du compte', 'Facture mensuelle unique, paiement à 30 jours', 'Numéro de bon de commande sur chaque réservation', 'Copie des certificats d\'étalonnage envoyée avec les appareils de mesure', 'Réservation prioritaire des appareils étalonnés et des chaufferies', 'Un interlocuteur à l\'agence'],
+    avantages: ['Remise sur toutes les locations, appliquée automatiquement quand vous réservez connecté à votre espace pro', 'Facture mensuelle unique, paiement à 30 jours', 'Numéro de bon de commande sur chaque réservation', 'Copie des certificats d\'étalonnage envoyée avec les appareils de mesure', 'Réservation prioritaire des appareils étalonnés et des chaufferies', 'Un interlocuteur à l\'agence'],
     activites: ['Plomberie, chauffage, climatisation', 'Tuyauterie industrielle, chaudronnerie', 'Bureau de contrôle, diagnostic', 'Maintenance, exploitation', 'Bâtiment, gros œuvre', 'Collectivité, bailleur, syndic', 'Industrie', 'Autre'],
     volumes: ['Occasionnel (quelques locations par an)', 'Régulier (une à quatre par mois)', 'Fréquent (chaque semaine)'],
   };

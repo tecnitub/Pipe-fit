@@ -214,7 +214,7 @@
       <div>${detailsDemande(d)}</div>
       ${d.message ? `<div class="discret">${esc(d.message)}</div>` : ''}
       ${pro ? `<label class="remise-pro">Remise accordée (%)<input type="number" min="0" max="${C.REMISE_PRO_MAX * 100}" step="1" data-remise="${d.numero}" value="${d.remise ? Math.round(d.remise * 100) : ''}" placeholder="ex. ${S.COMPTE_PRO.remises.map(x => x * 100).join(', ')}"></label>` : ''}
-      ${pro && d.statut === 'acceptee' ? `<div class="discret">Compte ouvert : la remise s'applique aux réservations faites avec ${esc(d.email)}. Code d'accès à l'espace pro : panneau « Comptes professionnels ».</div>` : ''}
+      ${pro && d.statut === 'acceptee' ? `<div class="discret">Compte ouvert : la remise s'applique quand le client réserve connecté à son espace pro (${esc(d.email)}). Code d'accès à l'espace pro : panneau « Comptes professionnels ».</div>` : ''}
       <label class="urgence-note">Note interne<textarea data-dnote="${d.numero}" rows="2">${esc(d.note || '')}</textarea></label>
       <div class="actions">${suivants.map(k => `<button class="btn btn-petit ${k === 'contacte' || k === 'acceptee' ? 'btn-primaire' : 'btn-secondaire'}" data-dem="${d.numero}" data-dstatut="${k}">${esc(pro && k === 'acceptee' ? 'Ouvrir le compte' : S.STATUTS[k])}</button>`).join('')}
         <button class="btn btn-petit btn-lien" data-dem="${d.numero}" data-dstatut="">Enregistrer</button></div>
@@ -265,7 +265,7 @@
         <div class="urgences">${l.map(carteDemande).join('') || '<p class="discret">Aucune demande.</p>'}</div>
         <section class="panneau"><h2>Comptes professionnels <span class="badge">${comptes.length}</span></h2>
           ${comptes.map(d => `<div class="compte-pro"><div class="mouvement"><div class="qui"><strong>${esc(d.societe)}</strong><span>${esc(d.email)}${d.details && d.details.mensuelle ? ' · facture mensuelle' : ''}</span></div><div class="d"><strong>−${Math.round(d.remise * 100)} %</strong></div></div>${blocAcces(d)}</div>`).join('') || '<p class="discret">Aucun compte ouvert. Pour ouvrir un compte : indiquez la remise sur la demande, puis « Ouvrir le compte ».</p>'}
-          <p class="discret">La remise s'applique automatiquement aux réservations faites avec l'adresse e-mail du compte (${C.REMISE_PRO_MAX * 100} % au plus). Pour fermer un compte : passez la demande en « Sans suite » (l'espace pro est alors fermé aussi).</p></section>
+          <p class="discret">La remise (${C.REMISE_PRO_MAX * 100} % au plus) s'applique seulement aux réservations faites par le client connecté à son espace pro : créez-lui un code d'accès. Pour fermer un compte : passez la demande en « Sans suite » (l'espace pro est alors fermé aussi).</p></section>
       </div></div>`;
     const sel = document.getElementById('f-dem'); sel.value = filtreDemandes;
     sel.addEventListener('change', () => { filtreDemandes = sel.value; demandesPage(); });
