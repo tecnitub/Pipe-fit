@@ -358,9 +358,9 @@ function demoData() {
     signatureTechId: 'img-sig', signatureClientId: 'img-sig', signeLe: `${d(-25)}T10:42:00.000Z`, statut: 'Signé' }];
   // Chaufferie des Tilleuls : épreuve du réseau, mise en service de la chaudière, équilibrage des radiateurs (repris dans le DOE)
   const signe = (jours, h) => ({ signatureTechId: 'img-sig', signatureClientId: 'img-sig', signataireNom: 'Gardien de la résidence', signataireQualite: 'Habitat Dauphiné', signeLe: `${d(jours)}T${h}:00.000Z`, statut: 'Signé' });
-  epreuves.push({ id: 'ep2', numero: `EP-${Y}-0002`, affaireId: 'af4', userId: 'o2', technicien: 'Ahmed Haddad', date: d(-12), heureDebut: '08:00', heureFin: '10:00', reseau: 'Collecteurs départ / retour chauffage DN150',
-    nature: 'Chauffage (eau chaude)', description: 'Acier noir DN150 soudé, plan chaufferie indice B', fluideEssai: 'Eau', pressionService: 3, pressionEpreuve: 6, dureePrevue: 120, chuteAdmissible: 0, pressionDebut: 6, pressionFin: 6,
-    chute: 0, dureeReelle: 120, temperature: 15, manometreId: 'pm5', manometre: 'Manomètre étalon 0-60 bar · n° WK-2209-17', observations: 'Aucune fuite sur les soudures ni les brides.', photos: [], resultat: 'Conforme', ...signe(-12, '10:20') });
+  epreuves.push({ id: 'ep2', numero: `EP-${Y}-0002`, affaireId: 'af4', userId: 'o2', technicien: 'Ahmed Haddad', date: d(-12), heureDebut: '08:00', heureFin: '08:30', reseau: 'Collecteurs départ / retour chauffage DN150',
+    nature: 'Chauffage (eau chaude)', description: 'Acier noir DN150 soudé, plan chaufferie indice B', fluideEssai: 'Eau', pressionService: 3, pressionEpreuve: 6, dureePrevue: 30, chuteAdmissible: 0, pressionDebut: 6, pressionFin: 6,
+    chute: 0, dureeReelle: 30, temperature: 15, manometreId: 'pm5', manometre: 'Manomètre étalon 0-60 bar · n° WK-2209-17', observations: 'Aucune fuite sur les soudures ni les brides.', photos: [], resultat: 'Conforme', ...signe(-12, '10:20') });
   const misesEnService = [{ id: 'ms1', numero: `MS-${Y}-0001`, affaireId: 'af4', userId: 'o2', technicien: 'Ahmed Haddad', date: d(-6), heure: '09:30', type: 'chaudiere', equipement: 'Chaudière gaz à condensation 2 × 150 kW', repere: 'CH1 / CH2',
     localisation: 'Chaufferie sous-sol', marque: 'De Dietrich', modele: 'C 330-280 Eco', numeroSerie: 'DD-77812-01', controles: [
       { libelle: 'Étanchéité du raccordement gaz', etat: 'OK', obs: '' }, { libelle: 'Évacuation des fumées et amenée d\'air conformes', etat: 'OK', obs: '' }, { libelle: 'Remplissage, purge et pression du circuit', etat: 'OK', obs: '' },

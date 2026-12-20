@@ -23,7 +23,7 @@ function nouvelleEpreuve(query) {
   const a = Store.get('affaires', affaireId) || {}, ct = Store.get('contacts', a.contactId) || {};
   const mano = manometres().find(m => m.affectation && (m.affectation.userId === me || m.affectation.affaireId === affaireId)) || manometres()[0];
   return { affaireId, userId: me, date: isoDate(new Date()), heureDebut: heureMaintenant(), heureFin: '', reseau: '', nature: Epreuve.NATURES[0], description: '', fluideEssai: 'Eau',
-    pressionService: '', pressionEpreuve: '', peAuto: true, dureePrevue: 120, chuteAdmissible: 0, pressionDebut: '', pressionFin: '', temperature: '', manometreId: mano ? mano.id : '', manometre: mano ? libelleManometre(mano) : '',
+    pressionService: '', pressionEpreuve: '', peAuto: true, dureePrevue: 30, chuteAdmissible: 0, pressionDebut: '', pressionFin: '', temperature: '', manometreId: mano ? mano.id : '', manometre: mano ? libelleManometre(mano) : '',
     observations: '', photos: [], signataireNom: ct.nom ? contactName(ct) : '', signataireQualite: ct.fonction || '', statut: 'Brouillon' };
 }
 

@@ -35,8 +35,9 @@ Application séparée dans `doe/`, reliée à Pipe-Fit : voir [doe/README.md](do
 `dist/pipefit-doe-demo.html`. Dans Pipe-Fit, l'onglet « 📘 DOE » de chaque chantier ouvre son dossier.
 
 **DOE automatique** : les procès-verbaux signés dans Pipe-Fit pour le chantier sont repris tout seuls dans le DOE, avec
-la même mise en page : PV de mise en service, fiches fluides de mise en service (Cerfa) et relevés d'équilibrage
-hydraulique en annexe F ; PV d'épreuve hydraulique, relevés d'équilibrage aéraulique et autres fiches fluides en annexe G.
+la même mise en page. Rapport de mise en service (annexe F) : PV d'épreuve hydraulique des réseaux (maintien 30 min),
+PV de mise en service hydraulique et aéraulique, fiches fluides de mise en service (Cerfa), relevés d'équilibrage
+hydraulique. Essais (annexe G) : PV d'épreuve des tuyauteries process, relevés d'équilibrage aéraulique, autres fiches fluides.
 Les pièces correspondantes des listes de contrôle des sections 5 et 6 sont cochées (« Pipe-Fit »). Avec les plans,
 fiches techniques, notices et le PV de réception déjà repris, « Générer le DOE » produit le dossier complet en un clic.
 
@@ -437,7 +438,7 @@ l'équipement (photo de la plaque d'abord) et la fiche Cerfa de mise en service,
 Sur le téléphone (**Pointage → Rapports → PV d'épreuve hydraulique**) ou sur la fiche chantier : formulaire pré-rempli
 (chantier du jour, client, technicien, date et heure, manomètre du parc avec son étalonnage, alerte s'il est dépassé).
 Le technicien indique le nom du réseau, la nature, la pression de service (la pression d'épreuve est proposée à 1,5 fois,
-modifiable selon le CCTP), la durée de maintien, la chute admissible, les heures et pressions de début et de fin : le
+modifiable selon le CCTP), la durée de maintien (30 min par défaut), la chute admissible, les heures et pressions de début et de fin : le
 résultat (conforme / non conforme) se calcule tout seul. Photos du manomètre, signature du technicien et du client.
 Signé, le PV est numéroté (EP-AAAA-0001), figé, imprimable avec l'attestation du technicien, envoyé en PDF par e-mail ;
 « Dupliquer pour un autre réseau » reprend les conditions pour le réseau suivant. Liste des épreuves sur la fiche chantier.

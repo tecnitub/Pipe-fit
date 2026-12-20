@@ -13,9 +13,10 @@ selon le plan de classement TECNITUB, puis générer le dossier complet en un se
   - documents du chantier : plans → section 2 / annexe A, fiches techniques → annexe B, notices → 7.2 ;
   - matériel du devis accepté et des commandes → équipements de la section 3 (au choix, avec la famille proposée) ;
   - PV de réception et réserves → annexe R.
-  - PV signés dans Pipe-Fit pour le chantier, mis en page comme dans Pipe-Fit : PV de mise en service, fiches
-    fluides de mise en service (Cerfa) et équilibrages hydrauliques → annexe F ; PV d'épreuve hydraulique, équilibrages
-    aérauliques et autres fiches fluides → annexe G. Les pièces des listes de contrôle 5.x et 6.x qu'ils couvrent sont
+  - PV signés dans Pipe-Fit pour le chantier, mis en page comme dans Pipe-Fit : rapport de mise en service (annexe F)
+    avec les PV d'épreuve hydraulique des réseaux du bâtiment (maintien 30 min), les PV de mise en service hydraulique et
+    aéraulique, les fiches fluides de mise en service (Cerfa) et les équilibrages hydrauliques ; essais (annexe G) : PV
+    d'épreuve des tuyauteries process, équilibrages aérauliques et autres fiches fluides. Les pièces des listes de contrôle 5.x et 6.x qu'ils couvrent sont
     cochées automatiquement (mention « Pipe-Fit ») et ne sont plus signalées comme manquantes.
 - Le bouton « 🔄 Reprendre depuis Pipe-Fit » relit le chantier à tout moment.
 - Dans Pipe-Fit, l'onglet « 📘 DOE » d'un chantier ouvre son dossier. L'adresse de l'application se règle dans

@@ -10,12 +10,13 @@ const Stockage = (() => {
   function ouvrir() {
     if (!base) {
       base = new Promise((ok, ko) => {
-        const r = indexedDB.open(NOM_BASE, 1);
+        const r = indexedDB.open(NOM_BASE, 2);
         r.onupgradeneeded = () => {
           const b = r.result;
           if (!b.objectStoreNames.contains('etat')) b.createObjectStore('etat');
           if (!b.objectStoreNames.contains('fichiers')) b.createObjectStore('fichiers');
           if (!b.objectStoreNames.contains('bibliotheque')) b.createObjectStore('bibliotheque');
+          if (!b.objectStoreNames.contains('recents')) b.createObjectStore('recents');
         };
         r.onsuccess = () => ok(r.result);
         r.onerror = () => ko(r.error || new Error('Stockage indisponible'));
@@ -79,6 +80,27 @@ const Stockage = (() => {
   const ajouterBibliotheque = item => transaction('bibliotheque', 'readwrite', b => { b.put(item, item.id); });
   const retirerBibliotheque = id => transaction('bibliotheque', 'readwrite', b => { b.delete(id); });
 
+  // ----- Fichiers récents : copie des derniers documents ouverts (rouvrables même déplacés ou renommés) -----
+  // { id, nom, type, mime, taille, date, pages, vignette (image), octets } ; 10 au plus, 60 Mo par fichier au plus
+  const MAX_RECENTS = 10, TAILLE_MAX_RECENT = 60 * 1048576;
+  async function ajouterRecent(r) {
+    if (!r.octets || r.octets.length > TAILLE_MAX_RECENT) return;
+    await transaction('recents', 'readwrite', async m => {
+      const tous = await requete(m.getAll());
+      // Même fichier rouvert : remonté en tête
+      for (const x of tous) if (x.nom === r.nom && x.taille === r.taille) m.delete(x.id);
+      m.put(r, r.id);
+      const restants = tous.filter(x => !(x.nom === r.nom && x.taille === r.taille)).sort((a, b) => b.date - a.date);
+      for (const x of restants.slice(MAX_RECENTS - 1)) m.delete(x.id);
+    });
+  }
+  // Liste sans le contenu des fichiers (affichage rapide)
+  const listerRecents = () => transaction('recents', 'readonly', m => requete(m.getAll()))
+    .then(l => l.sort((a, b) => b.date - a.date).map(({ octets, ...x }) => x));
+  const lireRecent = id => transaction('recents', 'readonly', m => requete(m.get(id)));
+  const retirerRecent = id => transaction('recents', 'readwrite', m => { m.delete(id); });
+  const viderRecents = () => transaction('recents', 'readwrite', m => { m.clear(); });
+
   // ----- Fichier projet : « ATELIERPDF1 », longueur de l'en-tête, en-tête JSON, puis les fichiers bout à bout -----
   const MAGIQUE = 'ATELIERPDF1\n';
   function versProjet(meta, fichiers) {
@@ -116,6 +138,6 @@ const Stockage = (() => {
     return { meta, fichiers };
   }
 
-  return { sauverSession, lireSessions, effacerSession, listerBibliotheque, ajouterBibliotheque, retirerBibliotheque, versProjet, depuisProjet, estProjet };
+  return { sauverSession, lireSessions, effacerSession, listerBibliotheque, ajouterBibliotheque, retirerBibliotheque, ajouterRecent, listerRecents, lireRecent, retirerRecent, viderRecents, versProjet, depuisProjet, estProjet };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Stockage;

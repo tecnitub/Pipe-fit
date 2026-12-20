@@ -37,7 +37,10 @@
     const n = document.createElement('div');
     n.className = `note ${type}`;
     n.textContent = texte;
+    // Même message répété : un seul ; trois messages au plus à la fois (les plus récents)
+    for (const x of $('#notes').children) if (x.textContent === texte) x.remove();
     $('#notes').appendChild(n);
+    while ($('#notes').children.length > 3) $('#notes').firstElementChild.remove();
     setTimeout(() => n.remove(), type === 'erreur' ? 8000 : 4000);
   }
   // Fenêtre d'attente ; avec { arretable: true }, bouton « Arrêter » : avance.arrete devient vrai, le travail s'arrête

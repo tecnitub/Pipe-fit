@@ -166,6 +166,8 @@ test('OCR d\'un scan, recherche (Ctrl+F) et caviardage par mot', { skip: ignorer
   assert.strictEqual(await page.textContent('#ed-num'), 'Page 4 / 4');
   await page.keyboard.press('Escape');
   page.reponse = '06 12 34 56 78';
+  // « Caviarder mot » apparaît avec l'outil Caviarder (barre contextuelle)
+  await page.click('[data-outil=caviarde]');
   await page.click('#ed-caviarder');
   await page.waitForFunction(() => AtelierPDF.etat.pages[3].elements.filter(e => e.type === 'caviarde').length === 5, null, { timeout: 10000 });
   await page.click('#ed-fermer');
@@ -230,8 +232,9 @@ test('mesures : échelle, accroche aux traits, angle, zone de détail', { skip: 
   page.reponse = '1/20';
   await ajouter(page, ['plan-A.pdf'], 1);
   await ouvrirPage(page, 1);
-  await page.selectOption('#ed-echelle', '1/50');
+  // L'échelle apparaît avec les outils de mesure (barre contextuelle)
   await page.click('[data-outil=cote]');
+  await page.selectOption('#ed-echelle', '1/50');
   await page.waitForTimeout(400);
   const b = await page.locator('#ed-page').boundingBox();
   const P = (x, y) => [b.x + x / 842 * b.width, b.y + (595 - y) / 595 * b.height];
@@ -439,4 +442,430 @@ test('aide : visite guidée au premier lancement, « Comment faire ? » (F1) et 
   assert.ok(await page.isHidden('#visite'));
   assert.deepStrictEqual(page.erreurs, []);
   await ctx.close();
+});
+
+test('métré : réseaux et diamètres, comptage de symboles, légende, export Excel', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['plan-A.pdf'], 1);
+  await ouvrirPage(page, 1);
+  await page.click('[data-outil=longueur]');
+  await page.selectOption('#ed-echelle', '1/50');
+  const b = await page.locator('#ed-page').boundingBox();
+  const P = (x, y) => [b.x + x / 842 * b.width, b.y + (595 - y) / 595 * b.height];
+  // Longueur d'eau froide DN20 (240 pt au 1/50 = 4,23 m), puis d'eau chaude
+  await page.click('[data-outil=longueur]');
+  assert.ok(await page.isVisible('#ed-metre'));
+  await page.selectOption('#ed-reseau', 'EF');
+  await page.fill('#ed-dn', 'DN20'); await page.press('#ed-dn', 'Enter');
+  await page.mouse.click(...P(60, 500)); await page.mouse.dblclick(...P(300, 500));
+  await page.selectOption('#ed-reseau', 'ECS');
+  await page.fill('#ed-dn', ''); await page.press('#ed-dn', 'Enter');
+  await page.mouse.click(...P(60, 100)); await page.mouse.dblclick(...P(60, 400));
+  // Comptage : 3 radiateurs, un retiré, puis 2 vannes
+  await page.click('[data-outil=compte]');
+  assert.ok(await page.isVisible('#ed-symbole'));
+  await page.selectOption('#ed-reseau', '');
+  await page.fill('#ed-symbole', 'Radiateur'); await page.press('#ed-symbole', 'Enter');
+  for (const x of [120, 180, 240]) await page.mouse.click(...P(x, 200));
+  await page.mouse.click(...P(180, 200));
+  await page.fill('#ed-symbole', 'Vanne d\'arrêt'); await page.press('#ed-symbole', 'Enter');
+  for (const x of [400, 450]) await page.mouse.click(...P(x, 150));
+  const comptes = await page.evaluate(() => window.AtelierPDF.ed.elements.filter(e => e.type === 'compte').map(e => [e.symbole, e.points.length]));
+  assert.deepStrictEqual(comptes, [['Radiateur', 2], ['Vanne d\'arrêt', 2]]);
+  const couleurs = await page.evaluate(() => window.AtelierPDF.ed.elements.filter(e => e.type === 'longueur').map(e => [e.reseau, e.dn || '', e.couleur]));
+  assert.deepStrictEqual(couleurs, [['EF', 'DN20', '#1e88e5'], ['ECS', '', '#e53935']]);
+  assert.ok((await page.evaluate(() => [...document.querySelectorAll('.el-etiquette')].map(d => d.textContent))).includes('4,23 m · DN20'));
+  // Légende automatique
+  await page.click('#ed-legende');
+  const lignes = await page.evaluate(() => window.AtelierPDF.ed.elements.find(e => e.type === 'legende').lignes.map(l => l.texte));
+  assert.deepStrictEqual(lignes, ['ECS Eau chaude sanitaire : 5,29 m', 'EF Eau froide · DN20 : 4,23 m', 'Radiateur : 2', 'Vanne d\'arrêt : 2']);
+  // Réseau changé sur une mesure choisie : couleur et légende suivent
+  await page.click('[data-outil=selection]');
+  await page.evaluate(() => { const ed = window.AtelierPDF.ed; window.AtelierPDF.choisirElement(ed.elements.findIndex(e => e.type === 'longueur' && e.reseau === 'ECS')); });
+  await page.selectOption('#ed-reseau', 'CHD');
+  assert.ok((await page.evaluate(() => window.AtelierPDF.ed.elements.find(e => e.type === 'legende').lignes.map(l => l.texte))).includes('CHD Chauffage départ : 5,29 m'));
+  // Export Excel
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#ed-excel')]);
+  assert.match(dl.suggestedFilename(), /^Metre - .*\.xlsx$/);
+  const xlsx = fs.readFileSync(await dl.path());
+  assert.strictEqual(xlsx.subarray(0, 2).toString(), 'PK');
+  const contenu = xlsx.toString('utf8');
+  for (const t of ['EF – Eau froide', 'DN20', 'CHD – Chauffage départ', 'Radiateur', 'Vanne d&apos;arrêt'.replace('&apos;', '\'')]) assert.ok(contenu.includes(t), t);
+  assert.match(contenu, /<v>4\.23\d*<\/v>/);
+  // PDF : légende et numéros des symboles écrits dans la page
+  await page.click('#ed-fermer');
+  const [texte] = await texteDuPdf(page, await enregistrer(page));
+  assert.match(texte, /Légende [-–] échelle 1:50/);
+  assert.match(texte, /EF Eau froide · DN20 : 4,23 m/);
+  assert.match(texte, /Radiateur : 2/);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});
+
+test('DOE : page de garde, sections, documents classés, sommaire à deux niveaux et signets', { skip: ignorer }, async () => {
+  await pdf('Fiche technique radiateur.pdf', [{}], (p, f) => p.drawText('Radiateur acier type 22', { x: 60, y: 760, size: 18, font: f }));
+  await pdf('PV essai etancheite reseau EF.pdf', [{}], (p, f) => p.drawText('Essai à 10 bar pendant 2 h', { x: 60, y: 760, size: 18, font: f }));
+  const page = await appli();
+  await ajouter(page, ['notice.pdf', 'plan.pdf', 'devis.pdf', 'Fiche technique radiateur.pdf', 'PV essai etancheite reseau EF.pdf'], 8);
+  await page.click('#b-doe');
+  await page.fill('#doe-chantier', 'Collège Jean Moulin');
+  await page.fill('#doe-moa', 'Département de la Savoie');
+  await page.click('#doe-ok');
+  const ordre = await page.evaluate(() => { const e = window.AtelierPDF.etat; return e.pages.map(p => p.doe === 'garde' ? 'garde' : p.doe ? p.titre : e.sources.get(p.source).nom); });
+  assert.deepStrictEqual(ordre, ['garde', '1. Pièces administratives et attestations', '2. Notices d\'exploitation et de maintenance', 'notice', 'notice', 'notice',
+    '3. Fiches techniques des matériels', 'Fiche technique radiateur', '4. Procès-verbaux d\'essais et de mise en service', 'PV essai etancheite reseau EF',
+    '5. Relevés d\'équilibrage et de mesures', '6. Plans de recollement', 'plan', 'plan', '7. Garanties et contrats d\'entretien', '8. Autres documents', 'devis']);
+  assert.strictEqual(await page.inputValue('#o-titre'), 'DOE – Collège Jean Moulin – Lot CVC – Plomberie');
+  const octets = await enregistrer(page);
+  const textes = await texteDuPdf(page, octets);
+  assert.strictEqual(textes.length, 18);
+  assert.match(textes[0], /DOSSIER DES OUVRAGES EX[ÉE]CUT[ÉE]S.*Collège Jean Moulin.*Département de la Savoie.*TECNITUB/);
+  const logo = await PDFLib.PDFDocument.load(octets).then(d => { const xo = d.getPage(0).node.Resources().lookup(PDFLib.PDFName.of('XObject')); return xo ? xo.keys().length : 0; });
+  assert.ok(logo >= 1, 'logo Tecnitub sur la page de garde');
+  assert.doesNotMatch(textes[0], /Page \d/);
+  assert.match(textes[1], /Sommaire.*1\. Pièces administratives.*2\. Notices d'exploitation.*notice.*3\. Fiches techniques.*Fiche technique radiateur/);
+  assert.match(textes[2], /Collège Jean Moulin .* 1  Pièces administratives et attestations  Page 2 \/ 17/);
+  // Signets : une entrée par section, les documents dessous
+  const signets = await page.evaluate(async b64 => {
+    const doc = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b64), c => c.charCodeAt(0)) }).promise;
+    return (await doc.getOutline()).map(o => [o.title, o.items.map(x => x.title)]);
+  }, Buffer.from(octets).toString('base64'));
+  assert.deepStrictEqual(signets.slice(0, 4), [['Sommaire', []], ['1. Pièces administratives et attestations', []], ['2. Notices d\'exploitation et de maintenance', ['notice']], ['3. Fiches techniques des matériels', ['Fiche technique radiateur']]]);
+  // Refaire le DOE après ajout d'un document : structure remplacée, pas dupliquée
+  await pdf('Attestation coupe-feu.pdf', [{}], (p, f) => p.drawText('Attestation de rebouchage coupe-feu', { x: 60, y: 760, size: 18, font: f }));
+  await ajouter(page, ['Attestation coupe-feu.pdf'], 18);
+  await page.click('#b-doe');
+  assert.strictEqual(await page.inputValue('#doe-chantier'), 'Collège Jean Moulin');
+  await page.click('#doe-ok');
+  const ordre2 = await page.evaluate(() => { const e = window.AtelierPDF.etat; return e.pages.map(p => p.doe === 'garde' ? 'garde' : p.doe ? p.titre : e.sources.get(p.source).nom); });
+  assert.strictEqual(ordre2.length, 18);
+  assert.deepStrictEqual(ordre2.slice(0, 3), ['garde', '1. Pièces administratives et attestations', 'Attestation coupe-feu']);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});
+
+test('grands plans : mosaïque A3 à l\'échelle avec plan d\'assemblage, ou plan réduit', { skip: ignorer }, async () => {
+  await pdf('grand-plan.pdf', [{ taille: [2384, 1684] }], (p, f) => {
+    for (let x = 100; x < 2384; x += 400) p.drawLine({ start: { x, y: 50 }, end: { x, y: 1634 }, thickness: 2 });
+    p.drawText('Plan A1 chaufferie', { x: 120, y: 1500, size: 60, font: f });
+  });
+  const page = await appli();
+  await ajouter(page, ['grand-plan.pdf', 'devis.pdf'], 2);
+  await page.click('.carte:nth-child(1) .vignette');
+  await page.evaluate(() => { window.AtelierPDF.etat.pages[0].echelle = { mmParPt: 25.4 / 72 * 50, libelle: '1/50' }; });
+  await page.click('#b-plans');
+  assert.match(await page.textContent('#plans-info'), /1 page\(s\) sélectionnée\(s\), dont 1 grand\(s\) format\(s\) \(ex\. 841 × 594 mm\)/);
+  await page.selectOption('#plans-format', 'A3');
+  await page.check('input[name=plans-mode][value=mosaique]');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#plans-enregistrer')]);
+  const doc = await PDFLib.PDFDocument.load(fs.readFileSync(await dl.path()));
+  // A1 sur A3 (marges et recouvrement compris) : 4 × 2 feuilles A3 à l'échelle réelle, plus le plan d'assemblage
+  assert.strictEqual(doc.getPageCount(), 9);
+  for (const p of doc.getPages()) { const { width, height } = p.getSize(); assert.deepStrictEqual([Math.round(Math.max(width, height)), Math.round(Math.min(width, height))], [1191, 842]); }
+  const textes = await texteDuPdf(page, fs.readFileSync(await dl.path()));
+  assert.match(textes[0], /Plan d'assemblage/);
+  assert.match(textes[1], /feuille A1 .*1\/50/);
+  // Réduit sur une feuille : nouvelle échelle indiquée
+  await page.click('#b-plans');
+  await page.check('input[name=plans-mode][value=reduire]');
+  const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#plans-enregistrer')]);
+  const textes2 = await texteDuPdf(page, fs.readFileSync(await dl2.path()));
+  assert.strictEqual(textes2.length, 1);
+  assert.match(textes2[0], /réduite à \d+(,\d)? % [-–] échelle du plan 1\/50, imprimé au 1\/108 environ/);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});
+
+test('déplacer une zone : encadrer une partie de la page et la faire glisser ailleurs', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['notice.pdf'], 3);
+  await ouvrirPage(page, 1);
+  const b = await page.locator('#ed-page').boundingBox();
+  const P = (x, y) => [b.x + x / 595 * b.width, b.y + (842 - y) / 842 * b.height];
+  // Titre « Notice CTA page 1 » (x 60, y 760, corps 24) encadré puis descendu de 400 points
+  await page.click('[data-outil=zone]');
+  await page.mouse.move(...P(50, 795)); await page.mouse.down(); await page.mouse.move(...P(330, 750), { steps: 5 }); await page.mouse.up();
+  assert.strictEqual(await page.evaluate(() => window.AtelierPDF.ed.outil), 'selection', 'retour à la sélection pour déplacer');
+  await page.mouse.move(...P(190, 772)); await page.mouse.down(); await page.mouse.move(...P(190, 372), { steps: 8 }); await page.mouse.up();
+  const z = await page.evaluate(() => window.AtelierPDF.ed.elements.find(e => e.type === 'zone'));
+  assert.ok(Math.abs((z.y - z.src.y) * 842 - 400) < 3, `déplacée de ${(z.y - z.src.y) * 842} pt`);
+  // Écran : la zone affiche bien le titre (pixels foncés), sa place d'origine est blanche
+  const sombres = await page.evaluate(() => { const c = document.querySelector('.el-zone canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) n++; return n; });
+  assert.ok(sombres > 50, 'titre visible dans la zone');
+  await page.click('#ed-fermer');
+  const octets = await enregistrer(page);
+  // PDF : rendu de la page 1, encre au nouvel emplacement, plus à l'ancien
+  const encre = await page.evaluate(async b64 => {
+    const doc = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b64), c => c.charCodeAt(0)) }).promise;
+    const p = await doc.getPage(1);
+    const vp = p.getViewport({ scale: 1 });
+    const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+    const g = c.getContext('2d');
+    await p.render({ canvasContext: g, viewport: vp }).promise;
+    const zone = (x0, y0, x1, y1) => { const d = g.getImageData(x0, 842 - y1, x1 - x0, y1 - y0).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) n++; return n; };
+    return { origine: zone(55, 755, 320, 790), destination: zone(55, 355, 320, 390) };
+  }, Buffer.from(octets).toString('base64'));
+  assert.strictEqual(encre.origine, 0, 'place d\'origine vide');
+  assert.ok(encre.destination > 200, `titre au nouvel emplacement (${encre.destination})`);
+  // Suppr : la zone revient à sa place
+  await ouvrirPage(page, 1);
+  await page.evaluate(() => window.AtelierPDF.choisirElement(window.AtelierPDF.ed.elements.findIndex(e => e.type === 'zone')));
+  await page.keyboard.press('Delete');
+  assert.strictEqual(await page.evaluate(() => window.AtelierPDF.ed.elements.filter(e => e.type === 'zone').length), 0);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});
+
+test('modifier le texte d\'un scan : « Modifier le texte » lance l\'OCR de la page, puis la ligne se corrige', { skip: ignorer, timeout: 120000 }, async () => {
+  const page = await appli();
+  await ajouter(page, ['scan.png'], 1);
+  await ouvrirPage(page, 1);
+  await page.click('[data-outil=editertexte]');
+  // Pas de texte dans une photo : la page est lue automatiquement, ses lignes deviennent cliquables
+  await page.waitForSelector('.ligne-texte[title*="Robinet"]', { timeout: 60000 });
+  assert.ok(await page.evaluate(() => window.AtelierPDF.etat.pages[0].ocr.length > 5));
+  await page.click('.ligne-texte[title*="Robinet"]');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Robinet de vidange DN 65 remplacé le 12/11/2026.');
+  await page.mouse.click(10, 900);
+  const e = await page.evaluate(() => window.AtelierPDF.ed.elements.find(x => x.type === 'texteModifie'));
+  assert.ok(e && e.taille > 8 && e.taille < 40, `taille reprise du scan (${e && e.taille})`);
+  await page.click('#ed-fermer');
+  const [texte] = await texteDuPdf(page, await enregistrer(page));
+  assert.match(texte, /Robinet de vidange DN 65 remplacé le 12\/11\/2026\./);
+  assert.ok(!/DN 50/.test(texte), 'ancien texte reconnu retiré du PDF');
+  assert.match(texte, /Dupont/, 'le reste du texte reconnu est gardé (PDF interrogeable)');
+  // Bouton OCR de l'éditeur : relire la page à la demande
+  await ouvrirPage(page, 1);
+  assert.ok(await page.isVisible('#ed-ocr'));
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});
+
+test('copier une zone : copie sur la page (original gardé), puis Ctrl+C / Ctrl+V sur une autre page, même tournée', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['notice.pdf', 'plan.pdf'], 5);
+  await ouvrirPage(page, 1);
+  const b = await page.locator('#ed-page').boundingBox();
+  const P = (x, y) => [b.x + x / 595 * b.width, b.y + (842 - y) / 842 * b.height];
+  // Copie du titre « Notice CTA page 1 » sur la même page, puis glissée 300 points plus bas
+  await page.click('[data-outil=copiezone]');
+  await page.mouse.move(...P(50, 795)); await page.mouse.down(); await page.mouse.move(...P(330, 750), { steps: 5 }); await page.mouse.up();
+  let z = await page.evaluate(() => window.AtelierPDF.ed.elements.find(e => e.type === 'zone'));
+  assert.ok(z.copie, 'copie, pas déplacement');
+  await page.mouse.move(...P(200, 760)); await page.mouse.down(); await page.mouse.move(...P(200, 460), { steps: 8 }); await page.mouse.up();
+  // Ctrl+C, page suivante (plan, tourné), Ctrl+V
+  await page.keyboard.press('Control+c');
+  for (let i = 0; i < 3; i++) { await page.click('#ed-suiv'); await page.waitForTimeout(300); }
+  assert.strictEqual(await page.evaluate(() => window.AtelierPDF.etat.pages.indexOf(window.AtelierPDF.ed.page)), 3, 'plan page 1 (tournée)');
+  await page.keyboard.press('Control+v');
+  z = await page.evaluate(() => window.AtelierPDF.ed.elements.find(e => e.type === 'zone'));
+  assert.ok(z && z.copie && z.ext && z.ext.type === 'pdf', 'zone venue d\'une autre page');
+  await page.waitForFunction(() => { const c = document.querySelector('.el-zone canvas'); if (!c) return false; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) return true; return false; }, null, { timeout: 10000 });
+  await page.click('#ed-fermer');
+  const octets = await enregistrer(page);
+  const textes = await texteDuPdf(page, octets);
+  assert.strictEqual((textes[0].match(/Notice CTA page 1/g) || []).length, 2, 'original et copie sur la page 1');
+  assert.match(textes[3], /Notice CTA page 1/, 'collée sur le plan');
+  // Rendu : encre à l'emplacement d'origine et à celui de la copie (page 1) ; sur le plan tourné, au même endroit
+  const encre = await page.evaluate(async b64 => {
+    const doc = await pdfjsLib.getDocument({ data: Uint8Array.from(atob(b64), c => c.charCodeAt(0)) }).promise;
+    const rendu = async n => { const p = await doc.getPage(n); const vp = p.getViewport({ scale: 1 }); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; const g = c.getContext('2d'); await p.render({ canvasContext: g, viewport: vp }).promise; return g; };
+    const compte = (g, x0, y0, x1, y1) => { const d = g.getImageData(x0, y0, x1 - x0, y1 - y0).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 100) n++; return n; };
+    const g1 = await rendu(1), g4 = await rendu(4);
+    return { origine: compte(g1, 55, 50, 320, 85), copie: compte(g1, 55, 330, 360, 440), plan: compte(g4, 55, 330, 360, 440) };
+  }, Buffer.from(octets).toString('base64'));
+  assert.ok(encre.origine > 200, `original gardé (${encre.origine})`);
+  assert.ok(encre.copie > 200, `copie à sa nouvelle place (${encre.copie})`);
+  assert.ok(encre.plan > 200, `collée sur le plan tourné, à l'endroit (${encre.plan})`);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});
+
+test('vignettes : intervertir deux pages, sélection enregistrée en nouveau PDF, page prise dans un autre document', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['notice.pdf', 'plan.pdf'], 5);
+  await ouvrirPage(page, 1);
+  const vg = n => page.locator('#ed-vignettes .vg').nth(n);
+  await page.waitForSelector('#ed-vignettes .vg >> nth=4');
+  // Lâchée au milieu d'une autre vignette : les deux pages sont interverties
+  const v3 = vg(2), h3 = (await v3.boundingBox()).height;
+  await vg(0).dragTo(v3, { targetPosition: { x: 50, y: h3 / 2 } });
+  await page.waitForTimeout(300);
+  const ordre = () => page.evaluate(() => AtelierPDF.etat.pages.map(p => `${AtelierPDF.etat.sources.get(p.source).nom}${p.index + 1}`).join(','));
+  assert.strictEqual(await ordre(), 'notice3,notice2,notice1,plan1,plan2');
+  // Ctrl+clic : sélection de deux pages, puis « Nouveau PDF »
+  await vg(0).click();
+  await vg(3).click({ modifiers: ['Control'] });
+  assert.ok(await page.isVisible('#vg-actions'));
+  assert.strictEqual(await page.textContent('#vg-nb'), '2 pages');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#vg-pdf')]);
+  const extrait = fs.readFileSync(await dl.path());
+  assert.strictEqual((await PDFLib.PDFDocument.load(extrait)).getPageCount(), 2);
+  const textes = await texteDuPdf(page, extrait);
+  assert.match(textes[0], /Notice CTA page 3/);
+  assert.match(textes[1], /Plan RDC page 1/);
+  await page.click('#vg-aucune');
+  assert.ok(await page.isHidden('#vg-actions'));
+  // Autre document ouvert à droite : une de ses pages glissée entre la 1re et la 2e vignette
+  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click('#ed-autre-bouton')]);
+  await choix.setFiles(F('devis.pdf'));
+  await page.waitForSelector('#autre-pages .vg canvas');
+  const v2 = vg(1);
+  await page.locator('#autre-pages .vg').first().dragTo(v2, { targetPosition: { x: 50, y: 4 } });
+  await page.waitForTimeout(300);
+  assert.strictEqual(await ordre(), 'notice3,devis1,notice2,notice1,plan1,plan2');
+  // « + » : la même page ajoutée après la page affichée
+  await page.click('#autre-pages .autre-ajouter');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.etat.pages.length), 7);
+  // Le PDF compilé contient la page ajoutée
+  await page.click('#ed-fermer');
+  const tout = await texteDuPdf(page, await enregistrer(page));
+  assert.strictEqual(tout.length, 7);
+  assert.match(tout[1], /Laiterie des Alpes/);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});
+
+test('police exacte : police du PDF reprise du PC si des lettres manquent, police reconnue sur un scan', { skip: ignorer, timeout: 120000 }, async () => {
+  const ctx = await navigateur.newContext({ viewport: { width: 1500, height: 950 }, acceptDownloads: true });
+  await ctx.grantPermissions(['local-fonts']);
+  const page = await appli(ctx);
+  // PDF de Chromium : police réduite aux lettres utilisées ; « Z », « Q » et « K » n'y sont pas
+  await ajouter(page, ['devis.pdf', 'scan.png'], 2);
+  await ouvrirPage(page, 1);
+  await page.click('[data-outil=editertexte]');
+  await page.click('.ligne-texte[title^="Client"]');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Client : ZQK Industries');
+  await page.waitForFunction(() => window.AtelierPDF.ed.elements.some(e => e.type === 'texteModifie' && e.policeLocale), null, { timeout: 15000 });
+  const e1 = await page.evaluate(() => window.AtelierPDF.ed.elements.find(e => e.type === 'texteModifie'));
+  assert.match(e1.policeLocale, /LiberationSans|Arial/, e1.policeLocale);
+  assert.strictEqual(e1.gras, false);
+  await page.mouse.click(10, 900);
+  // Scan : titre gras (56 px) et ligne normale (28 px)
+  await page.click('#ed-suiv');
+  await page.waitForTimeout(400);
+  await page.waitForSelector('.ligne-texte[title*="Robinet"]', { timeout: 60000 });
+  const titre = page.locator('.ligne-texte[title*="Rapport"]');
+  await titre.click();
+  await page.waitForFunction(() => window.AtelierPDF.ed.elements.some(e => e.type === 'texteModifie' && e.familleLocale), null, { timeout: 15000 });
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Rapport de visite n° 2');
+  await page.mouse.click(10, 900);
+  await page.click('.ligne-texte[title*="Robinet"]');
+  await page.waitForFunction(() => window.AtelierPDF.ed.elements.filter(e => e.type === 'texteModifie' && e.familleLocale).length === 2, null, { timeout: 15000 });
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Robinet de vidange DN 65 remplacé.');
+  await page.mouse.click(10, 900);
+  const [t, l] = await page.evaluate(() => window.AtelierPDF.ed.elements.filter(e => e.type === 'texteModifie').map(e => ({ famille: e.familleLocale, gras: e.gras, taille: e.taille, locale: e.policeLocale })));
+  assert.match(t.famille, /Arial|Liberation Sans|Arimo/, `titre : ${t.famille}`);
+  assert.match(l.famille, /Arial|Liberation Sans|Arimo/, `ligne : ${l.famille}`);
+  assert.strictEqual(t.gras, true, 'titre reconnu en gras');
+  assert.strictEqual(l.gras, false, 'ligne reconnue en maigre');
+  assert.ok(Math.abs(t.taille / l.taille - 2) < 0.2, `rapport des tailles ${t.taille} / ${l.taille}`);
+  // PDF : police du PC intégrée, texte écrit
+  await page.click('#ed-fermer');
+  const octets = await enregistrer(page);
+  const [p1, p2] = await texteDuPdf(page, octets);
+  assert.match(p1, /ZQK Industries/);
+  assert.match(p2, /Rapport de visite n° 2/);
+  assert.match(p2, /Robinet de vidange DN 65 remplacé\./);
+  const polices = (await PDFLib.PDFDocument.load(octets)).getPages().flatMap(p => { const f = p.node.Resources().lookup(PDFLib.PDFName.of('Font')); return f ? f.keys().map(k => String(f.lookup(k).get(PDFLib.PDFName.of('BaseFont')))) : []; });
+  assert.ok(polices.some(n => /LiberationSans|Arial/.test(n) && /^\/[A-Z]{6}\+/.test(n)), `police du PC intégrée : ${polices.join(' ')}`);
+  assert.deepStrictEqual(page.erreurs, []);
+  await ctx.close();
+});
+
+test('ergonomie : clic droit (grille, élément, page), barre de réglages contextuelle, annuler', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['notice.pdf'], 3);
+  // Grille : clic droit sur la 2e page -> Dupliquer
+  await page.click('.carte >> nth=1', { button: 'right' });
+  assert.ok(await page.isVisible('.menu-contexte'));
+  await page.click('.menu-contexte button:has-text("Dupliquer la page")');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.etat.pages.length), 4);
+  await page.click('.carte >> nth=3', { button: 'right' });
+  await page.click('.menu-contexte button:has-text("Supprimer la page")');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.etat.pages.length), 3);
+  await ouvrirPage(page, 1);
+  // Barre contextuelle : rien d'inutile avec la Sélection ; couleur, taille et gras avec l'outil Texte
+  const visibles = () => page.evaluate(() => ['ed-echelle', 'ed-couleur', 'ed-epaisseur', 'ed-taille', 'ed-gras', 'ed-dupl'].filter(id => document.getElementById(id).offsetParent !== null));
+  assert.deepStrictEqual(await visibles(), []);
+  assert.ok(await page.isVisible('#ed-vide'));
+  await page.click('[data-outil=texte]');
+  assert.deepStrictEqual(await visibles(), ['ed-couleur', 'ed-taille', 'ed-gras']);
+  await page.click('[data-outil=cote]');
+  assert.deepStrictEqual(await visibles(), ['ed-echelle', 'ed-couleur', 'ed-epaisseur']);
+  assert.match(await page.textContent('#ed-conseil'), /Glissez d'un point à l'autre/);
+  // Clic droit sur la page : écrire un texte ici
+  await page.click('[data-outil=selection]');
+  const b = await page.locator('#ed-page').boundingBox();
+  await page.mouse.click(b.x + 150, b.y + 300, { button: 'right' });
+  await page.click('.menu-contexte button:has-text("Écrire un texte ici")');
+  await page.keyboard.type('Vu sur place');
+  await page.mouse.click(5, 700);
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.elements.filter(e => e.type === 'texte').map(e => e.texte).join()), 'Vu sur place');
+  // Clic droit sur l'élément : dupliquer, puis Annuler
+  const t = await page.locator('.el-texte').first().boundingBox();
+  await page.mouse.click(t.x + 5, t.y + 5, { button: 'right' });
+  await page.click('.menu-contexte button:has-text("Dupliquer")');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.elements.length), 2);
+  assert.ok(await page.isVisible('#ed-dupl'), 'Dupliquer / Supprimer affichés quand un élément est choisi');
+  await page.click('#ed-annuler');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.elements.length), 1);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});
+
+test('confort : fichiers récents, réglages repliables, mode simple, raccourcis personnalisés', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['notice.pdf'], 3);
+  // Récents : rouvrir depuis l'écran d'accueil après « Nouveau »
+  await page.waitForFunction(async () => (await Stockage.listerRecents()).some(r => r.nom === 'notice.pdf'), null, { timeout: 10000 });
+  page.reponse = '';
+  await page.evaluate(() => { AtelierPDF.etat.pages = []; });
+  await page.click('#b-projet'); await page.click('#m-nouveau');
+  await page.waitForSelector('#recents:not([hidden]) .recent');
+  assert.match(await page.textContent('#recents-liste'), /notice.*3 p\./);
+  assert.ok(await page.isHidden('.liste-fonctions'));
+  await page.click('#recents-liste .recent');
+  await page.waitForFunction(() => AtelierPDF.etat.pages.length === 3);
+  // Panneau de gauche replié puis rouvert (réglage gardé)
+  await page.click('#b-replier');
+  assert.ok((await page.locator('#cote').boundingBox()).width < 60);
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('atelierpdf.cote')), 'repliee');
+  await page.click('#b-replier');
+  assert.ok((await page.locator('#cote').boundingBox()).width > 200);
+  // Mode simple : fonctions avancées masquées, lettres des outils avancés sans effet
+  await page.click('.bascule-simple');
+  assert.ok(await page.isHidden('#b-doe'));
+  assert.ok(await page.isVisible('#b-enregistrer'));
+  await ouvrirPage(page, 1);
+  assert.ok(await page.isHidden('[data-outil=cote]'));
+  assert.ok(await page.isVisible('[data-outil=editertexte]'));
+  await page.keyboard.press('l');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.outil), 'selection');
+  await page.click('#ed-fermer');
+  await page.click('.bascule-simple');
+  assert.ok(await page.isVisible('#b-doe'));
+  // Raccourcis : la lettre de l'outil Texte devient W, la Cote reçoit Q
+  await page.keyboard.press('F1');
+  await page.click('#aide-raccourcis');
+  await page.fill('#raccourcis-liste input[data-outil=texte]', 'w');
+  await page.fill('#raccourcis-liste input[data-outil=cote]', 'q');
+  assert.match(await page.textContent('#raccourcis-liste'), /Ctrl\+S/);
+  await page.click('#raccourcis-fermer');
+  await ouvrirPage(page, 1);
+  await page.keyboard.press('w');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.outil), 'texte');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('q');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.outil), 'cote');
+  assert.match(await page.getAttribute('[data-outil=texte]', 'title'), /\(W\)$/);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('t');
+  assert.notStrictEqual(await page.evaluate(() => AtelierPDF.ed.outil), 'texte', 'ancienne lettre libérée');
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
 });

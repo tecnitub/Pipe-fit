@@ -29,10 +29,12 @@ html = html.replace(/<script src="([^"]+)"( data-worker)?><\/script>/g, (_, fich
   }))};</script>\n` : '';
   return `${ocr}<script>\n${sur(contenu)}\n</script>`;
 });
+// Logo Tecnitub de l'en-tête, inclus dans la page
+html = html.replace('src="logo-tecnitub.png"', () => `src="data:image/png;base64,${fs.readFileSync(path.join(src, 'logo-tecnitub.png')).toString('base64')}"`);
 const icone = fs.readFileSync(path.join(racine, 'installer/files/atelier-pdf.ico')).toString('base64');
 html = html.replace('<title>Atelier PDF</title>', `<title>Atelier PDF</title>\n<meta name="generator" content="Atelier PDF ${version}">\n<link rel="icon" href="data:image/x-icon;base64,${icone}">`);
 html = html.replace('<span>Atelier PDF</span>', `<span>Atelier PDF</span><small class="version">${version}</small>`);
-html = html.replace('</style>', '.version { font-weight: 400; font-size: 11px; opacity: .6; }\n</style>');
+html = html.replace('</style>', '.version { font-weight: 500; font-size: 11px; color: #5d6b7a; margin-left: 6px; }\n</style>');
 
 if (/<script src=|<link rel="stylesheet"/.test(html)) throw new Error('Ressource externe restante dans la page');
 
