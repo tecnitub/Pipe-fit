@@ -197,7 +197,7 @@
   // ----- Vignettes des pages, à gauche de la vue d'une page -----
   const colonne = $('#ed-vignettes');
   const vgCartes = new Map();
-  const TAILLE_VG = 128;
+  const TAILLE_VG = 104;
   try { colonne.hidden = localStorage.getItem('atelierpdf.vignettes') === '0'; } catch { /* rien */ }
   const cleVg = p => `${p.type}|${p.source}|${p.index}|${rotTotale(p)}|${JSON.stringify(p.elements)}|${etat.sources.get(p.source)?.champsV || 0}`;
   const obsVg = new IntersectionObserver(entrees => entrees.forEach(en => {
@@ -249,6 +249,7 @@
       div.querySelector('.nom-vg').textContent = `${i + 1}${s ? ` · ${s.nom}` : p.titre ? ` · ${p.titre}` : ''}`;
       div.title = div.querySelector('.nom-vg').textContent;
       div.classList.toggle('courante', p === ed.page);
+      div.classList.toggle('choisie', etat.selection.size > 1 && etat.selection.has(p.id));
       const k = cleVg(p);
       if (div.dataset.cle !== k) {
         div.dataset.cle = k;
@@ -266,17 +267,49 @@
       }
       if (colonne.children[i] !== div) colonne.insertBefore(div, colonne.children[i] || null);
     });
+    majSelectionVg();
     const courante = vgCartes.get(ed.page.id);
     if (courante) {
       const r = courante.getBoundingClientRect(), rc = colonne.getBoundingClientRect();
       if (r.top < rc.top || r.bottom > rc.bottom) courante.scrollIntoView({ block: 'nearest' });
     }
   }
+  // Clic : aller à la page ; Ctrl+clic : ajouter ou retirer de la sélection ; Maj+clic : jusqu'à cette page
   colonne.addEventListener('click', ev => {
     const div = ev.target.closest('.vg');
     const p = div && etat.pages.find(x => x.id === div.dataset.id);
-    if (p) allerA(p);
+    if (!p) return;
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+      validerEditeur();
+      if (!etat.selection.size) etat.selection = new Set([ed.page.id]);
+      if (ev.shiftKey) {
+        const a = etat.pages.findIndex(x => x.id === (etat.ancre || ed.page.id)), b = etat.pages.indexOf(p);
+        etat.selection = new Set(etat.pages.slice(Math.min(a, b), Math.max(a, b) + 1).map(x => x.id));
+      } else {
+        if (etat.selection.has(p.id) && etat.selection.size > 1) etat.selection.delete(p.id); else etat.selection.add(p.id);
+        etat.ancre = p.id;
+      }
+      rafraichir();
+      majSelectionVg();
+      return;
+    }
+    etat.ancre = p.id;
+    allerA(p).then(majSelectionVg);
   });
+  // Barre de la sélection : nombre de pages et « Nouveau PDF »
+  function majSelectionVg() {
+    const n = etat.selection.size;
+    $('#vg-actions').hidden = colonne.hidden || n < 2;
+    $('#vg-nb').textContent = `${n} pages`;
+    colonne.querySelectorAll('.vg').forEach(d => d.classList.toggle('choisie', n > 1 && etat.selection.has(d.dataset.id)));
+  }
+  $('#vg-pdf').addEventListener('click', () => {
+    validerEditeur();
+    const pages = etat.pages.filter(p => etat.selection.has(p.id));
+    const premier = etat.sources.get(pages[0]?.source);
+    enregistrerPages(pages, `${premier ? premier.nom : 'Pages'} - extrait`);
+  });
+  $('#vg-aucune').addEventListener('click', () => { etat.selection = new Set([ed.page.id]); rafraichir(); majSelectionVg(); });
   $('#ed-vignettes-bascule').addEventListener('click', () => {
     colonne.hidden = !colonne.hidden;
     try { localStorage.setItem('atelierpdf.vignettes', colonne.hidden ? '0' : '1'); } catch { /* rien */ }
@@ -284,37 +317,51 @@
     afficherPage();
   });
   // Glisser-déposer : déplacer une page, ou insérer des fichiers venus de l'Explorateur
-  let vgGlissee = null, vgMarque = null;
-  const effacerVgMarque = () => { if (vgMarque) vgMarque.classList.remove('avant', 'apres'); vgMarque = null; };
-  function indexDepotVg(ev) {
+  let vgGlissee = null, vgGlissees = new Set(), vgMarque = null;
+  const effacerVgMarque = () => { if (vgMarque) vgMarque.classList.remove('avant', 'apres', 'echange'); vgMarque = null; };
+  // Lâcher près du bord d'une vignette : insérer avant / après ; au milieu (une seule page glissée) : intervertir
+  function indexDepotVg(ev, echangePossible = false) {
     const divs = [...colonne.querySelectorAll('.vg')];
     if (!divs.length) return { index: 0 };
     let cible = divs[divs.length - 1];
     for (const d of divs) { const r = d.getBoundingClientRect(); if (ev.clientY < r.bottom) { cible = d; break; } }
     const r = cible.getBoundingClientRect();
-    const apres = ev.clientY > r.top + r.height / 2;
-    return { index: divs.indexOf(cible) + (apres ? 1 : 0), cible, apres };
+    const t = (ev.clientY - r.top) / r.height;
+    const echange = echangePossible && t > 0.25 && t < 0.75 && cible.dataset.id !== vgGlissee;
+    const apres = t > 0.5;
+    return { index: divs.indexOf(cible) + (apres ? 1 : 0), cible, apres, echange };
+  }
+  function intervertir(idA, idB) {
+    const a = etat.pages.findIndex(p => p.id === idA), b = etat.pages.findIndex(p => p.id === idB);
+    if (a < 0 || b < 0 || a === b) return;
+    memoriser();
+    [etat.pages[a], etat.pages[b]] = [etat.pages[b], etat.pages[a]];
+    rafraichir();
+    note(`Pages ${a + 1} et ${b + 1} interverties.`, 'ok');
   }
   colonne.addEventListener('dragstart', ev => {
     const div = ev.target.closest('.vg');
     if (!div) return;
     vgGlissee = div.dataset.id;
+    // Page faisant partie d'une sélection : toute la sélection est déplacée
+    vgGlissees = etat.selection.size > 1 && etat.selection.has(vgGlissee) ? new Set(etat.selection) : new Set([vgGlissee]);
     ev.dataTransfer.effectAllowed = 'move';
     ev.dataTransfer.setData('text/plain', 'page');
     requestAnimationFrame(() => div.classList.add('glisse'));
   });
-  colonne.addEventListener('dragend', () => { colonne.querySelectorAll('.glisse').forEach(d => d.classList.remove('glisse')); vgGlissee = null; effacerVgMarque(); colonne.classList.remove('survol'); });
+  colonne.addEventListener('dragend', () => { colonne.querySelectorAll('.glisse').forEach(d => d.classList.remove('glisse')); vgGlissee = null; vgGlissees = new Set(); effacerVgMarque(); colonne.classList.remove('survol'); });
   colonne.addEventListener('dragover', ev => {
     const fichiers = ev.dataTransfer.types.includes('Files');
-    if (!vgGlissee && !fichiers) return;
+    if (!vgGlissee && !fichiers && !autreGlissee) return;
     ev.preventDefault();
-    ev.dataTransfer.dropEffect = fichiers ? 'copy' : 'move';
-    colonne.classList.toggle('survol', fichiers);
-    const d = indexDepotVg(ev);
-    if (d.cible && (vgMarque !== d.cible || vgMarque.classList.contains('apres') !== d.apres)) {
+    ev.dataTransfer.dropEffect = vgGlissee ? 'move' : 'copy';
+    colonne.classList.toggle('survol', fichiers || !!autreGlissee);
+    const d = indexDepotVg(ev, vgGlissee && vgGlissees.size === 1);
+    const classe = d.echange ? 'echange' : d.apres ? 'apres' : 'avant';
+    if (d.cible && (vgMarque !== d.cible || !vgMarque.classList.contains(classe))) {
       effacerVgMarque();
       vgMarque = d.cible;
-      vgMarque.classList.add(d.apres ? 'apres' : 'avant');
+      vgMarque.classList.add(classe);
     }
   });
   colonne.addEventListener('dragleave', ev => { if (!colonne.contains(ev.relatedTarget)) { effacerVgMarque(); colonne.classList.remove('survol'); } });
@@ -324,16 +371,94 @@
     effacerVgMarque();
     colonne.classList.remove('survol');
     validerEditeur();
+    const d2 = indexDepotVg(ev, vgGlissee && vgGlissees.size === 1);
     if (ev.dataTransfer.files && ev.dataTransfer.files.length) importer(ev.dataTransfer.files, d.index);
-    else if (vgGlissee) deplacer(new Set([vgGlissee]), d.index);
+    else if (autreGlissee) insererPageAutre(autreGlissee, d.index);
+    else if (vgGlissee && d2.echange) intervertir(vgGlissee, d2.cible.dataset.id);
+    else if (vgGlissee) deplacer(vgGlissees, d.index);
   });
   // Fichiers déposés sur la page affichée : insérés juste après elle
-  $('#ed-scene').addEventListener('dragover', ev => { if (ev.dataTransfer.types.includes('Files')) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
+  $('#ed-scene').addEventListener('dragover', ev => { if (ev.dataTransfer.types.includes('Files') || autreGlissee) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
   $('#ed-scene').addEventListener('drop', ev => {
+    if (autreGlissee) { ev.preventDefault(); insererPageAutre(autreGlissee, etat.pages.indexOf(ed.page) + 1); return; }
     if (!ev.dataTransfer.files || !ev.dataTransfer.files.length) return;
     ev.preventDefault();
     validerEditeur();
     importer(ev.dataTransfer.files, etat.pages.indexOf(ed.page) + 1);
+  });
+
+  // ----- Autre document : ses pages à droite, à glisser dans le dossier -----
+  const autre = { pages: [], jeton: 0 };
+  let autreGlissee = null;
+  async function ouvrirAutre(fichier) {
+    const jeton = ++autre.jeton;
+    $('#autre-pages').replaceChildren();
+    $('#autre-nom').textContent = `Ouverture de « ${fichier.name} »…`;
+    let pages;
+    try { pages = /^image\//.test(fichier.type) && !/\.pdf$/i.test(fichier.name) ? await importerImage(fichier) : await importerPdf(fichier); }
+    catch (e) { $('#autre-nom').textContent = `« ${fichier.name} » n'a pas pu être ouvert : ${e.message || e}`; return; }
+    if (jeton !== autre.jeton) return;
+    autre.pages = pages;
+    $('#autre-nom').textContent = `${fichier.name} — ${pages.length} page(s). Glissez une page à gauche (ou sur la page), ou « + » pour l'ajouter après la page affichée.`;
+    const divs = pages.map((p, i) => {
+      const d = document.createElement('div');
+      d.className = 'vg autre';
+      d.draggable = true;
+      d.dataset.i = i;
+      d.innerHTML = '<div class="boite-vg"></div><div class="nom-vg"></div><button class="autre-ajouter" title="Ajouter cette page après la page affichée">+</button>';
+      d.querySelector('.nom-vg').textContent = `Page ${i + 1}`;
+      return d;
+    });
+    $('#autre-pages').replaceChildren(...divs);
+    for (const [i, d] of divs.entries()) {
+      if (jeton !== autre.jeton) return;
+      try {
+        const c = document.createElement('canvas'), dd = dims(pages[i]);
+        await rendrePage(pages[i], c, dd.h > dd.l ? TAILLE_VG * dd.l / dd.h : TAILLE_VG);
+        d.querySelector('.boite-vg').replaceChildren(c);
+      } catch (e) { console.warn(e); }
+    }
+  }
+  // Copie de la page choisie (le même document peut fournir plusieurs fois la même page)
+  function insererPageAutre(p, index) {
+    validerEditeur();
+    memoriser();
+    const copie = { ...structuredClone({ ...p, elements: p.elements }), id: nouvelId('p') };
+    etat.pages.splice(Math.max(0, Math.min(index, etat.pages.length)), 0, copie);
+    autreGlissee = null;
+    rafraichir();
+    const s = etat.sources.get(copie.source);
+    note(`Page ${copie.index + 1} de « ${s ? s.nom : 'document'} » ajoutée en position ${etat.pages.indexOf(copie) + 1}.`, 'ok');
+  }
+  const panneauAutre = $('#ed-autre');
+  $('#ed-autre-bouton').addEventListener('click', () => {
+    panneauAutre.hidden = !panneauAutre.hidden;
+    if (!panneauAutre.hidden && !autre.pages.length) $('#autre-fichier').click();
+    afficherPage();
+  });
+  $('#autre-ouvrir').addEventListener('click', () => $('#autre-fichier').click());
+  $('#autre-fermer').addEventListener('click', () => { panneauAutre.hidden = true; afficherPage(); });
+  $('#autre-fichier').addEventListener('change', () => { const f = $('#autre-fichier').files[0]; $('#autre-fichier').value = ''; if (f) ouvrirAutre(f); });
+  panneauAutre.addEventListener('dragover', ev => { if (ev.dataTransfer.types.includes('Files')) { ev.preventDefault(); ev.stopPropagation(); panneauAutre.classList.add('survol'); } });
+  panneauAutre.addEventListener('dragleave', ev => { if (!panneauAutre.contains(ev.relatedTarget)) panneauAutre.classList.remove('survol'); });
+  panneauAutre.addEventListener('drop', ev => {
+    panneauAutre.classList.remove('survol');
+    if (!ev.dataTransfer.files || !ev.dataTransfer.files.length) return;
+    ev.preventDefault(); ev.stopPropagation();
+    ouvrirAutre(ev.dataTransfer.files[0]);
+  });
+  $('#autre-pages').addEventListener('dragstart', ev => {
+    const d = ev.target.closest('.vg');
+    if (!d) return;
+    autreGlissee = autre.pages[Number(d.dataset.i)];
+    ev.dataTransfer.effectAllowed = 'copy';
+    ev.dataTransfer.setData('text/plain', 'page');
+  });
+  $('#autre-pages').addEventListener('dragend', () => { setTimeout(() => { autreGlissee = null; }, 0); effacerVgMarque(); colonne.classList.remove('survol'); });
+  $('#autre-pages').addEventListener('click', ev => {
+    const b = ev.target.closest('.autre-ajouter');
+    if (!b) return;
+    insererPageAutre(autre.pages[Number(b.closest('.vg').dataset.i)], etat.pages.indexOf(ed.page) + 1);
   });
 
   // Annuler dans l'éditeur (Ctrl+Z)

@@ -49,7 +49,7 @@
       <div class="pied"><span class="marqueur"></span><span class="num"></span><span class="nom"></span></div>
       <div class="actions-carte">
         <button data-a="gauche" data-ico="pivoter-g" title="Pivoter à gauche"></button><button data-a="droite" data-ico="pivoter-d" title="Pivoter à droite"></button>
-        <button data-a="modifier" data-ico="modifier" title="Modifier la page (double-clic)"></button><button data-a="supprimer" data-ico="supprimer" title="Supprimer la page"></button>
+        <button data-a="agrandir" data-ico="loupe" title="Agrandir la page (zoom, vignettes à gauche)"></button><button data-a="modifier" data-ico="modifier" title="Modifier la page (double-clic)"></button><button data-a="supprimer" data-ico="supprimer" title="Supprimer la page"></button>
       </div>`;
     poserIcones(c);
     observateur.observe(c);
@@ -280,7 +280,7 @@
       if (b.dataset.a === 'gauche') pivoter(-90, ids);
       else if (b.dataset.a === 'droite') pivoter(90, ids);
       else if (b.dataset.a === 'supprimer') supprimer(ids);
-      else if (b.dataset.a === 'modifier') ouvrirEditeur(id);
+      else if (b.dataset.a === 'modifier' || b.dataset.a === 'agrandir') ouvrirEditeur(id);
       return;
     }
     cliquerCarte(id, ev);

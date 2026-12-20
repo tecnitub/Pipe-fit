@@ -677,3 +677,48 @@ test('copier une zone : copie sur la page (original gardé), puis Ctrl+C / Ctrl+
   assert.deepStrictEqual(page.erreurs, []);
   await page.context().close();
 });
+
+test('vignettes : intervertir deux pages, sélection enregistrée en nouveau PDF, page prise dans un autre document', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['notice.pdf', 'plan.pdf'], 5);
+  await ouvrirPage(page, 1);
+  const vg = n => page.locator('#ed-vignettes .vg').nth(n);
+  await page.waitForSelector('#ed-vignettes .vg >> nth=4');
+  // Lâchée au milieu d'une autre vignette : les deux pages sont interverties
+  const v3 = vg(2), h3 = (await v3.boundingBox()).height;
+  await vg(0).dragTo(v3, { targetPosition: { x: 50, y: h3 / 2 } });
+  await page.waitForTimeout(300);
+  const ordre = () => page.evaluate(() => AtelierPDF.etat.pages.map(p => `${AtelierPDF.etat.sources.get(p.source).nom}${p.index + 1}`).join(','));
+  assert.strictEqual(await ordre(), 'notice3,notice2,notice1,plan1,plan2');
+  // Ctrl+clic : sélection de deux pages, puis « Nouveau PDF »
+  await vg(0).click();
+  await vg(3).click({ modifiers: ['Control'] });
+  assert.ok(await page.isVisible('#vg-actions'));
+  assert.strictEqual(await page.textContent('#vg-nb'), '2 pages');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#vg-pdf')]);
+  const extrait = fs.readFileSync(await dl.path());
+  assert.strictEqual((await PDFLib.PDFDocument.load(extrait)).getPageCount(), 2);
+  const textes = await texteDuPdf(page, extrait);
+  assert.match(textes[0], /Notice CTA page 3/);
+  assert.match(textes[1], /Plan RDC page 1/);
+  await page.click('#vg-aucune');
+  assert.ok(await page.isHidden('#vg-actions'));
+  // Autre document ouvert à droite : une de ses pages glissée entre la 1re et la 2e vignette
+  const [choix] = await Promise.all([page.waitForEvent('filechooser'), page.click('#ed-autre-bouton')]);
+  await choix.setFiles(F('devis.pdf'));
+  await page.waitForSelector('#autre-pages .vg canvas');
+  const v2 = vg(1);
+  await page.locator('#autre-pages .vg').first().dragTo(v2, { targetPosition: { x: 50, y: 4 } });
+  await page.waitForTimeout(300);
+  assert.strictEqual(await ordre(), 'notice3,devis1,notice2,notice1,plan1,plan2');
+  // « + » : la même page ajoutée après la page affichée
+  await page.click('#autre-pages .autre-ajouter');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.etat.pages.length), 7);
+  // Le PDF compilé contient la page ajoutée
+  await page.click('#ed-fermer');
+  const tout = await texteDuPdf(page, await enregistrer(page));
+  assert.strictEqual(tout.length, 7);
+  assert.match(tout[1], /Laiterie des Alpes/);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});

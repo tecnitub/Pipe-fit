@@ -155,6 +155,20 @@ COMPILER ET ENREGISTRER
   « Diviser » crée plusieurs PDF : un par document, un par page, toutes les N pages,
   ou selon des plages (ex. 1-3, 4-10, 11-).
 
+VUE D'UNE PAGE : ZOOM, VIGNETTES, AUTRE DOCUMENT
+  Double-clic sur une page (ou la loupe sur une vignette) : la page s'affiche en
+  grand, les autres en petites vignettes à gauche.
+  - Zoom : Ctrl + molette, boutons − / +, Ctrl 0 = page entière ; barre
+    d'espace + glisser pour se déplacer dans la page.
+  - Vignettes de gauche : clic = aller à la page ; glisser ENTRE deux vignettes
+    = déplacer la page ; lâcher AU MILIEU d'une vignette (cadre orange
+    « intervertir ») = échanger les deux pages.
+  - Ctrl+clic / Maj+clic : sélectionner plusieurs pages, puis « Nouveau PDF » (en
+    bas à gauche) : elles sont enregistrées dans un nouveau document.
+  - « Autre doc. » : ouvre un autre PDF à droite. Glisser une de ses pages dans
+    les vignettes de gauche (ou sur la page) l'ajoute à cet endroit ; « + »
+    l'ajoute après la page affichée. Le reste de ce document n'est pas ajouté.
+
 DÉPLACER UNE PARTIE DE LA PAGE (dans l'éditeur de page)
   Outil « Déplacer » (touche D) : encadrer à la souris la partie à
   déplacer (un cartouche, un bloc de texte, un logo, un détail de plan…), puis la

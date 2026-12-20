@@ -180,6 +180,7 @@
       <button data-outil="surface" title="Surface : un clic par sommet, double-clic pour finir" data-ico="surface"><span class="lib">Surface</span></button>
       <button data-outil="angle" title="Angle : un clic sur un côté, un sur le sommet, un sur l'autre côté" data-ico="angle"><span class="lib">Angle</span></button>
       <button data-outil="compte" title="Compter des symboles (radiateurs, bouches, vannes…) : un clic par symbole, clic sur un repère pour le retirer (N)" data-ico="compte"><span class="lib">Compter</span></button>
+      <button id="ed-fermer" class="principal" data-ico="termine"><span class="lib">Terminé</span></button>
       <datalist id="liste-dn">
         <option value="DN10"><option value="DN15"><option value="DN20"><option value="DN25"><option value="DN32"><option value="DN40"><option value="DN50"><option value="DN65"><option value="DN80"><option value="DN100"><option value="DN125"><option value="DN150"><option value="DN200">
         <option value="Cu 12"><option value="Cu 14"><option value="Cu 16"><option value="Cu 18"><option value="Cu 22"><option value="Cu 28"><option value="Cu 35"><option value="Cu 42"><option value="Cu 54">
@@ -224,7 +225,7 @@
       <button id="ed-suppr" title="Supprimer l'élément (Suppr)" data-ico="supprimer"><span class="lib">Supprimer</span></button>
     </div>
     <div class="groupe-outils">
-      <button id="ed-caviarder" title="Rechercher un mot ou un nom dans tous les PDF et le caviarder partout" data-ico="caviarder-mot"><span class="lib">Caviarder un mot</span></button>
+      <button id="ed-caviarder" title="Rechercher un mot ou un nom dans tous les PDF et le caviarder partout" data-ico="caviarder-mot"><span class="lib">Caviarder mot</span></button>
       <button id="ed-excel" title="Métré du dossier dans un classeur Excel : longueurs par réseau et diamètre, comptages, surfaces, détail" data-ico="excel"><span class="lib">Métré Excel</span></button>
       <span class="zoom-ed" title="Zoom : Ctrl + molette (ou pincer le pavé tactile) ; Ctrl + / Ctrl − ; Ctrl 0 : page entière. Espace + glisser (ou bouton du milieu) pour déplacer la page.">
         <button id="ed-zoom-moins" title="Zoom arrière (Ctrl −)" data-ico="zoom-moins"></button>
@@ -239,12 +240,12 @@
       <button id="ed-ocr" title="Reconnaître le texte de cette page (OCR) : scan ou photo, pour le corriger avec « Modifier texte » ou y chercher" data-ico="ocr"><span class="lib">OCR</span></button>
       <button id="ed-rechercher" title="Rechercher (Ctrl+F)" data-ico="rechercher"><span class="lib">Rechercher</span></button>
       <button id="ed-imprimer" title="Imprimer le document (Ctrl+P)" data-ico="imprimer"><span class="lib">Imprimer</span></button>
+      <button id="ed-autre-bouton" title="Prendre des pages dans un autre document : l'ouvrir à droite, puis glisser ses pages dans le dossier" data-ico="autre-doc"><span class="lib">Autre doc.</span></button>
       <button id="ed-vignettes-bascule" title="Afficher ou masquer les vignettes des pages" data-ico="vignettes"><span class="lib">Vignettes</span></button>
       <button id="ed-prec" title="Page précédente (Page préc.)" data-ico="prec"></button>
       <span id="ed-num"></span>
       <button id="ed-suiv" title="Page suivante (Page suiv.)" data-ico="suiv"></button>
       <button id="ed-aide-bouton" title="Comment faire ? (F1)" data-ico="aide"><span class="lib">Aide</span></button>
-      <button id="ed-fermer" class="principal" data-ico="termine"><span class="lib">Terminé</span></button>
     </div>
   </div>
   <div id="ed-tampons" class="tampons" hidden>
@@ -259,7 +260,12 @@
     <div id="tp-biblio" class="tp-biblio"></div>
   </div>
   <div class="ed-corps">
-    <aside id="ed-vignettes" class="ed-vignettes" title="Cliquer : aller à la page · glisser : déplacer la page · déposer des PDF ou images : les insérer"></aside>
+    <aside id="ed-vignettes" class="ed-vignettes" title="Clic : aller à la page · Ctrl+clic, Maj+clic : sélectionner plusieurs pages · glisser entre deux pages : déplacer · lâcher sur une page : les intervertir · déposer des PDF ou images : les insérer"></aside>
+    <div id="vg-actions" class="vg-actions" hidden>
+      <span id="vg-nb"></span>
+      <button id="vg-pdf" data-ico="enregistrer" title="Enregistrer les pages sélectionnées dans un nouveau PDF"><span class="lib">Nouveau PDF</span></button>
+      <button id="vg-aucune" data-ico="retirer" title="Désélectionner"></button>
+    </div>
     <div id="recherche" class="recherche" hidden>
       <input id="rech-texte" placeholder="Rechercher dans le document…" autocomplete="off">
       <span id="rech-compte"></span>
@@ -273,6 +279,16 @@
         <div id="ed-accroche" class="accroche" hidden></div>
       </div>
     </div>
+    <aside id="ed-autre" class="ed-autre" hidden>
+      <div class="autre-entete">
+        <b>Autre document</b>
+        <button id="autre-ouvrir" data-ico="ajouter" title="Ouvrir un PDF ou une image pour en prendre des pages"><span class="lib">Ouvrir…</span></button>
+        <button id="autre-fermer" data-ico="retirer" title="Fermer ce panneau"></button>
+      </div>
+      <p id="autre-nom" class="autre-nom">Ouvrez un PDF (ou déposez-le ici) : glissez ensuite une de ses pages dans les vignettes de gauche ou sur la page, ou cliquez sur « + » pour l'ajouter après la page affichée.</p>
+      <div id="autre-pages" class="autre-pages"></div>
+      <input type="file" id="autre-fichier" accept=".pdf,application/pdf,image/*" hidden>
+    </aside>
   </div>
   <div class="ed-aide"><span id="ed-recap" class="recap"></span> Glisser pour tracer · double-clic sur un texte ou une bulle pour le corriger · Ctrl+V colle une image ou un texte · Échap revient à la sélection · Ctrl+Z annule.
     Pour <b>corriger</b> le texte du PDF : « Modifier texte ». Pour <b>supprimer</b> une information confidentielle : « Caviarder ».</div>

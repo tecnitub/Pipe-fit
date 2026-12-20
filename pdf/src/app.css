@@ -260,7 +260,7 @@ svg.forme path.prise { stroke: transparent; fill: none; stroke-width: 14px; poin
 /* Vignettes des pages à gauche de la vue d'une page */
 .ed-corps { flex: 1; display: flex; min-height: 0; }
 .ed-corps .ed-scene { flex: 1; min-width: 0; }
-.ed-vignettes { width: 158px; flex: none; overflow-y: auto; background: #2a313b; padding: 10px 8px 30px; display: flex; flex-direction: column; gap: 12px; }
+.ed-vignettes { width: 134px; flex: none; overflow-y: auto; background: #2a313b; padding: 10px 8px 30px; display: flex; flex-direction: column; gap: 12px; }
 .ed-vignettes[hidden] { display: none; }
 .ed-vignettes.survol { outline: 3px dashed #2f80ed; outline-offset: -4px; background: #2f3a48; }
 .vg { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; border-radius: 6px; padding: 5px 4px 3px; border: 2px solid transparent; color: #cfd6df; font-size: 11px; }
@@ -269,10 +269,33 @@ svg.forme path.prise { stroke: transparent; fill: none; stroke-width: 14px; poin
 .vg.glisse { opacity: .35; }
 .vg .boite-vg { width: 128px; height: 128px; display: flex; align-items: center; justify-content: center; }
 .vg canvas, .vg .attente { display: block; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
-.vg .nom-vg { max-width: 136px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vg .nom-vg { max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vg.avant::before, .vg.apres::after { content: ""; position: absolute; left: 4px; right: 4px; height: 4px; background: #2f80ed; border-radius: 2px; }
 .vg.avant::before { top: -8px; }
 .vg.apres::after { bottom: -8px; }
+.vg .boite-vg { width: 104px; height: 104px; }
+.vg.choisie { background: rgba(255, 213, 79, .16); border-color: #ffd54f; }
+.vg.echange { outline: 3px solid #ffb74d; outline-offset: 1px; background: rgba(255, 183, 77, .18); }
+.vg.echange::after { content: "⇅ intervertir"; position: absolute; top: 40%; left: 50%; transform: translateX(-50%); background: #ffb74d; color: #17324f; font-weight: 700; font-size: 11px; padding: 2px 7px; border-radius: 10px; white-space: nowrap; }
+.vg-actions { position: absolute; left: 5px; bottom: 8px; width: 124px; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 7px; background: #17324f; color: #fff; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.45); font-size: 12px; }
+.vg-actions[hidden] { display: none; }
+.vg-actions span { flex-basis: 100%; font-weight: 600; }
+.vg-actions button { background: #2f80ed; border-color: #2f80ed; color: #fff; font-size: 12px; padding: 4px 8px; }
+.vg-actions button#vg-aucune { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.25); padding: 4px; }
+.vg-actions svg.ico { width: 16px; height: 16px; }
+/* Autre document : ses pages à droite */
+.ed-autre { width: 170px; flex: none; overflow-y: auto; background: #2a313b; color: #cfd6df; padding: 8px 8px 30px; display: flex; flex-direction: column; gap: 8px; border-left: 1px solid rgba(255,255,255,.08); }
+.ed-autre[hidden] { display: none; }
+.ed-autre.survol { outline: 3px dashed #2f80ed; outline-offset: -4px; }
+.autre-entete { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.autre-entete b { flex-basis: 100%; color: #fff; font-size: 13px; }
+.autre-entete #autre-ouvrir { flex: 1; }
+.autre-entete button { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.2); color: #fff; padding: 4px 6px; font-size: 12px; }
+.autre-entete svg.ico { width: 16px; height: 16px; }
+.autre-nom { font-size: 11.5px; line-height: 1.35; margin: 0; color: #aeb9c6; }
+.autre-pages { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.vg.autre { cursor: grab; }
+.autre-ajouter { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; padding: 0; border-radius: 50%; background: #2f80ed; border-color: #2f80ed; color: #fff; font-size: 18px; line-height: 1; font-weight: 700; }
 
 /* Recherche */
 .ed-corps { position: relative; }
@@ -391,3 +414,4 @@ button[data-ico] { display: inline-flex; align-items: center; justify-content: c
 button.lien { background: none; border: 0; color: #1565c0; text-decoration: underline; cursor: pointer; padding: 0 4px; font-size: 12px; }
 @media (max-width: 700px) { .grille-champs { grid-template-columns: 1fr; } }
 #dlg-doe .boite { overflow: auto; }
+#ed-outils #ed-fermer { margin-left: auto; min-width: 84px; }
