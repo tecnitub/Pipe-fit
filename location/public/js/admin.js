@@ -25,7 +25,10 @@
     if (!r.ok) throw new Error(j.error || 'Erreur du serveur');
     return j;
   }
-  async function charger() { donnees = await api('admin/donnees'); ['urgences', 'demandes', 'annonces', 'vitrine', 'acces'].forEach(k => { donnees[k] = donnees[k] || []; }); }
+  async function charger() {
+    donnees = await api('admin/donnees'); ['urgences', 'demandes', 'annonces', 'vitrine', 'acces', 'parc', 'documents', 'echeances'].forEach(k => { donnees[k] = donnees[k] || []; });
+    C.appliquerParc(donnees.perso); // matériels ajoutés ou modifiés dans l'administration
+  }
 
   /* ---------- Connexion ---------- */
   function connexion() {
@@ -111,6 +114,7 @@
       <table class="tableau"><thead><tr><th>Matériel</th><th>Période</th><th class="d">HT</th></tr></thead><tbody>
         ${r.lignes.map((x, i) => `<tr><td>${x.qte > 1 ? `${x.qte} × ` : ''}${esc(x.nom)}${C.materiel(x.materiel) && C.materiel(x.materiel).caces ? `<br><span class="discret">${esc(C.materiel(x.materiel).caces)}</span>` : ''}</td>
           <td>${C.dateCourte(x.debut)} → ${C.dateCourte(x.fin)}<br><span class="discret">${x.jours} j · ${esc(x.formule)}</span>
+            ${C.materiel(x.materiel) && C.materiel(x.materiel).etalonnage ? `<div class="prolonger"><input list="series-${i}" value="${esc((x.series || []).join(', '))}" data-series="${i}" placeholder="N° de série remis" aria-label="N° de série remis au client"><datalist id="series-${i}">${(C.materiel(x.materiel).etalonnage.unites || []).map(u => `<option value="${esc(u.serie)}">`).join('')}</datalist><button class="btn btn-petit btn-secondaire" data-enreg-series="${i}">N° de série</button></div>` : ''}
             ${['confirmee', 'sortie', 'demande'].includes(r.statut) ? `<div class="prolonger"><input type="date" min="${C.ajouterJours(x.fin, 1)}" value="${C.ajouterJours(x.fin, 1)}" data-prol="${i}" aria-label="Nouvelle date de retour"><button class="btn btn-petit btn-secondaire" data-prolonger="${i}">Prolonger</button></div>` : ''}</td>
           <td class="d num">${euros(x.montant)}</td></tr>`).join('')}
         ${r.remisePro ? `<tr><td colspan="2">Remise compte pro (${Math.round(r.remisePro.taux * 100)} %)</td><td class="d num">−${euros(r.remisePro.montant)}</td></tr>` : ''}
@@ -132,6 +136,10 @@
     corps.querySelectorAll('[data-prolonger]').forEach(b => b.addEventListener('click', () => {
       const i = +b.dataset.prolonger, fin = corps.querySelector(`[data-prol="${i}"]`).value;
       changer(r.numero, { prolonger: { index: i, fin } }, 'Location prolongée');
+    }));
+    corps.querySelectorAll('[data-enreg-series]').forEach(b => b.addEventListener('click', () => {
+      const i = +b.dataset.enregSeries, v = corps.querySelector(`[data-series="${i}"]`).value;
+      changer(r.numero, { series: { index: i, series: v.split(/[,;]+/).map(x => x.trim()).filter(Boolean) } }, 'N° de série enregistrés : certificat visible dans l\'espace pro du client');
     }));
     document.getElementById('enreg-notes').addEventListener('click', () => {
       const corpsMaj = { note: document.getElementById('note').value };
@@ -397,6 +405,7 @@
     const urg = donnees.urgences.filter(urgenceOuverte);
     app.innerHTML = `<div class="conteneur">
       <h1>Aujourd'hui, ${C.dateCourte(a)}</h1>
+      ${blocEcheances('Certificats et contrôles à renouveler')}
       ${(l => (l.length ? `<section class="panneau"><h2>Nouvelles demandes de services <span class="badge">${l.length}</span></h2>${l.map(d => `<div class="mouvement"><div class="qui"><a href="#/demandes"><strong>${esc(d.societe || d.nom)}</strong></a><span>${esc(d.numero)} · ${esc(S.TYPES[d.type])} · ${depuis(d.created_at)}</span></div></div>`).join('')}</section>` : ''))(donnees.demandes.filter(d => d.statut === 'nouvelle'))}
       ${urg.length ? `<section class="panneau panneau-urgence"><h2>Urgences chauffage à traiter <span class="badge">${urg.length}</span></h2><div class="urgences">${urg.map(carteUrgence).join('')}</div></section>` : ''}
       <div class="kpis">
@@ -478,12 +487,12 @@
       <div class="colonnes">
         <section class="panneau defile"><h2>Matériel</h2><table class="tableau"><thead><tr><th>Matériel</th><th class="d">Parc</th><th class="d">Libres aujourd'hui</th><th class="d">Jour / sem.</th></tr></thead><tbody>
           ${C.MATERIELS.map(m => { const l = C.disponibles(m.id, a, a, actives, donnees.blocages); return `<tr><td>${esc(m.nom)}<br><span class="discret">${esc(C.categorie(m.cat).nom)}</span></td><td class="d num">${m.parc}</td><td class="d num ${l ? '' : 'erreur'}">${l}</td><td class="d num">${euros(m.jour)} / ${euros(m.semaine)}</td></tr>`; }).join('')}
-        </tbody></table><p class="discret">Tarifs et quantités du parc : fichier <code>location/catalogue.js</code>.</p></section>
+        </tbody></table><p class="discret">Tarifs, quantités, ajout ou retrait d'un matériel : onglet <a href="#/materiels">Matériels</a>.</p></section>
         <section class="panneau"><h2>Étalonnages</h2>
           ${C.MATERIELS.filter(m => m.etalonnage).map(m => { const e = C.etalonnage(m, a);
             const lignes = e.unites.length ? e.unites.map(u => `<span class="${u.etat === 'expiree' ? 'erreur' : u.etat === 'bientot' ? 'attention' : ''}">${esc(u.serie || 'N° de série ?')} · ${u.etat === 'inconnue' ? 'date non renseignée' : `${u.etat === 'expiree' ? 'expiré le' : 'valide jusqu\'au'} ${C.dateFr(u.validite)}${u.etat === 'bientot' ? ' (à renouveler)' : ''}`}</span>`).join('<br>') : '<span class="discret">N° de série et date de validité à renseigner</span>';
             return `<div class="mouvement"><div class="qui"><strong>${esc(m.nom)}</strong><span>${e.certificat ? 'Certificat remis au client' : 'Certificat à préciser'} · ${m.parc} u.</span></div><div class="d">${lignes}</div></div>`; }).join('')}
-          <p class="discret">N° de série et fins de validité : champ <code>etalonnage.unites</code> de chaque appareil dans <code>location/catalogue.js</code>. Alerte 30 jours avant l'échéance.</p>
+          <p class="discret">N° de série et fins de validité : tirés des certificats déposés dans l'onglet <a href="#/documents">Documents</a>. Alerte 30 jours avant l'échéance.</p>
         </section>
         <section class="panneau"><h2>Immobiliser du matériel</h2>
           <form class="grille-champs" id="f-bloc">
@@ -512,15 +521,213 @@
     }));
   }
 
+  /* ---------- Fichiers déposés (photo, fiche, certificat…) ---------- */
+  async function deposer(fichier, acces) {
+    if (!fichier) return null;
+    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(fichier.type)) throw new Error(`${fichier.name} : PDF, JPEG, PNG ou WebP attendu`);
+    if (fichier.size > 20 * 1024 * 1024) throw new Error(`${fichier.name} : 20 Mo au plus`);
+    const r = await fetch(`api/admin/fichiers?acces=${acces}`, { method: 'POST', headers: { 'Content-Type': fichier.type }, body: fichier });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { connexion(); throw new Error('Connexion requise'); }
+    if (!r.ok) throw new Error(j.error || 'Dépôt du fichier impossible');
+    return j.fichier;
+  }
+  const lienDoc = d => (C.TYPES_DOC[d.type] && !C.TYPES_DOC[d.type].prive ? d.fichier : `api/admin/documents/${d.id}/fichier`);
+  const nomMateriel = id => (C.materiel(id) ? C.materiel(id).nom : id);
+  // Document privé : ouvert avec la session admin (et dans la démonstration, servi par le serveur simulé)
+  document.addEventListener('click', async e => {
+    const a = e.target.closest('[data-doc-prive]'); if (!a) return;
+    e.preventDefault();
+    const fen = window.open('', '_blank');
+    try {
+      const r = await fetch(`api/admin/documents/${a.dataset.docPrive}/fichier`);
+      if (!r.ok) throw new Error('Fichier introuvable');
+      const url = URL.createObjectURL(await r.blob());
+      if (fen) fen.location = url; else location.assign(url);
+    } catch (err) { if (fen) fen.close(); toast(err.message, true); }
+  });
+  async function recharger(page) { await charger(); if (page) location.hash = page; route(); }
+
+  /* ---------- Matériels : ajouter, modifier, retirer de la location ---------- */
+  let rechercheMat = '';
+  const entreeParc = id => (donnees.parc || []).find(x => x.id === id);
+  function materielsPage() {
+    const tous = [...C.MATERIELS, ...C.RETIRES], q = C.normaliserTexte ? C.normaliserTexte(rechercheMat) : rechercheMat.toLowerCase();
+    const liste = tous.sort((x, y) => (y.ajout ? 1 : 0) - (x.ajout ? 1 : 0)).filter(m => !q || `${m.nom} ${m.marque || ''} ${m.ref || ''} ${m.id}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+    const badges = m => [m.ajout ? '<span class="pastille ajout">ajouté</span>' : '', m.modifie ? '<span class="pastille modifie">modifié</span>' : '', m.retire ? '<span class="pastille retire">retiré</span>' : ''].join(' ');
+    app.innerHTML = `<div class="conteneur"><div class="titre-ligne"><h1>Matériels <span class="discret">(${C.MATERIELS.length} en location${C.RETIRES.length ? `, ${C.RETIRES.length} retiré${C.RETIRES.length > 1 ? 's' : ''}` : ''})</span></h1><button class="btn btn-primaire" id="ajout-mat">+ Ajouter un matériel</button></div>
+      <p class="discret">Un matériel ajouté ou modifié est en ligne aussitôt : fiche, catalogue, réservation. Les certificats, VGP et notices se déposent dans l'onglet <a href="#/documents">Documents</a>.</p>
+      <section class="panneau"><input type="search" id="cherche-mat" placeholder="Rechercher : nom, marque, référence…" value="${esc(rechercheMat)}" aria-label="Rechercher un matériel">
+      <div class="tableau-defile"><table class="tableau"><thead><tr><th>Matériel</th><th>Catégorie</th><th class="d">Parc</th><th class="d">Jour HT</th><th class="d">Docs</th><th></th></tr></thead><tbody>
+        ${liste.map(m => { const nd = (donnees.documents || []).filter(d => d.materiel === m.id && !d.archive).length;
+          return `<tr class="${m.retire ? 'masque' : ''}"><td><strong>${esc(m.nom)}</strong> ${badges(m)}<br><span class="discret">${esc([m.marque, m.ref].filter(Boolean).join(' · '))}</span></td>
+          <td>${esc(C.categorie(m.cat) ? C.categorie(m.cat).nom : m.cat)}</td><td class="d num">${m.parc}</td><td class="d num">${euros(m.jour)}</td>
+          <td class="d num">${nd ? `<a href="#/documents" data-docs="${m.id}">${nd}</a>` : '—'}</td>
+          <td class="d"><button class="btn btn-petit btn-secondaire" data-modif="${m.id}">Modifier</button></td></tr>`; }).join('') || '<tr><td colspan="6" class="discret">Aucun matériel trouvé.</td></tr>'}
+      </tbody></table></div></section></div>`;
+    const ch = document.getElementById('cherche-mat');
+    ch.addEventListener('input', () => { rechercheMat = ch.value; const pos = ch.selectionStart; materielsPage(); const n = document.getElementById('cherche-mat'); n.focus(); n.setSelectionRange(pos, pos); });
+    document.getElementById('ajout-mat').addEventListener('click', () => formMateriel(null));
+    app.querySelectorAll('[data-modif]').forEach(b => b.addEventListener('click', () => formMateriel(b.dataset.modif)));
+    app.querySelectorAll('[data-docs]').forEach(a => a.addEventListener('click', () => { filtreDocs = a.dataset.docs; }));
+  }
+  function formMateriel(id) {
+    const m = id ? C.materiel(id) : null, e = id && entreeParc(id);
+    const brut = (e && e.champs) || (id && C.BRUTS.find(x => x.id === id)) || {};
+    const v = k => (m ? m[k] : '') ?? '';
+    const auto = k => (brut[k] ? brut[k] : '');
+    const txt = a => (a || []).join('\n');
+    const conso = (m ? m.conso : []).map(c => [c.nom, c.prix || '', c.unite, c.ref || ''].join(' ; ').replace(/( ; )+$/, '')).join('\n');
+    const etal = m && m.etalonnage ? (m.etalonnage.certificat ? 'certificat' : 'sans-certificat') : '';
+    const case_ = (k, t) => `<label class="case large"><input type="checkbox" name="${k}" ${m && m[k] ? 'checked' : ''}> ${t}</label>`;
+    document.getElementById('volet-corps').innerHTML = `
+      <div class="volet-tete"><h2 id="volet-titre">${m ? `Modifier : ${esc(m.nom)}` : 'Ajouter un matériel'}</h2><button class="fermer" data-fermer aria-label="Fermer">×</button></div>
+      ${m && !m.ajout ? `<p class="discret">Fiche d'origine${m.modifie ? ' <strong>modifiée dans l\'administration</strong>' : ''}. Vos changements remplacent ceux du fichier catalogue ; « Rétablir l'origine » les annule.</p>` : ''}
+      <form class="grille-champs" id="f-mat">
+        <label class="large">Nom affiché<input name="nom" required maxlength="140" value="${esc(v('nom'))}" placeholder="Carotteuse diamant Hilti DD 150-U"></label>
+        <label>Catégorie<select name="cat">${C.CATEGORIES.map(c => `<option value="${c.id}" ${v('cat') === c.id ? 'selected' : ''}>${esc(c.nom)}</option>`).join('')}</select></label>
+        <label>Nombre au parc<input type="number" name="parc" min="1" max="99" required value="${esc(v('parc') || 1)}"></label>
+        <label>Marque<input name="marque" maxlength="80" value="${esc(v('marque'))}"></label>
+        <label>Référence fabricant<input name="ref" maxlength="80" value="${esc(v('ref'))}"></label>
+        <label>Prix jour HT (€)<input type="number" name="jour" min="1" step="0.5" required value="${esc(v('jour'))}"></label>
+        <label>Valeur d'achat HT (€)<input type="number" name="valeur" min="1" required value="${esc(v('valeur'))}"></label>
+        <label>Week-end HT <span class="discret">(vide = 1,5 × jour)</span><input type="number" name="weekend" min="0" step="0.5" value="${esc(auto('weekend'))}"></label>
+        <label>Semaine HT <span class="discret">(vide = 4 × jour)</span><input type="number" name="semaine" min="0" step="0.5" value="${esc(auto('semaine'))}"></label>
+        <label>Caution (€) <span class="discret">(vide = 30 % de la valeur)</span><input type="number" name="caution" min="0" value="${esc(auto('caution'))}"></label>
+        <label>Poids (kg)<input type="number" name="poids" min="0" step="0.1" value="${esc(v('poids') || '')}"></label>
+        <label class="large">Résumé <span class="discret">(cartes et haut de fiche)</span><textarea name="resume" rows="2" maxlength="400" required>${esc(v('resume'))}</textarea></label>
+        <label class="large">Capacités <span class="discret">(une par ligne : diamètres, matières…)</span><textarea name="plage" rows="3">${esc(txt(m && m.plage))}</textarea></label>
+        <label class="large">Caractéristiques <span class="discret">(une par ligne)</span><textarea name="caracs" rows="4">${esc(txt(m && m.caracs))}</textarea></label>
+        <label class="large">Fourni avec <span class="discret">(une ligne par élément)</span><textarea name="inclus" rows="3">${esc(txt(m && m.inclus))}</textarea></label>
+        <label class="large">Consommables vendus <span class="discret">(une ligne : nom ; prix HT ; unité ; réf. — prix vide = sur devis)</span><textarea name="conso" rows="3" placeholder="Couronne diamant Ø 52 ; 85 ; pièce">${esc(conso)}</textarea></label>
+        <label class="large">Note pour le client <span class="discret">(précautions, conditions)</span><textarea name="note" rows="2">${esc(v('note'))}</textarea></label>
+        <label class="large">Habilitation requise <span class="discret">(CACES, autorisation…)</span><input name="caces" value="${esc(v('caces'))}"></label>
+        <label>Étalonnage<select name="etalonnage"><option value="">Pas un appareil de mesure</option><option value="certificat" ${etal === 'certificat' ? 'selected' : ''}>Appareil de mesure, certificat remis</option><option value="sans-certificat" ${etal === 'sans-certificat' ? 'selected' : ''}>Appareil de mesure, sans certificat</option></select></label>
+        <div></div>
+        ${case_('livraisonObligatoire', 'Livraison obligatoire (trop lourd pour un retrait à l\'agence)')}
+        ${case_('porteEngin', 'Transport par porte-engin')}
+        <label>Photo <span class="discret">(JPEG, PNG ou WebP)</span><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+        <div>${m && m.photo ? `<img src="${esc(m.photo)}" alt="" class="vignette-mat">` : '<span class="discret">Sans photo : pictogramme de la catégorie</span>'}</div>
+        <label class="large">Fiche technique du fabricant <span class="discret">(PDF${m && m.fiche ? ` — actuelle : <a href="${esc(m.fiche)}" target="_blank" rel="noopener">voir</a>` : ''})</span><input type="file" name="fiche" accept="application/pdf"></label>
+        ${m ? `<label class="case large"><input type="checkbox" name="retire" ${m.retire ? 'checked' : ''}> <strong>Retiré de la location</strong> (vendu, hors service : n'apparaît plus sur le site, les réservations passées restent)</label>` : ''}
+        <div class="large actions-form"><button class="btn btn-primaire" type="submit">${m ? 'Enregistrer' : 'Mettre en ligne'}</button>
+          ${m && m.modifie && !m.ajout ? '<button class="btn btn-secondaire" type="button" id="origine-mat">Rétablir l\'origine</button>' : ''}
+          ${m && m.ajout ? '<button class="btn btn-lien erreur" type="button" id="suppr-mat">Supprimer</button>' : ''}</div>
+      </form>`;
+    document.getElementById('volet').hidden = false;
+    const f = document.getElementById('f-mat'), consoInitial = f.elements.conso.value;
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const el = f.elements, bouton = f.querySelector('[type=submit]');
+      const corps = {};
+      for (const k of ['nom', 'cat', 'parc', 'marque', 'ref', 'jour', 'valeur', 'weekend', 'semaine', 'caution', 'poids', 'resume', 'plage', 'caracs', 'inclus', 'note', 'caces', 'etalonnage']) corps[k] = el[k].value;
+      for (const k of ['livraisonObligatoire', 'porteEngin', 'retire']) corps[k] = !!(el[k] && el[k].checked);
+      if (!m || el.conso.value !== consoInitial) corps.conso = el.conso.value;
+      bouton.disabled = true;
+      try {
+        const photo = await deposer(el.photo.files[0], 'public'), fiche = await deposer(el.fiche.files[0], 'public');
+        corps.photo = photo || (m && /^fichiers\//.test(m.photo || '') ? m.photo : '');
+        corps.fiche = fiche || (m && /^fichiers\//.test(m.fiche || '') && !(donnees.perso && donnees.perso.docs && donnees.perso.docs[m.id] && donnees.perso.docs[m.id].fiche === m.fiche) ? m.fiche : '');
+        const r = await api(m ? `admin/materiels/${m.id}` : 'admin/materiels', m ? 'PUT' : 'POST', corps);
+        fermerVolet(); await recharger('#/materiels');
+        toast(m ? 'Fiche enregistrée, en ligne' : `${r.materiel.nom} est en ligne`);
+      } catch (err) { toast(err.message, true); bouton.disabled = false; }
+    });
+    const suppr = async (msg, ok) => { if (!confirm(msg)) return; try { await api(`admin/materiels/${m.id}`, 'DELETE'); fermerVolet(); await recharger('#/materiels'); toast(ok); } catch (err) { toast(err.message, true); } };
+    const o = document.getElementById('origine-mat'); if (o) o.addEventListener('click', () => suppr('Revenir à la fiche d\'origine (fichier catalogue) ?', 'Fiche d\'origine rétablie'));
+    const s = document.getElementById('suppr-mat'); if (s) s.addEventListener('click', () => suppr('Supprimer définitivement ce matériel ? (S\'il a déjà été loué : cochez plutôt « Retiré de la location ».)', 'Matériel supprimé'));
+  }
+
+  /* ---------- Documents : certificats d'étalonnage, VGP, contrôles, notices ---------- */
+  let filtreDocs = '', voirArchives = false;
+  const classeEcheance = e => (e.expire ? 'erreur' : e.restant <= 15 ? 'attention' : '');
+  const texteEcheance = e => (e.expire ? `expiré depuis le ${C.dateFr(e.validite)}` : `expire le ${C.dateFr(e.validite)} (${e.restant} j)`);
+  function blocEcheances(titre) {
+    const ec = donnees.echeances || [];
+    if (!ec.length) return '';
+    return `<section class="panneau"><h2>${titre} <span class="badge badge-urgence">${ec.length}</span></h2>${ec.map(e => `<div class="mouvement"><div class="qui"><strong>${esc(nomMateriel(e.materiel))}</strong><span>${esc(C.TYPES_DOC[e.type].court)}${e.serie ? ` · n° ${esc(e.serie)}` : ''}${e.organisme ? ` · ${esc(e.organisme)}` : ''}</span></div>
+      <div class="actions"><span class="${classeEcheance(e)}">${texteEcheance(e)}</span><a class="btn btn-petit btn-secondaire" href="#/documents" data-renouv="${e.id}">Déposer le nouveau</a></div></div>`).join('')}</section>`;
+  }
+  function lierRenouvellement() {
+    app.querySelectorAll('[data-renouv]').forEach(a => a.addEventListener('click', () => { const d = donnees.documents.find(x => x.id === a.dataset.renouv); if (d) renouveler = d; }));
+  }
+  let renouveler = null;
+  function documentsPage() {
+    const docs = (donnees.documents || []).filter(d => (!filtreDocs || d.materiel === filtreDocs) && (voirArchives || !d.archive));
+    const pre = renouveler; renouveler = null;
+    const tous = [...C.MATERIELS, ...C.RETIRES].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    const choisi = pre ? pre.materiel : filtreDocs;
+    const series = [...new Set((donnees.documents || []).filter(d => d.serie).map(d => `${d.materiel}|${d.serie}`))];
+    app.innerHTML = `<div class="conteneur"><h1>Documents du parc</h1>
+      <p class="discret">Déposez le nouveau certificat ou rapport : il remplace automatiquement le précédent (même matériel, même type, même n° de série), qui reste consultable dans les archives. Certificats, VGP et rapports restent privés : seul le client pro qui loue l'appareil voit le certificat dans son espace. Fiches techniques et notices sont publiées sur la fiche du matériel.</p>
+      <div class="colonnes">
+        <section class="panneau"><h2>${pre ? 'Renouveler un document' : 'Déposer un document'}</h2>
+          <form class="grille-champs" id="f-doc">
+            <label class="large">Matériel<select name="materiel" required><option value="">Choisir…</option>${tous.map(m => `<option value="${m.id}" ${choisi === m.id ? 'selected' : ''}>${esc(m.nom)}${m.retire ? ' (retiré)' : ''}</option>`).join('')}</select></label>
+            <label>Type<select name="type">${Object.entries(C.TYPES_DOC).map(([k, t]) => `<option value="${k}" ${(pre ? pre.type : 'etalonnage') === k ? 'selected' : ''}>${esc(t.nom)}</option>`).join('')}</select></label>
+            <label>N° de série de l'appareil<input name="serie" list="liste-series" maxlength="60" value="${esc(pre ? pre.serie : '')}" placeholder="Obligatoire si plusieurs au parc"></label>
+            <datalist id="liste-series"></datalist>
+            <label>Date du document<input type="date" name="date" required max="${auj()}" value="${auj()}"></label>
+            <label data-validite>Fin de validité<input type="date" name="validite" value="${C.ajouterJours(auj(), 365)}"></label>
+            <label>Organisme<input name="organisme" maxlength="100" value="${esc(pre ? pre.organisme : '')}" placeholder="Laboratoire, fabricant, bureau de contrôle"></label>
+            <label>Titre <span class="discret">(facultatif)</span><input name="titre" maxlength="140"></label>
+            <label class="large">Fichier <span class="discret">(PDF ou photo, 20 Mo au plus)</span><input type="file" name="fichier" required accept="application/pdf,image/jpeg,image/png,image/webp"></label>
+            <div class="large"><button class="btn btn-primaire" type="submit">Enregistrer le document</button></div>
+          </form></section>
+        <div>${blocEcheances('À renouveler sous 30 jours')}
+        <section class="panneau"><h2>Documents en vigueur</h2>
+          <div class="filtres"><select id="filtre-docs" aria-label="Filtrer par matériel"><option value="">Tous les matériels</option>${tous.filter(m => (donnees.documents || []).some(d => d.materiel === m.id)).map(m => `<option value="${m.id}" ${filtreDocs === m.id ? 'selected' : ''}>${esc(m.nom)}</option>`).join('')}</select>
+          <label class="case"><input type="checkbox" id="voir-archives" ${voirArchives ? 'checked' : ''}> Afficher les archives</label></div>
+          ${docs.length ? docs.map(d => { const t = C.TYPES_DOC[d.type] || { court: d.type };
+            const ec = d.validite && !d.archive ? (d.validite < auj() ? 'erreur' : C.ecart(auj(), d.validite) <= 30 ? 'attention' : '') : '';
+            return `<div class="mouvement ${d.archive ? 'masque' : ''}"><div class="qui"><a href="${esc(lienDoc(d))}" target="_blank" rel="noopener" ${C.TYPES_DOC[d.type] && C.TYPES_DOC[d.type].prive ? `data-doc-prive="${esc(d.id)}"` : ''}><strong>${esc(t.court)}${d.serie ? ` n° ${esc(d.serie)}` : ''}</strong></a>
+              <span>${esc(nomMateriel(d.materiel))}${d.titre ? ` · ${esc(d.titre)}` : ''}</span>
+              <span>du ${C.dateFr(d.date)}${d.validite ? ` · <span class="${ec}">valide jusqu'au ${C.dateFr(d.validite)}</span>` : ''}${d.organisme ? ` · ${esc(d.organisme)}` : ''} · ${t.prive ? 'privé' : 'public'}${d.archive ? ' · <strong>archivé</strong>' : ''}</span></div>
+              <div class="actions"><button class="btn btn-petit btn-lien" data-suppr-doc="${d.id}">Supprimer</button></div></div>`; }).join('') : '<p class="discret">Aucun document pour l\'instant.</p>'}
+        </section></div>
+      </div></div>`;
+    const f = document.getElementById('f-doc'), el = f.elements;
+    const maj = () => {
+      const t = C.TYPES_DOC[el.type.value];
+      f.querySelector('[data-validite]').hidden = !t.validite; el.validite.required = t.validite;
+      document.getElementById('liste-series').innerHTML = series.filter(s => s.startsWith(`${el.materiel.value}|`)).map(s => `<option value="${esc(s.split('|')[1])}">`).join('');
+      const m = C.materiel(el.materiel.value); el.serie.required = t.validite && el.type.value === 'etalonnage' && m && m.parc > 1;
+    };
+    el.type.addEventListener('change', maj); el.materiel.addEventListener('change', maj); maj();
+    el.date.addEventListener('change', () => { if (el.date.value) el.validite.value = C.ajouterJours(el.date.value, 365); });
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const bouton = f.querySelector('[type=submit]'); bouton.disabled = true;
+      try {
+        const t = C.TYPES_DOC[el.type.value], fichier = el.fichier.files[0];
+        const ref = await deposer(fichier, t.prive ? 'prive' : 'public');
+        await api('admin/documents', 'POST', { materiel: el.materiel.value, type: el.type.value, serie: el.serie.value, date: el.date.value, validite: t.validite ? el.validite.value : '', organisme: el.organisme.value, titre: el.titre.value, fichier: ref, nomFichier: fichier.name });
+        filtreDocs = el.materiel.value;
+        await recharger('#/documents');
+        toast('Document enregistré : il remplace le précédent');
+      } catch (err) { toast(err.message, true); bouton.disabled = false; }
+    });
+    document.getElementById('filtre-docs').addEventListener('change', e => { filtreDocs = e.target.value; documentsPage(); });
+    document.getElementById('voir-archives').addEventListener('change', e => { voirArchives = e.target.checked; documentsPage(); });
+    app.querySelectorAll('[data-suppr-doc]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Supprimer ce document et son fichier ? (Le précédent redevient celui en vigueur.)')) return;
+      try { await api(`admin/documents/${b.dataset.supprDoc}`, 'DELETE'); await recharger(); toast('Document supprimé'); } catch (err) { toast(err.message, true); }
+    }));
+    lierRenouvellement();
+  }
+
   /* ---------- Navigation ---------- */
   function route() {
     const page = location.hash.replace(/^#\/?/, '') || 'jour';
     document.querySelectorAll('[data-onglet]').forEach(a => a.classList.toggle('actif', a.dataset.onglet === page));
-    ({ jour, reservations, planning, parc, urgences: urgencesPage, demandes: demandesPage, occasion: occasionAdmin, vitrine: vitrinePage }[page] || jour)();
+    ({ jour, reservations, planning, parc, urgences: urgencesPage, demandes: demandesPage, occasion: occasionAdmin, vitrine: vitrinePage, materiels: materielsPage, documents: documentsPage }[page] || jour)();
+    lierRenouvellement();
     const n = donnees.urgences.filter(urgenceOuverte).length, o = document.getElementById('badge-urgences');
     if (o) { o.textContent = n; o.hidden = !n; }
     const nd = donnees.demandes.filter(d => d.statut === 'nouvelle').length, od = document.getElementById('badge-demandes');
     if (od) { od.textContent = nd; od.hidden = !nd; }
+    const ne = (donnees.echeances || []).length, oe = document.getElementById('badge-docs');
+    if (oe) { oe.textContent = ne; oe.hidden = !ne; }
   }
   window.addEventListener('hashchange', () => { fermerVolet(); route(); });
   async function demarrer() {

@@ -7,6 +7,27 @@
   const CLE = 'tecnitub-location-demo';
   let memoire = null; // navigation privée : données gardées pour la session seulement
 
+  // PDF d'une page (texte seul) pour les certificats d'exemple de la démonstration
+  function pdfExemple(lignes) {
+    const txt = lignes.map((l, i) => `BT /F1 ${i ? 11 : 15} Tf 60 ${770 - i * 24} Td (${l.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[()\\]/g, '')}) Tj ET`).join('\n');
+    const objets = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+      `<< /Length ${txt.length} >>\nstream\n${txt}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+    let pdf = '%PDF-1.4\n'; const pos = [];
+    objets.forEach((o, i) => { pos.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const x = pdf.length;
+    pdf += `xref\n0 ${objets.length + 1}\n0000000000 65535 f \n${pos.map(p => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objets.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+    return `data:application/pdf;base64,${btoa(pdf)}`;
+  }
+  function documentsExemples(j) {
+    const d = (id, materiel, serie, date, validite, organisme) => ({ id, materiel, type: 'etalonnage', titre: '', serie, date, validite, organisme, fichier: `${id}.pdf`, nomFichier: `certificat-${materiel}.pdf`, archive: false, created_at: new Date().toISOString(), exemple: true });
+    const docs = [d('00000000-0000-4000-8000-00000000e001', 'balometre', 'EX-DBM-0420', j(-200), j(165), 'Laboratoire exemple (COFRAC)'),
+      d('00000000-0000-4000-8000-00000000e002', 'camera-thermique', 'EX-872-0117', j(-340), j(25), 'Fabricant (exemple)')];
+    const fichiers = {};
+    for (const x of docs) fichiers[x.fichier] = pdfExemple(['EXEMPLE - Certificat d\'etalonnage (demonstration)', `Appareil : ${C.materiel(x.materiel).nom}`, `N de serie : ${x.serie}`, `Date : ${x.date}  -  Valide jusqu'au : ${x.validite}`, `Organisme : ${x.organisme}`, 'Document fictif, sans valeur.']);
+    return { documents: docs, fichiers };
+  }
+
   // Exemples datés autour d'aujourd'hui, pour que l'administration ne soit pas vide (marqués « exemple »)
   function exemples() {
     const a = C.aujourdhui(), j = n => C.ajouterJours(a, n), ilya = n => new Date(Date.now() - n * 86400000).toISOString();
@@ -71,16 +92,44 @@
       // Accès à l'espace pro du compte d'exemple (démonstration : code en clair, sur l'appareil)
       acces: [{ email: 'pro@exemple.fr', numero: `DEM-${an}-0002`, created_at: ilya(2), code: 'DEMO-2026' }],
       sessionPro: null,
+      parc: [],
+      ...documentsExemples(j),
       blocages: [{ id: 'exemple-vgp', materiel: 'gerbeur', qte: 1, debut: j(5), fin: j(7), motif: 'Vérification générale périodique (exemple)' }],
       session: false,
     };
   }
   function lire() {
     if (memoire) return memoire;
-    try { const v = localStorage.getItem(CLE); if (v) { memoire = JSON.parse(v); ['urgences', 'demandes', 'annonces', 'vitrine', 'acces'].forEach(k => { memoire[k] = memoire[k] || []; }); return memoire; } } catch (e) { /* stockage indisponible */ }
+    try { const v = localStorage.getItem(CLE); if (v) { memoire = JSON.parse(v); ['urgences', 'demandes', 'annonces', 'vitrine', 'acces', 'parc', 'documents'].forEach(k => { memoire[k] = memoire[k] || []; }); memoire.fichiers = memoire.fichiers || {}; return memoire; } } catch (e) { /* stockage indisponible */ }
     return (memoire = exemples());
   }
-  function ecrire() { try { localStorage.setItem(CLE, JSON.stringify(memoire)); } catch (e) { /* reste en mémoire */ } }
+  function ecrire() {
+    try { localStorage.setItem(CLE, JSON.stringify(memoire)); }
+    catch (e) { if (e && e.name === 'QuotaExceededError') throw M.erreur('Stockage de l\'appareil plein : supprimez des documents ou réinitialisez la démonstration', 507); }
+  }
+
+  // Fichiers de la démonstration : gardés en data: URL, servis au navigateur en blob: URL (images et PDF)
+  const blobs = {};
+  function versBlob(dataUrl) {
+    const [tete, b64] = dataUrl.split(','), bin = atob(b64), oct = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) oct[i] = bin.charCodeAt(i);
+    return new Blob([oct], { type: tete.slice(5).split(';')[0] });
+  }
+  function urlFichier(db, f) {
+    const cle = String(f || '').replace(/^fichiers\//, '');
+    if (!db.fichiers[cle]) return f;
+    if (/^data:image\//.test(db.fichiers[cle])) return db.fichiers[cle]; // images : data: (affichées partout) ; PDF : blob: (ouvrables)
+    return blobs[cle] || (blobs[cle] = URL.createObjectURL(versBlob(db.fichiers[cle])));
+  }
+  function persoDemo(db) {
+    const p = M.perso(db.parc, db.documents);
+    for (const x of p.materiels) for (const k of ['photo', 'fiche']) if (x.champs[k]) x.champs[k] = urlFichier(db, x.champs[k]);
+    for (const d of Object.values(p.docs)) for (const k of ['fiche', 'notice']) if (d[k]) d[k] = urlFichier(db, d[k]);
+    return p;
+  }
+  const appliquer = db => C.appliquerParc(persoDemo(db));
+  const TYPES_FICHIER = { 'application/pdf': ['pdf', b => String.fromCharCode(...b.slice(0, 5)) === '%PDF-'], 'image/jpeg': ['jpg', b => b[0] === 0xff && b[1] === 0xd8], 'image/png': ['png', b => b[0] === 0x89 && b[1] === 0x50], 'image/webp': ['webp', b => String.fromCharCode(...b.slice(8, 12)) === 'WEBP'] };
+  const lireDataUrl = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(blob); });
 
   const reponse = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
   const actives = db => db.reservations.filter(r => C.STATUTS_BLOQUANTS.includes(r.statut));
@@ -88,7 +137,7 @@
 
   async function traiter(url, opts) {
     const u = new URL(url, 'http://demo/'), chemin = '/' + u.pathname.slice(u.pathname.indexOf('api/')), m = (opts.method || 'GET').toUpperCase(), q = u.searchParams;
-    const b = opts.body ? JSON.parse(opts.body) : {};
+    const b = opts.body && typeof opts.body === 'string' ? JSON.parse(opts.body) : {};
     const db = lire();
     try {
       if (chemin === '/api/disponibilites') {
@@ -123,7 +172,16 @@
       if (chemin === '/api/pro/donnees') {
         const c = db.sessionPro && M.comptesPro(db.demandes).find(x => x.email === db.sessionPro);
         if (!c) return reponse(401, { error: 'Connexion requise' });
-        return reponse(200, M.vuePro(c, db.reservations, db.demandes));
+        return reponse(200, M.vuePro(c, db.reservations, db.demandes, db.documents));
+      }
+      let mp;
+      if ((mp = chemin.match(/^\/api\/pro\/documents\/(.+)$/))) {
+        const c = db.sessionPro && M.comptesPro(db.demandes).find(x => x.email === db.sessionPro);
+        if (!c) return reponse(401, { error: 'Connexion requise' });
+        const ok = M.vuePro(c, db.reservations, db.demandes, db.documents).reservations.some(r => r.lignes.some(l => l.certificats.some(d => d.id === mp[1])));
+        const d = ok && db.documents.find(x => x.id === mp[1]);
+        if (!d || !db.fichiers[d.fichier]) return reponse(404, { error: 'Document introuvable' });
+        return new Response(versBlob(db.fichiers[d.fichier]), { status: 200 });
       }
       if ((chemin === '/api/suivi' || chemin === '/api/annuler') && m === 'POST') {
         const r = db.reservations.find(x => x.numero === M.texte(b.numero, 20).toUpperCase());
@@ -134,7 +192,7 @@
       if (chemin === '/api/admin/login') { db.session = true; ecrire(); return reponse(200, { ok: true }); }
       if (!db.session) return reponse(401, { error: 'Connexion requise' });
       if (chemin === '/api/admin/logout') { db.session = false; ecrire(); return reponse(200, { ok: true }); }
-      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages, urgences: db.urgences, demandes: db.demandes, annonces: db.annonces, vitrine: db.vitrine, google: db.google || null, acces: db.acces.map(({ code, ...a }) => a), config: { avisUrl: 'https://g.page/r/EXEMPLE/review' } }));
+      if (chemin === '/api/admin/donnees') return reponse(200, copie({ reservations: db.reservations, blocages: db.blocages, urgences: db.urgences, demandes: db.demandes, annonces: db.annonces, vitrine: db.vitrine, google: db.google || null, acces: db.acces.map(({ code, ...a }) => a), parc: db.parc, documents: db.documents, perso: persoDemo(db), echeances: M.echeances(db.documents), config: { avisUrl: 'https://g.page/r/EXEMPLE/review' } }));
       let mm;
       if ((mm = chemin.match(/^\/api\/admin\/reservations\/(LOC-\d{4}-\d{4,})$/)) && m === 'PUT') {
         const r = db.reservations.find(x => x.numero === mm[1]);
@@ -166,6 +224,56 @@
         if (db.sessionPro === d.email) db.sessionPro = null;
         ecrire();
         return reponse(201, { code, email: d.email });
+      }
+      /* Fichiers, documents et matériels (démonstration : sur l'appareil, 1,5 Mo par fichier) */
+      if (chemin === '/api/admin/fichiers' && m === 'POST') {
+        const blob = opts.body instanceof Blob ? opts.body : null, type = (opts.headers && opts.headers['Content-Type']) || (blob && blob.type), t = TYPES_FICHIER[type];
+        if (!blob || !t) return reponse(415, { error: 'Fichier PDF, JPEG, PNG ou WebP attendu' });
+        if (blob.size > 1.5 * 1024 * 1024) return reponse(413, { error: 'Démonstration : 1,5 Mo au plus par fichier (20 Mo sur le site réel)' });
+        const tete = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+        if (!t[1](tete)) return reponse(400, { error: 'Le contenu du fichier ne correspond pas à son type' });
+        const nom = `${crypto.randomUUID()}.${t[0]}`, prive = q.get('acces') !== 'public';
+        db.fichiers[nom] = await lireDataUrl(new Blob([blob], { type })); ecrire();
+        return reponse(201, { fichier: prive ? nom : `fichiers/${nom}`, prive, taille: blob.size });
+      }
+      if (chemin === '/api/admin/documents' && m === 'POST') {
+        const t = C.TYPES_DOC[b.type], f = M.texte(b.fichier, 80), nom = f.replace(/^fichiers\//, '');
+        if (!t || !db.fichiers[nom] || (t.prive === f.startsWith('fichiers/'))) return reponse(400, { error: 'Déposez d\'abord le fichier' });
+        const d = M.document(b, crypto.randomUUID(), { fichier: f });
+        db.documents.unshift(d); M.archiverAnciens(db.documents, d); ecrire(); appliquer(db);
+        return reponse(201, d);
+      }
+      if ((mm = chemin.match(/^\/api\/admin\/documents\/([^/]+)(\/fichier)?$/))) {
+        const d = db.documents.find(x => x.id === mm[1]);
+        if (!d) return reponse(404, { error: 'Document introuvable' });
+        const nom = d.fichier.replace(/^fichiers\//, '');
+        if (mm[2]) return db.fichiers[nom] ? new Response(versBlob(db.fichiers[nom]), { status: 200 }) : reponse(404, { error: 'Fichier introuvable' });
+        if (m === 'DELETE') {
+          db.documents = db.documents.filter(x => x !== d); delete db.fichiers[nom];
+          const prec = db.documents.filter(x => x.archive && x.materiel === d.materiel && x.type === d.type && (x.serie || '') === (d.serie || '')).sort((x, y) => (x.date < y.date ? 1 : -1))[0];
+          if (prec && !d.archive) prec.archive = false;
+          ecrire(); appliquer(db);
+          return reponse(200, { ok: true });
+        }
+      }
+      if (chemin === '/api/admin/materiels' && m === 'POST') {
+        const x = M.materielAdmin(b, { existants: [...C.MATERIELS, ...C.RETIRES].map(y => y.id) });
+        db.parc.push(x); ecrire(); appliquer(db);
+        return reponse(201, { ...x, materiel: C.materiel(x.id) });
+      }
+      if ((mm = chemin.match(/^\/api\/admin\/materiels\/([a-z0-9-]{1,60})$/)) && (m === 'PUT' || m === 'DELETE')) {
+        const entree = db.parc.find(y => y.id === mm[1]);
+        if (!C.materiel(mm[1])) return reponse(404, { error: 'Matériel introuvable' });
+        if (m === 'DELETE') {
+          if (!entree) return reponse(400, { error: 'Fiche d\'origine non modifiée' });
+          if (entree.ajout && db.reservations.some(r => r.lignes.some(l => l.materiel === mm[1]))) return reponse(409, { error: 'Matériel déjà réservé : retirez-le de la location plutôt que de le supprimer' });
+          db.parc = db.parc.filter(y => y !== entree); ecrire(); appliquer(db);
+          return reponse(200, { ok: true });
+        }
+        const x = M.materielAdmin(b, { id: mm[1] });
+        x.ajout = entree ? !!entree.ajout : !C.BRUTS.some(y => y.id === mm[1]);
+        db.parc = db.parc.filter(y => y !== entree).concat([x]); ecrire(); appliquer(db);
+        return reponse(200, { ...x, materiel: C.materiel(x.id) });
       }
       if (chemin === '/api/admin/vitrine' && m === 'POST') {
         const x = b.type === 'reference' ? M.reference(b, `ref-${Date.now().toString(36)}`) : M.avis(b, `avis-${Date.now().toString(36)}`);
@@ -208,6 +316,7 @@
     }
   }
 
+  appliquer(lire()); // matériels ajoutés ou modifiés dans l'administration de la démonstration
   const fetchReel = window.fetch.bind(window);
   window.fetch = (url, opts = {}) => (typeof url === 'string' && url.startsWith('api/') ? traiter(url, opts) : fetchReel(url, opts));
   window.DemoLocation = { reinitialiser() { memoire = null; try { localStorage.removeItem(CLE); } catch (e) { /* rien */ } } };

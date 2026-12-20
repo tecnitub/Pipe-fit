@@ -781,7 +781,7 @@
     const d = pro, cpt = d.compte, auj = C.aujourdhui();
     const enCours = d.reservations.filter(r => ['demande', 'confirmee', 'sortie'].includes(r.statut));
     const finies = d.reservations.filter(r => !['demande', 'confirmee', 'sortie'].includes(r.statut));
-    const mesures = d.reservations.filter(r => r.statut !== 'annulee').flatMap(r => r.lignes.filter(l => l.etalonnage).map(l => ({ ...l, numero: r.numero, certificats: r.certificats })));
+    const mesures = d.reservations.filter(r => r.statut !== 'annulee').flatMap(r => r.lignes.filter(l => l.etalonnage).map(l => ({ ...l, numero: r.numero, demandeCert: r.certificats })));
     const ligneResa = r => `<tr><td><strong>${esc(r.numero)}</strong><br><span class="statut ${r.statut}">${esc(r.libelle)}</span></td>
       <td>${r.lignes.map(l => `${l.qte > 1 ? `${l.qte} × ` : ''}${esc(l.nom)}`).join('<br>')}${r.consommables ? `<br><span class="discret">+ consommables estimés ${euros(r.consommablesEstimes)} HT</span>` : ''}</td>
       <td>${plage(r.lignes.reduce((a2, l) => (l.debut < a2 ? l.debut : a2), r.lignes[0].debut), r.lignes.reduce((a2, l) => (l.fin > a2 ? l.fin : a2), r.lignes[0].fin))}</td>
@@ -804,11 +804,22 @@
         <table class="tableau"><thead><tr><th>Mois de retrait</th><th class="d">Réservations</th><th class="d">Remise HT</th><th class="d">Total HT</th></tr></thead><tbody>
         ${d.synthese.map(x => `<tr><td>${esc(moisTexte(x.mois))}</td><td class="d num">${x.reservations}</td><td class="d num">${x.remise ? `−${euros(x.remise)}` : '—'}</td><td class="d num">${euros(x.ht)}</td></tr>`).join('')}</tbody></table>
         <p class="discret">Montants des réservations hors annulations ; la facture fait foi (prolongations, consommables, carburant).</p>` : ''}
-      ${mesures.length ? `<h2>Appareils de mesure loués</h2><table class="tableau"><thead><tr><th>Appareil</th><th>Réservation</th><th>Certificat d'étalonnage</th></tr></thead><tbody>
-        ${mesures.map(l => `<tr><td><a href="/location/${esc(l.materiel)}">${esc(l.nom)}</a><br><span class="discret">${plage(l.debut, l.fin)}</span></td><td>${esc(l.numero)}</td><td>${l.certificats ? 'Copie jointe au bon de location' : 'Sur demande à l\'agence'}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${mesures.length ? `<h2>Appareils de mesure loués</h2><div class="tableau-defile"><table class="tableau"><thead><tr><th>Appareil</th><th>Réservation</th><th>N° de série</th><th>Certificat d'étalonnage</th></tr></thead><tbody>
+        ${mesures.map(l => `<tr><td><a href="/location/${esc(l.materiel)}">${esc(l.nom)}</a><br><span class="discret">${plage(l.debut, l.fin)}</span></td><td>${esc(l.numero)}</td><td>${l.series.length ? esc(l.series.join(', ')) : '<span class="discret">indiqué au retrait</span>'}</td>
+          <td>${l.certificats.length ? l.certificats.map(c => `<button type="button" class="btn btn-secondaire btn-petit" data-cert="${esc(c.id)}">Télécharger${c.serie && !l.series.length ? ` (n° ${esc(c.serie)})` : ''}</button> <span class="discret">valide jusqu'au ${esc(c.validite ? c.validite.split('-').reverse().join('/') : '—')}</span>`).join('<br>') : l.demandeCert ? 'Copie jointe au bon de location' : 'Sur demande à l\'agence'}</td></tr>`).join('')}</tbody></table></div>` : ''}
       ${d.demandes.length ? `<h2>Mes demandes</h2><table class="tableau"><thead><tr><th>Demande</th><th>Objet</th><th>Statut</th></tr></thead><tbody>
         ${d.demandes.map(x => `<tr><td>${esc(x.numero)}<br><span class="discret">${new Date(x.created_at).toLocaleDateString('fr-FR')}</span></td><td>${esc(x.libelle)}${x.objet ? `<br><span class="discret">${esc(x.objet)}</span>` : ''}</td><td>${esc(x.statutLibelle)}</td></tr>`).join('')}</tbody></table>` : ''}
       <p class="discret">Une question, une prolongation ? Appelez votre agence au <a href="tel:${URGENCE.telLien}">${esc(URGENCE.tel)}</a>.</p></div>`;
+    // Certificat d'étalonnage : téléchargé avec la session pro (lien privé, jamais public)
+    app.querySelectorAll('[data-cert]').forEach(b => b.addEventListener('click', async () => {
+      try {
+        const r = await fetch(`api/pro/documents/${b.dataset.cert}`, { credentials: 'same-origin' });
+        if (!r.ok) throw new Error();
+        const url = URL.createObjectURL(await r.blob());
+        const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.download = `certificat-etalonnage-${b.dataset.cert.slice(0, 8)}.${/pdf/.test(r.headers.get('content-type') || '') ? 'pdf' : 'jpg'}`;
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (e) { alert('Certificat indisponible : contactez l\'agence.'); }
+    }));
     document.getElementById('pro-sortir').addEventListener('click', async () => {
       try { await api('pro/logout', {}); } catch (e) { /* session déjà fermée */ }
       pro = null; const lien = document.getElementById('lien-pro'); if (lien) lien.textContent = 'Espace pro';
@@ -843,6 +854,7 @@
   function fiche(id) {
     const m = C.materiel(id);
     if (!m) { app.innerHTML = '<div class="conteneur vide-etat"><h1>Matériel introuvable</h1><a class="btn btn-secondaire" href="/location">Voir tout le matériel</a></div>'; return; }
+    if (m.retire) { app.innerHTML = `<div class="conteneur vide-etat"><h1>${esc(m.nom)}</h1><p>Ce matériel n'est plus proposé à la location.</p><a class="btn btn-secondaire" href="/categorie/${esc(m.cat)}">Voir les matériels de la même catégorie</a></div>`; return; }
     document.title = `${m.nom} — Tecniloc`;
     const cat = C.categorie(m.cat);
     const etat = { debut: datesChoisies ? datesChoisies.debut : '', fin: datesChoisies ? datesChoisies.fin : '', qte: 1, mois: null, jours: {} };
@@ -856,7 +868,7 @@
           <div class="fiche-visuel">${visuel(m)}${creditPhoto(m)}</div>
           <h1>${esc(m.nom)}</h1>
           <p>${esc(m.resume)}</p>
-          <p class="liens-fiche"><a class="btn btn-secondaire btn-petit" href="/location/${m.id}/fiche-produit">📄 Fiche produit à imprimer</a>${m.fiche ? ` <a class="btn btn-lien" href="${esc(m.fiche)}" target="_blank" rel="noopener">Fiche technique du fabricant (PDF)</a>` : ''}</p>
+          <p class="liens-fiche"><a class="btn btn-secondaire btn-petit" href="/location/${m.id}/fiche-produit">📄 Fiche produit à imprimer</a>${m.fiche ? ` <a class="btn btn-lien" href="${esc(m.fiche)}" target="_blank" rel="noopener">Fiche technique du fabricant (PDF)</a>` : ''}${m.notice ? ` <a class="btn btn-lien" href="${esc(m.notice)}" target="_blank" rel="noopener">Notice d'utilisation (PDF)</a>` : ''}</p>
           <div class="tarifs">
             <div class="tarif"><small>Jour</small><strong class="num">${euros(m.jour)}</strong><small>HT</small></div>
             <div class="tarif"><small>Week-end</small><strong class="num">${euros(m.weekend)}</strong><small>ven. soir → lun. matin</small></div>

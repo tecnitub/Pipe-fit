@@ -98,3 +98,20 @@ body.admin { background: var(--fond-gris); }
 .mouvement.masque { opacity: .55; }
 .compte-pro { display: grid; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--ligne); margin-bottom: 10px; }
 .compte-pro .mouvement { border: 0; padding-bottom: 0; }
+
+/* Matériels et documents gérés dans l'administration */
+.titre-ligne { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.pastille { font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--fond-gris); vertical-align: 1px; }
+.pastille.ajout { background: var(--ok-fond); color: var(--ok); }
+.pastille.modifie { background: #e8edf5; color: var(--marine); }
+.pastille.retire { background: var(--complet-fond); color: var(--erreur); }
+tr.masque td { opacity: .6; }
+#cherche-mat { width: 100%; margin-bottom: 10px; }
+.vignette-mat { max-width: 120px; max-height: 90px; border-radius: 6px; border: 1px solid var(--ligne); object-fit: contain; background: #fff; }
+.actions-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.case { display: flex !important; gap: 8px; align-items: flex-start; font-weight: 400; }
+.filtres { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 8px; }
+[data-validite][hidden] { display: none; }
+@media (max-width: 640px) { .volet-corps .grille-champs { grid-template-columns: 1fr; } }
+@media (min-width: 901px) { .admin .onglets { gap: 2px; } .admin .onglets a, .admin .onglets .btn-lien { padding-inline: 8px; font-size: .9rem; } }
+@media (min-width: 901px) and (max-width: 1400px) { .admin .marque-sous { display: none; } }

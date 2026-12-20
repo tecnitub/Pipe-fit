@@ -134,7 +134,7 @@
           ${lies.length ? `<h2>Accessoires à louer avec</h2>${ul(lies.map(x => `<a href="${U.materiel(x.id)}">${esc(x.nom)}</a> — ${euros(x.jour)} HT / jour`))}` : ''}
           ${m.conso.length ? `<h2>Consommables et options</h2>${ul(m.conso.map(c => `${esc(c.nom)}${c.ref ? ` (réf. ${esc(c.ref)})` : ''} : ${c.prix ? `${euros(c.prix)} HT / ${esc(c.unite)}` : esc(c.unite)}`))}` : ''}
           ${kits.length ? `<h2>Existe en kit</h2>${ul(kits.map(k => `<a href="${U.kit(k.id)}">${esc(k.nom)}</a>`))}` : ''}
-          <p><a href="${U.ficheProduit(m.id)}">Fiche produit à imprimer</a>${m.fiche ? ` · <a href="${esc(m.fiche)}">Fiche technique du fabricant</a>` : ''}</p>
+          <p><a href="${U.ficheProduit(m.id)}">Fiche produit à imprimer</a>${m.fiche ? ` · <a href="${esc(m.fiche)}">Fiche technique du fabricant</a>` : ''}${m.notice ? ` · <a href="${esc(m.notice)}">Notice d'utilisation</a>` : ''}</p>
           ${blocVitrine(ctx.vitrine, { materiel: m.id, max: 3, titre: 'Utilisé sur ces chantiers', seulRefs: true })}
         </div></div></div>`,
     };
@@ -440,7 +440,12 @@
     let p = null, index = true;
     if (!a) p = accueil(base, ctx);
     else if (a === 'location' && !b2) p = catalogue(base);
-    else if (a === 'location' && b2 && !c2) p = materiel(base, b2, ctx);
+    else if (a === 'location' && b2 && !c2 && C.materiel(b2) && C.materiel(b2).retire) {
+      // Matériel retiré de la location : l'adresse reste (liens, historique) mais n'est plus référencée
+      const m = C.materiel(b2), cat = C.categorie(m.cat) || C.CATEGORIES[0]; index = false;
+      p = simple(`${m.nom} | Tecniloc`, `${m.nom} n'est plus proposé à la location.`, esc(m.nom), [['Accueil', '/'], [cat.nom, U.categorie(cat.id)], [m.nom, U.materiel(m.id)]],
+        `<p>Ce matériel n'est plus proposé à la location. <a href="${U.categorie(cat.id)}">Voir les autres matériels « ${esc(cat.nom)} »</a> ou appelez l'agence.</p>`);
+    } else if (a === 'location' && b2 && !c2) p = materiel(base, b2, ctx);
     else if (a === 'location' && b2 && c2 === 'fiche-produit' && C.materiel(b2)) {
       const m = C.materiel(b2);
       p = { titre: `Fiche produit ${m.nom} | Tecniloc`, description: m.resume, canonique: U.materiel(m.id), fil: [], contenu: materiel(base, b2).contenu };

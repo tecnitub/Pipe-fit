@@ -98,13 +98,43 @@ Le parc (modèles, quantités, tarifs, cautions) et les zones de livraison se mo
 - **Avis Google** : pour une location rendue depuis moins de 14 jours, « Aujourd'hui » liste les clients à qui
   demander un avis ; boutons « Avis par e-mail » / « Avis par SMS » (message prêt avec le lien `LOCATION_AVIS_URL`)
   dans le volet de la réservation. La demande est notée dans l'historique et le client sort de la liste.
+- **Matériels** et **Documents** : voir « Matériels et documents gérés dans l'administration ».
 - **Parc** : unités libres aujourd'hui ; immobilisations (entretien, réparation, VGP) qui retirent du matériel de la location ;
   état des **étalonnages** des appareils de mesure (valide, à renouveler sous 30 jours, expiré, date à renseigner).
 - Une demande cochée « Mesures pour un rapport » affiche dans le volet : joindre la copie des certificats d'étalonnage.
 
+## Matériels et documents gérés dans l'administration
+
+Sans toucher au code, depuis `/admin` :
+
+- **Matériels** : liste avec recherche, pastilles « ajouté », « modifié », « retiré ». « Ajouter un matériel » ou
+  « Modifier » ouvre la fiche complète : nom, catégorie, nombre au parc, marque, référence, prix jour, valeur d'achat
+  (week-end, semaine et caution calculés si laissés vides), résumé, capacités, caractéristiques, fourni avec,
+  consommables (`nom ; prix ; unité ; réf.`), note, habilitation, appareil de mesure (avec ou sans certificat),
+  livraison obligatoire, porte-engin, photo (JPEG, PNG, WebP) et fiche technique (PDF). Le matériel est en ligne aussitôt :
+  page, catalogue, réservation, plan du site. « Retiré de la location » le sort du site (son adresse reste, non indexée)
+  sans toucher aux réservations passées. Sur une fiche d'origine, « Rétablir l'origine » annule les modifications ;
+  un matériel ajouté jamais réservé peut être supprimé.
+- **Documents** : dépôt d'un certificat d'étalonnage, rapport de VGP, rapport de contrôle, fiche technique, notice ou
+  autre document, par matériel, avec n° de série, date, fin de validité et organisme. Le nouveau document **remplace**
+  le précédent (même matériel, même type, même n° de série), archivé et toujours consultable. Les certificats d'étalonnage
+  renseignent les n° de série et dates de validité affichés sur la fiche (« Étalonnage et traçabilité ») et dans
+  « Parc ». Échéances à moins de 30 jours (ou dépassées) : pastille sur l'onglet, liste en tête de « Aujourd'hui »
+  avec « Déposer le nouveau ».
+- **Confidentialité** : certificats, VGP, rapports et documents internes ne sont jamais publics (`fichiers/prives/`,
+  servis à l'agence connectée) ; fiches techniques, notices et photos sont publiques (`/fichiers/<id>`). Dans le volet
+  d'une réservation, l'agence saisit les **n° de série remis** ; le client connecté à son espace pro télécharge le
+  certificat en vigueur pendant sa location (le plus récent par appareil), et seulement celui-là.
+- Stockage : tables `parc` et `documents` de la base, fichiers dans `fichiers/` à côté de la base (à sauvegarder avec
+  elle). Dépôt : PDF, JPEG, PNG ou WebP, 20 Mo au plus, contenu contrôlé. `/catalogue.js` est servi complété du parc
+  géré dans l'administration.
+- Limites : un matériel ajouté n'entre pas dans « Par besoin », les kits ni l'assistant « J'ai un chantier » (règles
+  écrites dans `besoins.js` et `chantiers.js`). Dans la démonstration, tout reste sur l'appareil (1,5 Mo par fichier).
+
 ## Bureaux de contrôle et diagnostic
 
-- **Étalonnage** : chaque appareil de mesure porte dans `catalogue.js` un champ
+- **Étalonnage** : renseigné en déposant les certificats dans l'onglet « Documents » (voir ci-dessus). Dans le code,
+  chaque appareil de mesure porte dans `catalogue.js` un champ
   `etalonnage: { certificat, unites: [{ serie, validite }] }`. `certificat: true` quand un certificat est remis avec
   l'appareil ; `unites` : un élément par appareil du parc, numéro de série et date de fin de validité (`AAAA-MM-JJ`).
   La fiche (site, page indexée, fiche à imprimer) affiche une rubrique « Étalonnage et traçabilité » : certificat,

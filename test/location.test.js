@@ -428,3 +428,84 @@ test('espace client pro : code d\'accès remis par l\'agence, réservations et s
   await json(`/api/admin/demandes/${dem.numero}`, { statut: 'sansSuite' }, { method: 'PUT', ...h });
   assert.strictEqual((await json('/api/pro/login', { email: contact.email, code: code2 })).status, 401);
 });
+
+test('administration : ajout et modification d\'un matériel, documents et certificats d\'étalonnage', async () => {
+  const cookie = (await json('/api/admin/login', { password: 'mot-de-passe-test' })).headers.get('set-cookie').split(';')[0];
+  const h = { headers: { Cookie: cookie } };
+  const deposer = (buf, type, acces) => fetch(`${base}/api/admin/fichiers?acces=${acces}`, { method: 'POST', headers: { 'Content-Type': type, Cookie: cookie }, body: buf }).then(async r => ({ status: r.status, body: await r.json() }));
+  const pdf = Buffer.from('%PDF-1.4\n% test\n'), png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+  // Dépôt réservé à l'agence, contenu contrôlé
+  assert.strictEqual((await fetch(`${base}/api/admin/fichiers`, { method: 'POST', headers: { 'Content-Type': 'application/pdf' }, body: pdf })).status, 401);
+  assert.strictEqual((await deposer(Buffer.from('<html>'), 'application/pdf', 'public')).status, 400);
+  assert.strictEqual((await deposer(pdf, 'text/html', 'public')).status, 415);
+  const photo = (await deposer(png, 'image/png', 'public')).body.fichier;
+  assert.match(photo, /^fichiers\/[0-9a-f-]{36}\.png$/);
+  assert.strictEqual((await fetch(`${base}/${photo}`)).headers.get('content-type'), 'image/png');
+
+  // Ajout d'un matériel : en ligne aussitôt (fiche, catalogue servi au navigateur)
+  const fiche = { nom: 'Carotteuse Hilti DD 150', cat: 'percage', marque: 'Hilti', parc: 2, valeur: 3000, jour: 60, resume: 'Carottage béton jusqu\'à 162 mm', caracs: 'Ø 8 à 162 mm\nMoteur 2 500 W', conso: 'Couronne Ø 52 ; 85 ; pièce', photo };
+  assert.strictEqual((await json('/api/admin/materiels', { ...fiche, jour: '' }, h)).status, 400);
+  if (!C.CATEGORIES.some(c => c.id === fiche.cat)) fiche.cat = C.CATEGORIES[0].id;
+  const a = await json('/api/admin/materiels', fiche, h);
+  assert.strictEqual(a.status, 201);
+  assert.strictEqual(a.body.id, 'carotteuse-hilti-dd-150');
+  assert.strictEqual(a.body.materiel.semaine, 240);
+  assert.strictEqual(a.body.materiel.caution, 900);
+  assert.ok((await fetch(`${base}/location/${a.body.id}`)).status === 200);
+  assert.ok((await (await fetch(`${base}/catalogue.js`)).text()).includes('carotteuse-hilti-dd-150'));
+  // Modification d'une fiche d'origine, puis retour à l'origine
+  const tig = C.materiel('tig'), jour = tig.jour;
+  const champs = { ...tig, caracs: tig.caracs.join('\n'), plage: tig.plage.join('\n'), inclus: tig.inclus.join('\n'), conso: tig.conso.map(c => `${c.nom} ; ${c.prix} ; ${c.unite}`).join('\n'), photo: '', fiche: '', weekend: '', semaine: '', caution: '', etalonnage: '' };
+  assert.strictEqual((await json('/api/admin/materiels/tig', { ...champs, jour: jour + 5 }, { method: 'PUT', ...h })).body.materiel.jour, jour + 5);
+  assert.strictEqual(C.materiel('tig').jour, jour + 5);
+  assert.strictEqual((await json('/api/admin/materiels/tig', null, { method: 'DELETE', ...h })).status, 200);
+  assert.strictEqual(C.materiel('tig').jour, jour);
+  // Retiré de la location : plus réservable, la fiche reste pour l'historique
+  await json(`/api/admin/materiels/${a.body.id}`, { ...fiche, retire: true }, { method: 'PUT', ...h });
+  assert.ok(!C.MATERIELS.some(m => m.id === a.body.id) && C.materiel(a.body.id));
+  const l = C.ajouterJours(lundi(), 35);
+  const resa = { lignes: [{ materiel: a.body.id, qte: 1, debut: l, fin: l }], assurance: false, attestation: true, cgl: true, livraison: { zone: 'agence' }, client };
+  assert.strictEqual((await json('/api/reservations', resa)).status, 400);
+  assert.strictEqual((await json(`/api/admin/materiels/${a.body.id}`, null, { method: 'DELETE', ...h })).status, 200);
+  assert.ok(!C.materiel(a.body.id));
+
+  // Certificat d'étalonnage : privé, remplace le précédent, visible par le client pro qui loue l'appareil
+  const vieux = (await deposer(pdf, 'application/pdf', 'prive')).body.fichier, neuf = (await deposer(pdf, 'application/pdf', 'prive')).body.fichier;
+  assert.match(neuf, /^[0-9a-f-]{36}\.pdf$/);
+  assert.strictEqual((await fetch(`${base}/fichiers/${neuf}`)).status, 404);
+  const doc = { materiel: 'camera-thermique', type: 'etalonnage', serie: 'SN-872-001', organisme: 'Testo Industrial Services', nomFichier: 'certificat.pdf' };
+  const hier = C.ajouterJours(C.aujourdhui(), -1);
+  assert.strictEqual((await json('/api/admin/documents', { ...doc, fichier: neuf, date: hier }, h)).status, 400); // validité manquante
+  const d1 = (await json('/api/admin/documents', { ...doc, fichier: vieux, date: C.ajouterJours(hier, -360), validite: C.ajouterJours(hier, 5) }, h)).body;
+  const d2 = await json('/api/admin/documents', { ...doc, fichier: neuf, date: hier, validite: C.ajouterJours(hier, 365) }, h);
+  assert.strictEqual(d2.status, 201);
+  const dd = (await json('/api/admin/donnees', null, h)).body;
+  assert.ok(dd.documents.find(x => x.id === d1.id).archive);
+  assert.deepStrictEqual(C.materiel('camera-thermique').etalonnage.unites, [{ serie: 'SN-872-001', validite: C.ajouterJours(hier, 365) }]);
+  assert.strictEqual((await fetch(`${base}/api/admin/documents/${d2.body.id}/fichier`, h)).status, 200);
+  assert.strictEqual((await fetch(`${base}/api/admin/documents/${d2.body.id}/fichier`)).status, 401);
+
+  const contact = { nom: 'Contrôle', tel: '06 55 44 33 22', email: 'mesure@controle-exemple.fr' };
+  const cp = await json('/api/demandes', { ...contact, type: 'compte-pro', societe: 'Contrôle Exemple', siret: '987 654 321 00012', details: {} });
+  await json(`/api/admin/demandes/${cp.body.numero}`, { remise: 5, statut: 'acceptee' }, { method: 'PUT', ...h });
+  const code = (await json(`/api/admin/demandes/${cp.body.numero}/acces`, {}, h)).body.code;
+  const sid = (await json('/api/pro/login', { email: contact.email, code })).headers.get('set-cookie').split(';')[0];
+  const r = await json('/api/reservations', { ...resa, lignes: [{ materiel: 'camera-thermique', qte: 1, debut: l, fin: C.ajouterJours(l, 1) }], client: contact }, { headers: { Cookie: sid } });
+  assert.strictEqual(r.status, 201);
+  assert.strictEqual((await json(`/api/admin/reservations/${r.body.numero}`, { series: { index: 0, series: ['SN-872-001'] } }, { method: 'PUT', ...h })).status, 200);
+  const pro = (await json('/api/pro/donnees', null, { headers: { Cookie: sid } })).body;
+  const ligne = pro.reservations.find(x => x.numero === r.body.numero).lignes[0];
+  assert.deepStrictEqual(ligne.series, ['SN-872-001']);
+  assert.deepStrictEqual(ligne.certificats.map(c => c.id), [d2.body.id]);
+  assert.strictEqual((await fetch(`${base}/api/pro/documents/${d2.body.id}`, { headers: { Cookie: sid } })).status, 200);
+  assert.strictEqual((await fetch(`${base}/api/pro/documents/${d1.id}`, { headers: { Cookie: sid } })).status, 404);
+  assert.strictEqual((await fetch(`${base}/api/pro/documents/${d2.body.id}`)).status, 401);
+  // Échéances : certificat expirant sous 30 jours, puis suppression
+  assert.strictEqual((await json(`/api/admin/documents/${d2.body.id}`, null, { method: 'DELETE', ...h })).status, 200);
+  const apres = (await json('/api/admin/donnees', null, h)).body;
+  assert.ok(!apres.documents.find(x => x.id === d1.id).archive);
+  assert.ok(apres.echeances.some(e => e.id === d1.id));
+  await json(`/api/admin/reservations/${r.body.numero}`, { statut: 'annulee' }, { method: 'PUT', ...h });
+  await json(`/api/admin/documents/${d1.id}`, null, { method: 'DELETE', ...h });
+  assert.deepStrictEqual(C.materiel('camera-thermique').etalonnage.unites, []);
+});

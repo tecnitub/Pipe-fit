@@ -22,9 +22,17 @@ const PARTAGES = { '/catalogue.js': path.join(__dirname, 'catalogue.js'), '/mote
 const AVIS_URL = /^https:\/\//.test(process.env.LOCATION_AVIS_URL || '') ? process.env.LOCATION_AVIS_URL : '';
 const SITE_URL = String(process.env.LOCATION_SITE_URL || '').replace(/\/+$/, '');
 const MAX_JSON = 256 * 1024, SESSION_HEURES = 12, SESSION_PRO_JOURS = 30;
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+// Fichiers déposés dans l'administration : public/ (photos, fiches techniques, notices) servi à /fichiers/… ;
+// prives/ (certificats d'étalonnage, VGP, rapports) servi seulement à l'agence et au client pro qui a loué l'appareil
+const FICHIERS = path.join(path.dirname(DB_FILE), 'fichiers');
+const MAX_FICHIER = 20 * 1024 * 1024;
+const TYPES_FICHIER = { 'application/pdf': ['pdf', b => b.subarray(0, 5).toString() === '%PDF-'], 'image/jpeg': ['jpg', b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  'image/png': ['png', b => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))], 'image/webp': ['webp', b => b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP'] };
+const NOM_FICHIER = /^[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/;
+const MIME = { '.webp': 'image/webp', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+for (const d of ['public', 'prives']) fs.mkdirSync(path.join(FICHIERS, d), { recursive: true });
 const db = new DatabaseSync(DB_FILE);
 db.exec(`PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS reservations (numero TEXT PRIMARY KEY, email TEXT, statut TEXT, data TEXT NOT NULL, created_at TEXT, updated_at TEXT);
@@ -34,6 +42,8 @@ db.exec(`PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS vitrine (id TEXT PRIMARY KEY, type TEXT, data TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS acces_pro (email TEXT PRIMARY KEY, hash TEXT NOT NULL, numero TEXT, created_at TEXT);
   CREATE TABLE IF NOT EXISTS sessions_pro (sid TEXT PRIMARY KEY, email TEXT NOT NULL, created_at TEXT);
+  CREATE TABLE IF NOT EXISTS parc (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, data TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS blocages (id TEXT PRIMARY KEY, data TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, created_at TEXT);
   CREATE TABLE IF NOT EXISTS config (key TEXT PRIMARY KEY, value TEXT);`);
@@ -89,6 +99,30 @@ function clientPro(req) {
   if (Date.now() - new Date(s.created_at) > SESSION_PRO_JOURS * 86400000) { db.prepare('DELETE FROM sessions_pro WHERE sid = ?').run(s.sid); return null; }
   return compteActif(s.email);
 }
+// Parc géré dans l'administration : fiches modifiées ou ajoutées, documents ; appliqué au catalogue partagé (C)
+const parcPerso = () => db.prepare('SELECT * FROM parc').all().map(x => ({ ...JSON.parse(x.data), id: x.id }));
+const enregistrerParc = x => { const { id, ...data } = x; db.prepare('INSERT INTO parc (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(id, JSON.stringify(data)); };
+const documents = () => db.prepare('SELECT * FROM documents').all().map(x => ({ ...JSON.parse(x.data), id: x.id })).sort((a, b) => (a.date < b.date ? 1 : -1));
+const enregistrerDocument = x => { const { id, ...data } = x; db.prepare('INSERT INTO documents (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').run(id, JSON.stringify(data)); };
+let persoPublic = null;
+function appliquerParc() { persoPublic = M.perso(parcPerso(), documents()); C.appliquerParc(persoPublic); }
+appliquerParc();
+function envoyerFichier(req, res, f, nom, mime) {
+  fs.readFile(f, (err, buf) => {
+    if (err) return fail(res, 404, 'Fichier introuvable');
+    res.writeHead(200, { 'Content-Type': mime, 'Cache-Control': 'private, no-store', 'Content-Disposition': `inline; filename="${String(nom).replace(/[^\w.-]/g, '_')}"` });
+    res.end(req.method === 'HEAD' ? undefined : buf);
+  });
+}
+const mimeDe = f => MIME[path.extname(f)] || 'application/octet-stream';
+function lireFichier(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > MAX_FICHIER) { reject(M.erreur('Fichier trop volumineux (20 Mo au plus)', 413)); req.destroy(); return; } chunks.push(c); });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
 const une = numero => { const r = db.prepare('SELECT * FROM reservations WHERE numero = ?').get(numero); return r && versObjet(r); };
 function enregistrer(r, nouvelle) {
   const { numero, statut, created_at, updated_at, ...data } = r;
@@ -138,6 +172,7 @@ function tropDeTentatives(req, cle, max, minutes) {
 /* ---------- API ---------- */
 async function api(req, res, url) {
   const p = url.pathname, m = req.method, q = url.searchParams;
+  let mm0;
 
   // Unités libres jour par jour (aucune donnée client)
   if (p === '/api/disponibilites' && m === 'GET') {
@@ -205,7 +240,16 @@ async function api(req, res, url) {
   if (p === '/api/pro/donnees' && m === 'GET') {
     const c = clientPro(req);
     if (!c) return fail(res, 401, 'Connexion requise');
-    return send(res, 200, M.vuePro(c, toutes(), demandes()));
+    return send(res, 200, M.vuePro(c, toutes(), demandes(), documents()));
+  }
+  // Certificat d'un appareil loué par ce client : seulement ceux que lui donne vuePro
+  if ((mm0 = p.match(/^\/api\/pro\/documents\/([0-9a-f-]{36})$/)) && m === 'GET') {
+    const c = clientPro(req);
+    if (!c) return fail(res, 401, 'Connexion requise');
+    const ok = M.vuePro(c, toutes(), demandes(), documents()).reservations.some(r => r.lignes.some(l => l.certificats.some(d => d.id === mm0[1])));
+    const d = ok && documents().find(x => x.id === mm0[1]);
+    if (!d) return fail(res, 404, 'Document introuvable');
+    return envoyerFichier(req, res, path.join(FICHIERS, 'prives', d.fichier), d.nomFichier, mimeDe(d.fichier));
   }
 
   // Suivi et annulation : numéro + e-mail de la réservation (sans compte client)
@@ -234,7 +278,8 @@ async function api(req, res, url) {
     db.prepare('DELETE FROM sessions WHERE sid = ?').run(empreinte(cookies(req).loc_sid));
     return send(res, 200, { ok: true }, { 'Set-Cookie': 'loc_sid=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0' });
   }
-  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages(), urgences: urgences(), demandes: demandes(), annonces: annonces(), vitrine: contenus(), google: google(), acces: accesPro(), config: { avisUrl: AVIS_URL } });
+  if (p === '/api/admin/donnees' && m === 'GET') return send(res, 200, { reservations: toutes(), blocages: blocages(), urgences: urgences(), demandes: demandes(), annonces: annonces(), vitrine: contenus(), google: google(), acces: accesPro(),
+    parc: parcPerso(), documents: documents(), perso: persoPublic, echeances: M.echeances(documents()), config: { avisUrl: AVIS_URL } });
   let mm;
   if ((mm = p.match(/^\/api\/admin\/urgences\/(URG-\d{4}-\d{4,})$/)) && m === 'PUT') {
     const b = await lireJSON(req);
@@ -270,6 +315,67 @@ async function api(req, res, url) {
       db.prepare('DELETE FROM sessions_pro WHERE email = ?').run(d.email);
     });
     return send(res, 201, { code, email: d.email });
+  }
+  /* --- Fichiers, documents et fiches matériel --- */
+  if (p === '/api/admin/fichiers' && m === 'POST') {
+    const t = TYPES_FICHIER[String(req.headers['content-type'] || '').split(';')[0].trim()];
+    if (!t) return fail(res, 415, 'Fichier PDF, JPEG, PNG ou WebP attendu');
+    const prive = q.get('acces') !== 'public';
+    const buf = await lireFichier(req);
+    if (!buf.length || !t[1](buf)) return fail(res, 400, 'Le contenu du fichier ne correspond pas à son type');
+    const nom = `${crypto.randomUUID()}.${t[0]}`;
+    fs.writeFileSync(path.join(FICHIERS, prive ? 'prives' : 'public', nom), buf);
+    return send(res, 201, { fichier: prive ? nom : `fichiers/${nom}`, prive, taille: buf.length });
+  }
+  if (p === '/api/admin/documents' && m === 'POST') {
+    const b = await lireJSON(req);
+    const t = C.TYPES_DOC[b.type];
+    const f = M.texte(b.fichier, 80), nom = t && !t.prive ? f.replace(/^fichiers\//, '') : f;
+    if (!t || !NOM_FICHIER.test(nom) || (!t.prive && !f.startsWith('fichiers/')) || !fs.existsSync(path.join(FICHIERS, t.prive ? 'prives' : 'public', nom))) return fail(res, 400, 'Déposez d\'abord le fichier');
+    const d = transaction(() => {
+      const d = M.document(b, crypto.randomUUID(), { fichier: f });
+      const tous = documents(); tous.push(d);
+      M.archiverAnciens(tous, d);
+      tous.forEach(enregistrerDocument);
+      return d;
+    });
+    appliquerParc();
+    return send(res, 201, d);
+  }
+  if ((mm = p.match(/^\/api\/admin\/documents\/([0-9a-f-]{36})(\/fichier)?$/))) {
+    const d = documents().find(x => x.id === mm[1]);
+    if (!d) return fail(res, 404, 'Document introuvable');
+    if (mm[2] && m === 'GET') return envoyerFichier(req, res, C.TYPES_DOC[d.type].prive ? path.join(FICHIERS, 'prives', d.fichier) : path.join(FICHIERS, 'public', d.fichier.replace(/^fichiers\//, '')), d.nomFichier, mimeDe(d.fichier));
+    if (!mm[2] && m === 'DELETE') {
+      db.prepare('DELETE FROM documents WHERE id = ?').run(d.id);
+      const f = C.TYPES_DOC[d.type].prive ? path.join(FICHIERS, 'prives', d.fichier) : path.join(FICHIERS, 'public', d.fichier.replace(/^fichiers\//, ''));
+      fs.rmSync(f, { force: true });
+      // Le document précédent redevient celui en vigueur
+      const prec = documents().filter(x => x.archive && x.materiel === d.materiel && x.type === d.type && (x.serie || '') === (d.serie || ''))[0];
+      if (prec && !d.archive) { prec.archive = false; enregistrerDocument(prec); }
+      appliquerParc();
+      return send(res, 200, { ok: true });
+    }
+  }
+  if (p === '/api/admin/materiels' && m === 'POST') {
+    const x = M.materielAdmin(await lireJSON(req), { existants: [...C.MATERIELS, ...C.RETIRES].map(y => y.id) });
+    enregistrerParc(x); appliquerParc();
+    return send(res, 201, { ...x, materiel: C.materiel(x.id) });
+  }
+  if ((mm = p.match(/^\/api\/admin\/materiels\/([a-z0-9-]{1,60})$/)) && (m === 'PUT' || m === 'DELETE')) {
+    const actuel = C.materiel(mm[1]), entree = parcPerso().find(y => y.id === mm[1]);
+    if (!actuel) return fail(res, 404, 'Matériel introuvable');
+    if (m === 'DELETE') {
+      // Fiche d'origine : on revient au fichier catalogue.js ; matériel ajouté : supprimé s'il n'a jamais été réservé
+      if (!entree) return fail(res, 400, 'Fiche d\'origine non modifiée');
+      if (entree.ajout && toutes().some(r => r.lignes.some(l => l.materiel === mm[1]))) return fail(res, 409, 'Matériel déjà réservé : retirez-le de la location plutôt que de le supprimer');
+      db.prepare('DELETE FROM parc WHERE id = ?').run(mm[1]); appliquerParc();
+      return send(res, 200, { ok: true });
+    }
+    const x = M.materielAdmin(await lireJSON(req), { id: mm[1] });
+    x.ajout = entree ? !!entree.ajout : !C.BRUTS.some(y => y.id === mm[1]);
+    enregistrerParc(x); appliquerParc();
+    return send(res, 200, { ...x, materiel: C.materiel(x.id) });
   }
   if (p === '/api/admin/vitrine' && m === 'POST') {
     const b = await lireJSON(req);
@@ -363,6 +469,21 @@ function planDuSite(req, res) {
 
 /* ---------- Fichiers statiques ---------- */
 function statique(req, res, url) {
+  // Catalogue partagé, complété du parc géré dans l'administration
+  if (url.pathname === '/catalogue.js') {
+    const code = fs.readFileSync(PARTAGES['/catalogue.js'], 'utf8') + `\n;self.Catalogue.appliquerParc(${JSON.stringify(persoPublic)});\n`;
+    res.writeHead(200, { 'Content-Type': MIME['.js'], 'Cache-Control': 'no-cache' });
+    return res.end(req.method === 'HEAD' ? undefined : code);
+  }
+  const fm = url.pathname.match(/^\/fichiers\/([^/]+)$/);
+  if (fm) {
+    if (!NOM_FICHIER.test(fm[1])) return fail(res, 404, 'Introuvable');
+    return fs.readFile(path.join(FICHIERS, 'public', fm[1]), (err, buf) => {
+      if (err) return fail(res, 404, 'Introuvable');
+      res.writeHead(200, { 'Content-Type': mimeDe(fm[1]), 'Cache-Control': 'public, max-age=86400' });
+      res.end(req.method === 'HEAD' ? undefined : buf);
+    });
+  }
   let f = PARTAGES[url.pathname];
   if (!f) {
     let rel;
@@ -389,7 +510,7 @@ const SERVEUR = HS.creerServeur(async (req, res) => {
     if (url.pathname === '/sitemap.xml') return planDuSite(req, res);
     if (url.pathname === '/index.html') { res.writeHead(301, { Location: '/' }); return res.end(); }
     if (url.pathname.length > 1 && url.pathname.endsWith('/')) { res.writeHead(301, { Location: url.pathname.replace(/\/+$/, '') + url.search }); return res.end(); }
-    if (url.pathname !== '/admin' && !PARTAGES[url.pathname] && !path.extname(url.pathname)) return pageSite(req, res, url);
+    if (url.pathname !== '/admin' && !PARTAGES[url.pathname] && !path.extname(url.pathname) && !url.pathname.startsWith('/fichiers/')) return pageSite(req, res, url);
     return statique(req, res, url);
   } catch (e) {
     if (!e.status) console.error(e);

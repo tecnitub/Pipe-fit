@@ -49,7 +49,8 @@
     { src: 'photos/axxair-caisse.jpg', legende: 'Caisse bois de transport' },
   ];
 
-  const MATERIELS = [
+  // Fiches écrites dans ce fichier ; l'administration peut les modifier, en ajouter ou en retirer (appliquerParc)
+  const BRUTS = [
     /* --- Sertissage --- */
     { id: 'sertisseuse', photo: 'photos/sertisseuse.jpg', cat: 'sertissage', picto: 'sertisseuse', nom: 'Sertisseuse à batterie REMS Akku-Press 22 V ACC', marque: 'REMS', ref: '576011 R220', parc: 2, valeur: 2384, jour: 50, poids: 3.3,
       fiche: 'https://www.rems.de/dl/10_cat/fra-BEL/sections/REMS-Akku-Press-22-V-ACC-fra-BEL.pdf', site: 'https://www.rems.de',
@@ -553,13 +554,17 @@
       note: 'Livraison, raccordement et mise en service par nos techniciens : étude préalable du site (accès, stockage du fioul, évacuation des fumées).',
       conso: [{ nom: 'Fioul domestique livré', prix: 1.25, unite: 'litre' }, { nom: 'Raccordement et mise en service', prix: kw >= 600 ? 1200 : 450, unite: 'forfait' },
         { nom: 'Déplacement de dépannage', prix: 180, unite: 'intervention' }] })),
-  ].map(m => ({
+  ];
+  const normaliser = m => ({
     ...m,
     weekend: m.weekend || Math.round(m.jour * 1.5),
     semaine: m.semaine || m.jour * 4,
     caution: m.caution || Math.max(100, Math.round(m.valeur * 0.3 / 50) * 50),
     caracs: m.caracs || [], inclus: m.inclus || [], plage: m.plage || [], conso: m.conso || [],
-  }));
+  });
+  // MATERIELS : matériels proposés à la location ; RETIRES : retirés par l'agence (anciennes réservations, liens existants)
+  const MATERIELS = BRUTS.map(normaliser);
+  const RETIRES = [];
 
   // Livraison et reprise sur chantier (aller + retour)
   const LIVRAISONS = [
@@ -584,7 +589,40 @@
   function aujourdhui() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
   function* jours(debut, fin) { for (let s = debut; s <= fin; s = ajouterJours(s, 1)) yield s; }
 
-  const materiel = id => MATERIELS.find(m => m.id === id);
+  const materiel = id => MATERIELS.find(m => m.id === id) || RETIRES.find(m => m.id === id);
+
+  /* ---------- Parc géré dans l'administration ----------
+     p.materiels : [{ id, ajout, champs }] (fiche modifiée ou ajoutée, champs.retire = retirée de la location) ;
+     p.unites : { idMateriel: [{ serie, validite }] } (certificats d'étalonnage déposés) ;
+     p.docs : { idMateriel: { fiche, notice } } (fiche technique et notice déposées, publiques).
+     Les tableaux MATERIELS et RETIRES sont modifiés sur place : les autres modules gardent leurs références. */
+  const TYPES_DOC = {
+    etalonnage: { nom: 'Certificat d\'étalonnage', court: 'Étalonnage', prive: true, validite: true },
+    vgp: { nom: 'Rapport de vérification générale périodique (VGP)', court: 'VGP', prive: true, validite: true },
+    controle: { nom: 'Rapport de contrôle ou d\'entretien', court: 'Contrôle', prive: true, validite: false },
+    fiche: { nom: 'Fiche technique du fabricant', court: 'Fiche technique', prive: false, validite: false },
+    notice: { nom: 'Notice d\'utilisation', court: 'Notice', prive: false, validite: false },
+    autre: { nom: 'Autre document interne', court: 'Autre', prive: true, validite: false },
+  };
+  function appliquerParc(p) {
+    p = p || {};
+    const liste = BRUTS.map(m => JSON.parse(JSON.stringify(m)));
+    for (const x of p.materiels || []) {
+      const i = liste.findIndex(m => m.id === x.id);
+      if (i >= 0) liste[i] = { ...liste[i], ...x.champs, id: x.id, modifie: true };
+      else if (x.ajout) liste.push({ ...x.champs, id: x.id, ajout: true });
+    }
+    for (const m of liste) {
+      const u = p.unites && p.unites[m.id];
+      if (u && u.length) m.etalonnage = { certificat: m.etalonnage ? m.etalonnage.certificat !== false : true, unites: u };
+      const d = p.docs && p.docs[m.id];
+      if (d && d.fiche) m.fiche = d.fiche;
+      if (d && d.notice) m.notice = d.notice;
+    }
+    MATERIELS.length = 0; RETIRES.length = 0;
+    liste.map(normaliser).forEach(m => (m.retire ? RETIRES : MATERIELS).push(m));
+    return MATERIELS.length;
+  }
 
   /* ---------- Étalonnage des appareils de mesure ----------
      Dans chaque matériel concerné : etalonnage: { certificat: true si un certificat est remis avec l'appareil,
@@ -680,6 +718,7 @@
     const out = lignes.map(l => {
       const m = materiel(l.materiel);
       if (!m) throw new Error('Matériel inconnu');
+      if (m.retire) throw new Error(`${m.nom} : n'est plus proposé à la location`);
       const qte = Math.floor(+l.qte);
       if (!(qte >= 1 && qte <= m.parc)) throw new Error(`${m.nom} : quantité entre 1 et ${m.parc}`);
       controlerPeriode(l.debut, l.fin, ctx);
@@ -714,7 +753,7 @@
   const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
   const dateCourte = s => { const d = enDate(s); return d ? `${JOURS[d.getUTCDay()]} ${d.getUTCDate()} ${MOIS[d.getUTCMonth()]}` : ''; };
 
-  return { TVA, ASSURANCE, REMISE_LONGUE, REMISES_LONGUES, REMISE_PRO_MAX, remiseLongue, texteRemises, DUREE_MAX, PORTE_ENGIN, CATEGORIES, MATERIELS, LIVRAISONS, STATUTS, STATUTS_BLOQUANTS,
+  return { BRUTS, RETIRES, TYPES_DOC, appliquerParc, normaliser, TVA, ASSURANCE, REMISE_LONGUE, REMISES_LONGUES, REMISE_PRO_MAX, remiseLongue, texteRemises, DUREE_MAX, PORTE_ENGIN, CATEGORIES, MATERIELS, LIVRAISONS, STATUTS, STATUTS_BLOQUANTS,
     materiel, categorie, enDate, ajouterJours, ecart, jourSemaine, aujourdhui, estWeekend, prixUnitaire, controlerPeriode,
     occupation, disponibles, calendrier, totaliser, euros, dateCourte, dateFr, etalonnage, etalonnageLignes, MOIS, JOURS };
 });

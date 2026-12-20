@@ -115,6 +115,14 @@
       r.avisDemande = maintenant;
       r.historique.push({ statut: r.statut, date: maintenant, par: 'agence', detail: 'Avis Google demandé au client' });
     }
+    // N° de série remis au client (appareils étalonnés, engins à VGP) : relie la location aux certificats de ces unités
+    if (b.series) {
+      const i = Math.floor(+b.series.index), l = r.lignes[i];
+      if (!l) throw erreur('Ligne introuvable');
+      const series = (Array.isArray(b.series.series) ? b.series.series : String(b.series.series || '').split(/[,;\n]/)).map(x => texte(x, 60)).filter(Boolean);
+      if (series.length > l.qte) throw erreur(`${l.qte} n° de série au plus pour cette ligne`);
+      if (series.length) l.series = [...new Set(series)]; else delete l.series;
+    }
     if (b.etatRetour != null) r.etatRetour = texte(b.etatRetour, 1000);
     if (b.note != null) r.note = texte(b.note, 2000);
     r.updated_at = maintenant;
@@ -309,7 +317,7 @@
   const normaliserCode = c => texte(c, 20).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.{4})$/, '$1-$2');
   const moisDe = r => (r.lignes.reduce((a, l) => (l.debut < a ? l.debut : a), r.lignes[0] ? r.lignes[0].debut : r.created_at.slice(0, 10))).slice(0, 7);
   // Tableau de bord du client : réservations et demandes de son adresse e-mail, synthèse par mois de retrait
-  function vuePro(compte, reservations = [], demandes = []) {
+  function vuePro(compte, reservations = [], demandes = [], documents = []) {
     const rs = reservations.filter(r => r.client && r.client.email === compte.email).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
     const synthese = {};
     rs.filter(r => r.statut !== 'annulee').forEach(r => {
@@ -319,12 +327,101 @@
     return {
       compte: { email: compte.email, societe: compte.societe, remise: compte.remise, mensuelle: compte.mensuelle, numero: compte.numero },
       reservations: rs.map(r => ({ ...vueClient(r), chantier: r.chantier, reference: r.reference, certificats: !!r.certificats,
-        lignes: r.lignes.map(l => ({ materiel: l.materiel, nom: l.nom, qte: l.qte, debut: l.debut, fin: l.fin, jours: l.jours, montant: l.montant, etalonnage: !!(C.materiel(l.materiel) && C.materiel(l.materiel).etalonnage) })) })),
+        lignes: r.lignes.map(l => ({ materiel: l.materiel, nom: l.nom, qte: l.qte, debut: l.debut, fin: l.fin, jours: l.jours, montant: l.montant, series: l.series || [],
+          etalonnage: !!(C.materiel(l.materiel) && C.materiel(l.materiel).etalonnage), certificats: r.statut === 'annulee' ? [] : documentsLocation(l, documents) })) })),
       demandes: demandes.filter(d => d.email === compte.email).map(d => ({ numero: d.numero, type: d.type, libelle: S.TYPES[d.type], statut: d.statut, statutLibelle: S.STATUTS[d.statut], created_at: d.created_at,
         objet: d.details ? d.details.nom || d.details.titre || d.details.materiels || d.details.recherche || d.details.typeSite || '' : '' })),
       synthese: Object.values(synthese).sort((a, b) => (a.mois < b.mois ? 1 : -1)),
     };
   }
 
-  return { erreur, texte, creer, avis, reference, modifierContenu, noteGoogle, vueVitrine, SOURCES_AVIS, TYPES_REFERENCE, codeAcces, normaliserCode, vuePro, comptesPro, demande, modifierDemande, annonce, modifierAnnonce, vueAnnonce, vueClient, annulerParClient, modifierAdmin, blocage, numero, verifierDisponibilite, STATUTS_URGENCE, urgence, modifierUrgence };
+  /* ---------- Parc géré dans l'administration : fiches matériel et documents ---------- */
+  const lignes = (v, max = 30) => (Array.isArray(v) ? v : String(v || '').split('\n')).map(x => texte(x, 300)).filter(Boolean).slice(0, max);
+  const montant = (v, max = 1000000) => { const n = Math.round(+String(v == null ? '' : v).replace(',', '.').replace(/\s/g, '') * 100) / 100; return n > 0 && n <= max ? n : null; };
+  const slug = t => texte(t, 80).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'materiel';
+  const FICHIER_PUBLIC = /^fichiers\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/;
+  // Consommables saisis une ligne par article : « nom ; prix HT ; unité » (prix vide ou 0 : sur devis)
+  function consommables(v) {
+    return lignes(v, 20).map(l => {
+      const [nom, prix, unite, ref] = l.split(';').map(x => x.trim());
+      const p = montant(prix, 100000);
+      return nom ? { nom: texte(nom, 160), prix: p || 0, unite: texte(unite, 30) || (p ? 'pièce' : 'sur devis'), ...(ref ? { ref: texte(ref, 60) } : {}) } : null;
+    }).filter(Boolean);
+  }
+  // Fiche d'un matériel saisie dans l'administration. existant : identifiants déjà pris (ajout).
+  // Rend { id, ajout, champs } ; seuls les champs du formulaire remplacent ceux de la fiche d'origine.
+  function materielAdmin(b = {}, { id, existants = [] } = {}) {
+    const ajout = !id;
+    const champs = {
+      nom: texte(b.nom, 140), cat: texte(b.cat, 30), marque: texte(b.marque, 80), ref: texte(b.ref, 80),
+      parc: Math.floor(+b.parc), valeur: montant(b.valeur), jour: montant(b.jour, 10000),
+      resume: texte(b.resume, 400), plage: lignes(b.plage), caracs: lignes(b.caracs), inclus: lignes(b.inclus), conso: consommables(b.conso),
+      note: texte(b.note, 600), caces: texte(b.caces, 600), porteEngin: oui(b.porteEngin), livraisonObligatoire: oui(b.livraisonObligatoire), retire: oui(b.retire),
+    };
+    if (b.conso === undefined && !ajout) delete champs.conso; // consommables non modifiés : ceux de la fiche d'origine restent
+    if (champs.nom.length < 3) throw erreur('Nom du matériel obligatoire');
+    if (!C.CATEGORIES.some(c => c.id === champs.cat)) throw erreur('Choisissez la catégorie');
+    if (!(champs.parc >= 1 && champs.parc <= 99)) throw erreur('Nombre au parc entre 1 et 99 (pour ne plus louer : « Retiré de la location »)');
+    if (!champs.valeur) throw erreur('Valeur d\'achat HT obligatoire (sert au calcul de la caution)');
+    if (!champs.jour) throw erreur('Prix jour HT obligatoire');
+    if (!champs.resume) throw erreur('Résumé obligatoire (affiché sur les cartes et la fiche)');
+    for (const k of ['weekend', 'semaine', 'caution']) { const v = montant(b[k], 1000000); if (b[k] != null && String(b[k]).trim() !== '' && !v) throw erreur(`Prix ${k} invalide`); champs[k] = v || 0; }
+    const poids = montant(b.poids, 100000); champs.poids = poids || 0;
+    if (b.etalonnage === 'certificat' || b.etalonnage === 'sans-certificat') champs.etalonnage = { certificat: b.etalonnage === 'certificat', unites: [] };
+    else champs.etalonnage = null;
+    const photo = texte(b.photo, 80), fiche = texte(b.fiche, 80);
+    if (photo) { if (!FICHIER_PUBLIC.test(photo) || /\.pdf$/.test(photo)) throw erreur('Photo invalide'); champs.photo = photo; champs.photoAgence = true; }
+    if (fiche) { if (!FICHIER_PUBLIC.test(fiche) || !/\.pdf$/.test(fiche)) throw erreur('Fiche technique : PDF attendu'); champs.fiche = fiche; }
+    if (ajout) { champs.picto = champs.cat; champs.modeleAConfirmer = false; }
+    let ident = id;
+    if (ajout) { const base = slug(champs.nom); ident = base; for (let n = 2; existants.includes(ident); n++) ident = `${base}-${n}`; }
+    return { id: ident, ajout, champs };
+  }
+  // Document déposé pour un matériel (certificat, VGP, fiche…) ; fichier : nom du fichier enregistré par le serveur
+  function document(b = {}, id, { fichier, maintenant = new Date().toISOString() } = {}) {
+    const m = C.materiel(texte(b.materiel, 60)), t = C.TYPES_DOC[texte(b.type, 20)];
+    if (!m) throw erreur('Matériel inconnu');
+    if (!t) throw erreur('Type de document inconnu');
+    if (!fichier) throw erreur('Fichier manquant');
+    const r = { id, materiel: m.id, type: texte(b.type, 20), titre: texte(b.titre, 140), serie: texte(b.serie, 60), date: texte(b.date, 10), validite: texte(b.validite, 10),
+      organisme: texte(b.organisme, 100), fichier, nomFichier: texte(b.nomFichier, 140) || 'document', archive: false, created_at: maintenant };
+    if (!C.enDate(r.date)) throw erreur('Date du document obligatoire');
+    if (r.date > C.aujourdhui()) throw erreur('La date du document est dans le futur');
+    if (t.validite && !C.enDate(r.validite)) throw erreur('Date de fin de validité obligatoire');
+    if (r.validite && (!C.enDate(r.validite) || r.validite <= r.date)) throw erreur('La fin de validité doit suivre la date du document');
+    if (!t.validite) r.validite = r.validite && C.enDate(r.validite) ? r.validite : '';
+    if (r.type === 'etalonnage' && !r.serie && m.parc > 1) throw erreur('N° de série obligatoire : plusieurs appareils au parc');
+    return r;
+  }
+  // Un nouveau document remplace le précédent du même matériel, du même type et du même n° de série (archivé, consultable)
+  const memeCible = (a, b) => a.materiel === b.materiel && a.type === b.type && (a.serie || '') === (b.serie || '');
+  function archiverAnciens(documents, nouveau) {
+    documents.filter(d => d !== nouveau && !d.archive && memeCible(d, nouveau) && d.date <= nouveau.date).forEach(d => { d.archive = true; });
+  }
+  // Ce que le site reçoit : fiches modifiées ou ajoutées, n° de série et validités, fiches techniques et notices déposées
+  function perso(parc = [], documents = []) {
+    const actifs = documents.filter(d => !d.archive), unites = {}, docs = {};
+    for (const d of actifs.filter(x => x.type === 'etalonnage')) (unites[d.materiel] = unites[d.materiel] || []).push({ serie: d.serie, validite: d.validite });
+    for (const d of actifs.filter(x => x.type === 'fiche' || x.type === 'notice')) (docs[d.materiel] = docs[d.materiel] || {})[d.type] = d.fichier;
+    return { materiels: parc.map(x => ({ id: x.id, ajout: !!x.ajout, champs: x.champs })), unites, docs };
+  }
+  // Échéances : documents en vigueur dont la validité se termine dans les « jours » à venir, ou est dépassée
+  function echeances(documents = [], jour = C.aujourdhui(), jours = 30) {
+    return documents.filter(d => !d.archive && d.validite && C.TYPES_DOC[d.type] && C.TYPES_DOC[d.type].validite && C.ecart(jour, d.validite) <= jours)
+      .map(d => ({ ...d, expire: d.validite < jour, restant: C.ecart(jour, d.validite) })).sort((a, b) => (a.validite < b.validite ? -1 : 1));
+  }
+  // Certificats d'une location : ceux qui couvrent la période, pour les n° de série remis (ou tous les appareils du modèle)
+  function documentsLocation(l, documents = []) {
+    // Pour chaque appareil (n° de série) : le certificat le plus récent couvrant la location
+    const parSerie = {};
+    for (const d of documents) {
+      if (d.materiel !== l.materiel || d.type !== 'etalonnage' || d.date > l.fin || (d.validite && d.validite < l.debut)) continue;
+      if (l.series && l.series.length && !l.series.includes(d.serie)) continue;
+      const k = d.serie || '';
+      if (!parSerie[k] || d.date > parSerie[k].date || (d.date === parSerie[k].date && !d.archive)) parSerie[k] = d;
+    }
+    return Object.values(parSerie).map(d => ({ id: d.id, serie: d.serie, date: d.date, validite: d.validite, organisme: d.organisme }));
+  }
+
+  return { materielAdmin, document, archiverAnciens, perso, echeances, documentsLocation, erreur, texte, creer, avis, reference, modifierContenu, noteGoogle, vueVitrine, SOURCES_AVIS, TYPES_REFERENCE, codeAcces, normaliserCode, vuePro, comptesPro, demande, modifierDemande, annonce, modifierAnnonce, vueAnnonce, vueClient, annulerParClient, modifierAdmin, blocage, numero, verifierDisponibilite, STATUTS_URGENCE, urgence, modifierUrgence };
 });
