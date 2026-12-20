@@ -49,6 +49,7 @@
     if (ev.key === 'F1') { ev.preventDefault(); ouvrirAide(); return; }
     if (!$('#aide').hidden) { if (ev.key === 'Escape') $('#aide').hidden = true; return; }
     if (!$('#visite').hidden) { if (ev.key === 'Escape') finirVisite(); return; }
+    if (!$('#dlg-raccourcis').hidden) { if (ev.key === 'Escape') $('#dlg-raccourcis').hidden = true; return; }
     if (ctrl && touche === 'f' && !ev.shiftKey) { ev.preventDefault(); ouvrirRecherche(); return; }
     if (ctrl && touche === 'p') { ev.preventDefault(); imprimer(); return; }
     if (ev.key === 'F3') { ev.preventDefault(); if ($('#recherche').hidden) ouvrirRecherche(); else resultatSuivant(ev.shiftKey ? -1 : 1); return; }

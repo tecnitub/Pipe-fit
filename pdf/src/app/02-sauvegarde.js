@@ -74,6 +74,7 @@
       const n = await occupe('Ouverture du projet…', () => importerEtat(meta, async id => fichiers.get(id), position));
       if (!$('#o-titre').value && meta.options && meta.options['o-titre']) $('#o-titre').value = meta.options['o-titre'];
       note(`Projet « ${f.name} » ouvert : ${n} page(s).`, 'ok');
+      noterRecent(f, null);
     } catch (e) {
       console.error(e);
       note(`Projet « ${f.name} » illisible : ${e.message || e}`, 'erreur');

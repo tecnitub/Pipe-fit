@@ -48,6 +48,8 @@ Obtenir les fichiers : onglet **Actions** du dépôt GitHub → dernière exécu
 - **Police exacte** du texte modifié : police du PDF, sinon la même police installée sur le PC intégrée au PDF (fontkit,
   API Local Font Access) ; sur un scan, police, graisse, italique et taille reconnues par comparaison au rendu des
   polices courantes.
+- **Confort** : fichiers récents (copie locale), panneau des réglages repliable, mode simple, raccourcis des outils
+  personnalisables ; clic droit et barre de réglages contextuelle.
 - **Métré** : réseau (EF, ECS, chauffage, gaz…, couleur du réseau) et diamètre (DN, cuivre, PER, Ø) sur chaque
   mesure, **comptage de symboles** (radiateurs, bouches, vannes…), **légende** automatique sur le plan, export
   **Excel** (.xlsx : longueurs par réseau et diamètre, comptages, surfaces, détail).

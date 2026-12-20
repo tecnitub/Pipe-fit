@@ -163,6 +163,21 @@ COMPILER ET ENREGISTRER
   « Diviser » crée plusieurs PDF : un par document, un par page, toutes les N pages,
   ou selon des plages (ex. 1-3, 4-10, 11-).
 
+CONFORT
+  - Fichiers récents : l'écran d'accueil (et le menu Projet) liste les derniers
+    PDF et projets ouverts ; un clic les rouvre, même déplacés ou renommés (une
+    copie est gardée sur ce PC, 10 fichiers au plus). Croix : retirer de la liste ;
+    « vider la liste » : tout effacer.
+  - « Masquer les réglages » (haut du panneau de gauche) : plus de place pour les
+    pages ; « Réglages » le rouvre. Le choix est gardé.
+  - « Mode simple » (en haut à droite) : seulement les fonctions courantes
+    (ajouter, réorganiser, pivoter, modifier le texte, texte, bulle, flèche, carré,
+    surligner, caviarder, image, tampon et signature, rechercher, imprimer,
+    enregistrer). Décocher pour tout retrouver.
+  - Raccourcis clavier : Aide (F1) > « Raccourcis clavier » : liste complète ; les
+    lettres des outils de la page se changent (et peuvent être données à la Cote,
+    au Tampon, à « Modifier texte »…).
+
 CLIC DROIT ET BARRES CONTEXTUELLES
   - Clic droit sur une page de la grille : ouvrir en grand, pivoter, dupliquer,
     insérer une page blanche, enregistrer dans un nouveau PDF, comparer, supprimer.

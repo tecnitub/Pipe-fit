@@ -12,6 +12,7 @@
   <span class="entete-sep"></span>
   <div class="entete-titre"><div class="entete-nom"><span>Atelier PDF</span></div><em>Compilation et modification de documents</em></div>
   <span class="espace"></span>
+  <label class="bascule-simple" title="Mode simple : seulement les fonctions les plus courantes (ajouter, réorganiser, modifier le texte, annoter, signer, enregistrer). Décocher pour tout afficher."><input type="checkbox" id="mode-simple"><span class="interrupteur"></span>Mode simple</label>
   <span class="entete-info" title="Les documents restent sur cet ordinateur"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8.3 7 10 4-1.7 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>Hors ligne · rien n'est envoyé sur Internet</span>
 </div>
 <header class="barre">
@@ -22,6 +23,7 @@
         <button id="m-nouveau">Nouveau (repartir de zéro)</button>
         <button id="m-ouvrir">Ouvrir un projet ou un PDF…</button>
         <button id="m-enregistrer">Enregistrer le projet… (.atelierpdf)</button>
+        <div id="menu-recents" class="menu-recents"></div>
         <p class="aide">Le travail est aussi sauvegardé automatiquement sur ce PC et proposé à la réouverture.</p>
         <hr>
         <button id="m-pf-ouvrir">📂 Ouvrir un document d'un chantier (Pipe-Fit)…</button>
@@ -31,33 +33,34 @@
       </div>
     </div>
     <button id="b-ouvrir" class="principal-clair" title="Ajouter des PDF ou des images (Ctrl+O)" data-ico="ajouter"><span class="lib">Ajouter</span></button>
-    <button id="b-blanche" title="Insérer une page blanche après la sélection" data-ico="blanche"><span class="lib">Page<span class="long"> blanche</span></span></button>
-    <button id="b-intercalaire" title="Insérer une page de titre (intercalaire) après la sélection" data-ico="intercalaire"><span class="lib">Intercalaire</span></button>
-    <button id="b-doe" title="Assembler un DOE : page de garde, sections avec intercalaires, documents classés, sommaire" data-ico="doe"><span class="lib">DOE</span></button>
+    <button id="b-blanche" data-avance title="Insérer une page blanche après la sélection" data-ico="blanche"><span class="lib">Page<span class="long"> blanche</span></span></button>
+    <button id="b-intercalaire" data-avance title="Insérer une page de titre (intercalaire) après la sélection" data-ico="intercalaire"><span class="lib">Intercalaire</span></button>
+    <button id="b-doe" data-avance title="Assembler un DOE : page de garde, sections avec intercalaires, documents classés, sommaire" data-ico="doe"><span class="lib">DOE</span></button>
     <span class="sep"></span>
     <button id="b-annuler" title="Annuler (Ctrl+Z)" data-ico="annuler"><span class="lib">Annuler</span></button>
     <button id="b-retablir" title="Rétablir (Ctrl+Y)" data-ico="retablir"><span class="lib">Rétablir</span></button>
     <span class="sep"></span>
     <button id="b-gauche" class="sel" title="Pivoter à gauche (Maj+R)" data-ico="pivoter-g"><span class="lib">Pivoter</span></button>
     <button id="b-droite" class="sel" title="Pivoter à droite (R)" data-ico="pivoter-d"><span class="lib">Pivoter</span></button>
-    <button id="b-dupliquer" class="sel" title="Dupliquer (Ctrl+D)" data-ico="dupliquer"><span class="lib">Dupliquer</span></button>
+    <button id="b-dupliquer" data-avance class="sel" title="Dupliquer (Ctrl+D)" data-ico="dupliquer"><span class="lib">Dupliquer</span></button>
     <button id="b-modifier" class="sel" title="Modifier la page : texte, masquer, surligner, signature… (double-clic)" data-ico="modifier"><span class="lib">Modifier</span></button>
-    <button id="b-comparer" title="Comparer deux pages (ex. indices A et B d'un plan) : sélectionnez-les avec Ctrl+clic" data-ico="comparer"><span class="lib">Comparer</span></button>
-    <button id="b-ocr" title="Reconnaître le texte des scans et photos (OCR) : PDF interrogeable, texte sélectionnable, caviardage par recherche. Pages sélectionnées, ou toutes." data-ico="ocr"><span class="lib">OCR</span></button>
+    <button id="b-comparer" data-avance title="Comparer deux pages (ex. indices A et B d'un plan) : sélectionnez-les avec Ctrl+clic" data-ico="comparer"><span class="lib">Comparer</span></button>
+    <button id="b-ocr" data-avance title="Reconnaître le texte des scans et photos (OCR) : PDF interrogeable, texte sélectionnable, caviardage par recherche. Pages sélectionnées, ou toutes." data-ico="ocr"><span class="lib">OCR</span></button>
     <button id="b-supprimer" class="sel danger" title="Supprimer les pages sélectionnées (Suppr)" data-ico="supprimer"><span class="lib">Supprimer</span></button>
     <span class="sep"></span>
-    <button id="b-extraire" class="sel" title="Enregistrer seulement les pages sélectionnées dans un nouveau PDF" data-ico="extraire"><span class="lib">Extraire</span></button>
-    <button id="b-diviser" title="Découper en plusieurs PDF" data-ico="diviser"><span class="lib">Diviser</span></button>
+    <button id="b-extraire" data-avance class="sel" title="Enregistrer seulement les pages sélectionnées dans un nouveau PDF" data-ico="extraire"><span class="lib">Extraire</span></button>
+    <button id="b-diviser" data-avance title="Découper en plusieurs PDF" data-ico="diviser"><span class="lib">Diviser</span></button>
     <button id="b-rechercher" title="Rechercher un mot dans le document (Ctrl+F)" data-ico="rechercher"><span class="lib">Rechercher</span></button>
     <button id="b-imprimer" title="Imprimer le document (Ctrl+P)" data-ico="imprimer"><span class="lib">Imprimer</span></button>
-    <button id="b-plans" title="Imprimer les grands plans (A0, A1, A2) sur des feuilles A4 ou A3 : en mosaïque à l'échelle, ou réduits" data-ico="plans"><span class="lib">Grands plans</span></button>
+    <button id="b-plans" data-avance title="Imprimer les grands plans (A0, A1, A2) sur des feuilles A4 ou A3 : en mosaïque à l'échelle, ou réduits" data-ico="plans"><span class="lib">Grands plans</span></button>
     <button id="b-aide" title="Comment faire ? Aide et visite guidée (F1)" data-ico="aide"><span class="lib">Aide</span></button>
     <button id="b-enregistrer" class="principal" title="Compiler toutes les pages en un PDF (Ctrl+S)" data-ico="enregistrer"><span class="lib">Enregistrer<span class="long"> le PDF</span></span></button>
   </div>
 </header>
 
 <div class="corps">
-  <aside class="cote">
+  <aside class="cote" id="cote">
+    <button id="b-replier" class="replier" title="Masquer les réglages du PDF (plus de place pour les pages)" data-ico="prec"><span class="lib">Masquer les réglages</span></button>
     <section>
       <h2>Documents</h2>
       <p class="aide" id="aide-docs">Les fichiers ajoutés apparaissent ici. Le nom sert de titre dans le sommaire et les signets.</p>
@@ -127,6 +130,10 @@
         <div class="grand">Glissez vos PDF et images ici</div>
         <p>ou</p>
         <button id="b-ouvrir2" class="principal">Choisir des fichiers…</button>
+        <section id="recents" class="recents" hidden>
+          <div class="recents-titre"><b>Récemment ouverts</b><button id="recents-vider" class="lien" title="Effacer la liste et les copies gardées sur ce PC">vider la liste</button></div>
+          <div id="recents-liste" class="recents-liste"></div>
+        </section>
         <ul class="liste-fonctions">
           <li><b>Compiler</b> plusieurs PDF, photos et scans en un seul document, avec sommaire et signets</li>
           <li><b>Réorganiser</b> les pages par glisser-déposer, pivoter, dupliquer, supprimer</li>
@@ -161,25 +168,25 @@
       <button data-outil="texte" title="Texte à la volée : cliquer sur la page et écrire (T)" data-ico="texte"><span class="lib">Texte</span></button>
       <button data-outil="bulle" title="Bulle : tracer la bulle (ou cliquer sur le point à commenter), puis écrire. Le point bleu règle la pointe (B)" data-ico="bulle"><span class="lib">Bulle</span></button>
       <span class="sep-ed"></span>
-      <button data-outil="ligne" title="Trait (L) – Maj : horizontal, vertical ou 45°" data-ico="ligne"><span class="lib">Trait</span></button>
+      <button data-outil="ligne" data-avance title="Trait (L) – Maj : horizontal, vertical ou 45°" data-ico="ligne"><span class="lib">Trait</span></button>
       <button data-outil="fleche" title="Flèche (F) – Maj : horizontale, verticale ou 45°" data-ico="fleche"><span class="lib">Flèche</span></button>
       <button data-outil="cadre" title="Rectangle / carré (R)" data-ico="cadre"><span class="lib">Carré</span></button>
-      <button data-outil="ellipse" title="Ellipse / cercle (E)" data-ico="ellipse"><span class="lib">Cercle</span></button>
-      <button data-outil="crayon" title="Dessin à main levée (C)" data-ico="crayon"><span class="lib">Crayon</span></button>
+      <button data-outil="ellipse" data-avance title="Ellipse / cercle (E)" data-ico="ellipse"><span class="lib">Cercle</span></button>
+      <button data-outil="crayon" data-avance title="Dessin à main levée (C)" data-ico="crayon"><span class="lib">Crayon</span></button>
       <span class="sep-ed"></span>
       <button data-outil="surligne" title="Surligner une zone (S)" data-ico="surligne"><span class="lib">Surligner</span></button>
-      <button data-outil="masque" title="Masquer en blanc, blanc correcteur (M) – le contenu reste dans le fichier" data-ico="masque"><span class="lib">Masquer</span></button>
-      <button data-outil="copiezone" title="Copier une partie de la page : encadrer un texte, un schéma, un cartouche… la copie se fait glisser où l'on veut ; Ctrl+C / Ctrl+V pour la coller sur une autre page (K)" data-ico="copiezone"><span class="lib">Copier</span></button>
-      <button data-outil="zone" title="Déplacer une partie de la page : encadrer un texte, un schéma, un cartouche… puis le faire glisser ailleurs sur la feuille (D)" data-ico="zone"><span class="lib">Déplacer</span></button>
+      <button data-outil="masque" data-avance title="Masquer en blanc, blanc correcteur (M) – le contenu reste dans le fichier" data-ico="masque"><span class="lib">Masquer</span></button>
+      <button data-outil="copiezone" data-avance title="Copier une partie de la page : encadrer un texte, un schéma, un cartouche… la copie se fait glisser où l'on veut ; Ctrl+C / Ctrl+V pour la coller sur une autre page (K)" data-ico="copiezone"><span class="lib">Copier</span></button>
+      <button data-outil="zone" data-avance title="Déplacer une partie de la page : encadrer un texte, un schéma, un cartouche… puis le faire glisser ailleurs sur la feuille (D)" data-ico="zone"><span class="lib">Déplacer</span></button>
       <button data-outil="caviarde" title="Caviarder (X) : zone noire, le contenu dessous est réellement supprimé à l'enregistrement" data-ico="caviarde"><span class="lib">Caviarder</span></button>
       <button data-outil="image" title="Insérer une image : signature, tampon, photo, logo (I) – ou Ctrl+V pour coller une image copiée" data-ico="image"><span class="lib">Image</span></button>
       <button id="ed-tampon" data-outil-menu="tampon" title="Tampons (BON POUR EXÉCUTION, VISA, VU…) et signatures mémorisées" data-ico="tampon"><span class="lib">Tampon</span></button>
       <span class="sep-ed"></span>
-      <button data-outil="cote" title="Cote : distance entre deux points, à l'échelle du plan (Maj : 0/45/90°)" data-ico="cote"><span class="lib">Cote</span></button>
-      <button data-outil="longueur" title="Longueur cumulée (ex. tuyauterie) : un clic par point, double-clic pour finir" data-ico="longueur"><span class="lib">Longueur</span></button>
-      <button data-outil="surface" title="Surface : un clic par sommet, double-clic pour finir" data-ico="surface"><span class="lib">Surface</span></button>
-      <button data-outil="angle" title="Angle : un clic sur un côté, un sur le sommet, un sur l'autre côté" data-ico="angle"><span class="lib">Angle</span></button>
-      <button data-outil="compte" title="Compter des symboles (radiateurs, bouches, vannes…) : un clic par symbole, clic sur un repère pour le retirer (N)" data-ico="compte"><span class="lib">Compter</span></button>
+      <button data-outil="cote" data-avance title="Cote : distance entre deux points, à l'échelle du plan (Maj : 0/45/90°)" data-ico="cote"><span class="lib">Cote</span></button>
+      <button data-outil="longueur" data-avance title="Longueur cumulée (ex. tuyauterie) : un clic par point, double-clic pour finir" data-ico="longueur"><span class="lib">Longueur</span></button>
+      <button data-outil="surface" data-avance title="Surface : un clic par sommet, double-clic pour finir" data-ico="surface"><span class="lib">Surface</span></button>
+      <button data-outil="angle" data-avance title="Angle : un clic sur un côté, un sur le sommet, un sur l'autre côté" data-ico="angle"><span class="lib">Angle</span></button>
+      <button data-outil="compte" data-avance title="Compter des symboles (radiateurs, bouches, vannes…) : un clic par symbole, clic sur un repère pour le retirer (N)" data-ico="compte"><span class="lib">Compter</span></button>
       <button id="ed-fermer" class="principal" data-ico="termine"><span class="lib">Terminé</span></button>
       <datalist id="liste-dn">
         <option value="DN10"><option value="DN15"><option value="DN20"><option value="DN25"><option value="DN32"><option value="DN40"><option value="DN50"><option value="DN65"><option value="DN80"><option value="DN100"><option value="DN125"><option value="DN150"><option value="DN200">
@@ -229,10 +236,10 @@
       <button id="ed-annuler" data-ico="annuler" title="Annuler la dernière modification de la page (Ctrl+Z)"><span class="lib">Annuler</span></button>
       <button id="ed-caviarder" data-pour="caviarde" title="Rechercher un mot ou un nom dans tous les PDF et le caviarder partout" data-ico="caviarder-mot"><span class="lib">Caviarder mot</span></button>
       <button id="ed-excel" data-pour="cote longueur surface angle compte etalonner zoneEchelle legende" title="Métré du dossier dans un classeur Excel : longueurs par réseau et diamètre, comptages, surfaces, détail" data-ico="excel"><span class="lib">Métré Excel</span></button>
-      <button id="ed-ocr" title="Reconnaître le texte de cette page (OCR) : scan ou photo, pour le corriger avec « Modifier texte » ou y chercher" data-ico="ocr"><span class="lib">OCR</span></button>
+      <button id="ed-ocr" data-avance title="Reconnaître le texte de cette page (OCR) : scan ou photo, pour le corriger avec « Modifier texte » ou y chercher" data-ico="ocr"><span class="lib">OCR</span></button>
       <button id="ed-rechercher" title="Rechercher (Ctrl+F)" data-ico="rechercher"><span class="lib">Rechercher</span></button>
       <button id="ed-imprimer" title="Imprimer le document (Ctrl+P)" data-ico="imprimer"><span class="lib">Imprimer</span></button>
-      <button id="ed-autre-bouton" title="Prendre des pages dans un autre document : l'ouvrir à droite, puis glisser ses pages dans le dossier" data-ico="autre-doc"><span class="lib">Autre doc.</span></button>
+      <button id="ed-autre-bouton" data-avance title="Prendre des pages dans un autre document : l'ouvrir à droite, puis glisser ses pages dans le dossier" data-ico="autre-doc"><span class="lib">Autre doc.</span></button>
       <button id="ed-vignettes-bascule" title="Afficher ou masquer les vignettes des pages" data-ico="vignettes"><span class="lib">Vignettes</span></button>
       <button id="ed-aide-bouton" title="Comment faire ? (F1)" data-ico="aide"><span class="lib">Aide</span></button>
     </div>
@@ -375,13 +382,22 @@
   </div>
 </div>
 
+<div id="dlg-raccourcis" class="modale dialogue" hidden>
+  <div class="boite boite-large">
+    <h2>Raccourcis clavier</h2>
+    <p class="aide">Les lettres des outils de la page se changent ici (une lettre ou un chiffre, sans Ctrl). Les autres raccourcis sont fixes.</p>
+    <div id="raccourcis-liste" class="raccourcis-liste"></div>
+    <div class="boutons"><button id="raccourcis-defaut">Lettres par défaut</button><button id="raccourcis-fermer" class="principal">Fermer</button></div>
+  </div>
+</div>
+
 <!-- Aide : « Comment faire ? » -->
 <div id="aide" class="modale dialogue" hidden>
   <div class="boite boite-large">
     <h2>Comment faire ?</h2>
     <input id="aide-recherche" placeholder="Que voulez-vous faire ? (ex. caviarder, signature, échelle, imprimer)">
     <div id="aide-liste" class="aide-liste"></div>
-    <div class="boutons"><button id="aide-visite">Revoir la visite guidée</button><button id="aide-fermer" class="principal">Fermer</button></div>
+    <div class="boutons"><button id="aide-raccourcis">Raccourcis clavier</button><button id="aide-visite">Revoir la visite guidée</button><button id="aide-fermer" class="principal">Fermer</button></div>
   </div>
 </div>
 <!-- Visite guidée -->

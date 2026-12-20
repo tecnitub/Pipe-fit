@@ -152,6 +152,7 @@
       return;
     }
     if (ctrl || ev.altKey) return;
-    const outils = { k: 'copiezone', d: 'zone', n: 'compte', v: 'selection', t: 'texte', b: 'bulle', l: 'ligne', f: 'fleche', r: 'cadre', e: 'ellipse', c: 'crayon', s: 'surligne', m: 'masque', x: 'caviarde', i: 'image' };
-    if (outils[touche]) choisirOutil(outils[touche]);
+    const outils = outilsParTouche();
+    if (outils[touche] === 'tampon') ouvrirTampons();
+    else if (outils[touche] && !(document.body.classList.contains('mode-simple') && document.querySelector(`#ed-outils [data-outil="${outils[touche]}"][data-avance]`))) choisirOutil(outils[touche]);
   }

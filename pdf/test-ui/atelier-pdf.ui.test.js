@@ -817,3 +817,55 @@ test('ergonomie : clic droit (grille, élément, page), barre de réglages conte
   assert.deepStrictEqual(page.erreurs, []);
   await page.context().close();
 });
+
+test('confort : fichiers récents, réglages repliables, mode simple, raccourcis personnalisés', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['notice.pdf'], 3);
+  // Récents : rouvrir depuis l'écran d'accueil après « Nouveau »
+  await page.waitForFunction(async () => (await Stockage.listerRecents()).some(r => r.nom === 'notice.pdf'), null, { timeout: 10000 });
+  page.reponse = '';
+  await page.evaluate(() => { AtelierPDF.etat.pages = []; });
+  await page.click('#b-projet'); await page.click('#m-nouveau');
+  await page.waitForSelector('#recents:not([hidden]) .recent');
+  assert.match(await page.textContent('#recents-liste'), /notice.*3 p\./);
+  assert.ok(await page.isHidden('.liste-fonctions'));
+  await page.click('#recents-liste .recent');
+  await page.waitForFunction(() => AtelierPDF.etat.pages.length === 3);
+  // Panneau de gauche replié puis rouvert (réglage gardé)
+  await page.click('#b-replier');
+  assert.ok((await page.locator('#cote').boundingBox()).width < 60);
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('atelierpdf.cote')), 'repliee');
+  await page.click('#b-replier');
+  assert.ok((await page.locator('#cote').boundingBox()).width > 200);
+  // Mode simple : fonctions avancées masquées, lettres des outils avancés sans effet
+  await page.click('.bascule-simple');
+  assert.ok(await page.isHidden('#b-doe'));
+  assert.ok(await page.isVisible('#b-enregistrer'));
+  await ouvrirPage(page, 1);
+  assert.ok(await page.isHidden('[data-outil=cote]'));
+  assert.ok(await page.isVisible('[data-outil=editertexte]'));
+  await page.keyboard.press('l');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.outil), 'selection');
+  await page.click('#ed-fermer');
+  await page.click('.bascule-simple');
+  assert.ok(await page.isVisible('#b-doe'));
+  // Raccourcis : la lettre de l'outil Texte devient W, la Cote reçoit Q
+  await page.keyboard.press('F1');
+  await page.click('#aide-raccourcis');
+  await page.fill('#raccourcis-liste input[data-outil=texte]', 'w');
+  await page.fill('#raccourcis-liste input[data-outil=cote]', 'q');
+  assert.match(await page.textContent('#raccourcis-liste'), /Ctrl\+S/);
+  await page.click('#raccourcis-fermer');
+  await ouvrirPage(page, 1);
+  await page.keyboard.press('w');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.outil), 'texte');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('q');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.outil), 'cote');
+  assert.match(await page.getAttribute('[data-outil=texte]', 'title'), /\(W\)$/);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('t');
+  assert.notStrictEqual(await page.evaluate(() => AtelierPDF.ed.outil), 'texte', 'ancienne lettre libérée');
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
+});

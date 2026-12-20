@@ -16,6 +16,7 @@
         try {
           const pages = /^image\//.test(f.type) && !/\.pdf$/i.test(f.name) ? await importerImage(f) : await importerPdf(f);
           nouvelles.push(...pages);
+          noterRecent(f, pages);
         } catch (e) {
           console.error(e);
           note(`« ${f.name} » n'a pas pu être ouvert : ${e.message || e}`, 'erreur');
