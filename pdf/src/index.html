@@ -196,7 +196,7 @@
       </datalist>
     </div>
     <div class="groupe-outils">
-      <label class="lib-champ" title="Échelle du plan (toutes les pages de ce document)"><span data-ico="echelle"></span>Échelle
+      <label class="lib-champ" data-pour="cote longueur surface angle compte etalonner zoneEchelle legende" title="Échelle du plan (toutes les pages de ce document)"><span data-ico="echelle"></span>Échelle
         <select id="ed-echelle">
           <option value="">non définie</option>
           <option value="1/1">1/1</option><option value="1/5">1/5</option><option value="1/10">1/10</option><option value="1/20">1/20</option>
@@ -212,39 +212,28 @@
         <input id="ed-symbole" list="liste-symboles" placeholder="Symbole" title="Symbole compté (ex. Radiateur, Bouche d'extraction, Vanne)" size="16">
         <button id="ed-legende" title="Ajouter sur la page une légende des réseaux, avec les longueurs et les quantités (mise à jour automatique)" data-ico="legende"><span class="lib">Légende</span></button>
       </span>
-      <label title="Couleur">Couleur <input type="color" id="ed-couleur" value="#000000"></label>
-      <label title="Épaisseur du trait (points)">Trait <input type="number" id="ed-epaisseur" min="0.5" max="30" step="0.5" value="2"></label>
-      <label title="Taille du texte (points)">Taille <input type="number" id="ed-taille" min="5" max="120" value="12"></label>
-      <label class="case-ed" title="Texte en gras"><input type="checkbox" id="ed-gras"> <b>G</b></label>
+      <label data-pour="texte bulle ligne fleche cadre ellipse crayon surligne masque tampon cote longueur surface angle compte texteModifie" title="Couleur">Couleur <input type="color" id="ed-couleur" value="#000000"></label>
+      <label data-pour="ligne fleche cadre ellipse crayon bulle cote longueur surface angle" title="Épaisseur du trait (points)">Trait <input type="number" id="ed-epaisseur" min="0.5" max="30" step="0.5" value="2"></label>
+      <label data-pour="texte bulle texteModifie" title="Taille du texte (points)">Taille <input type="number" id="ed-taille" min="5" max="120" value="12"></label>
+      <label class="case-ed" data-pour="texte bulle texteModifie" title="Texte en gras"><input type="checkbox" id="ed-gras"> <b>G</b></label>
       <span id="ed-police-zone" hidden>
         <select id="ed-police" title="Police du texte modifié"><option value="helvetica">Arial / Helvetica</option><option value="times">Times</option><option value="courier">Courier</option></select>
         <label class="case-ed" title="Italique"><input type="checkbox" id="ed-italique"> <i>I</i></label>
       </span>
-      <button id="ed-dupl" title="Dupliquer l'élément (Ctrl+D)" data-ico="dupliquer"><span class="lib">Dupliquer</span></button>
+      <span id="ed-vide" class="ed-vide">Choisissez un outil, ou cliquez sur un élément.</span>
+      <button id="ed-dupl" data-pour="element" title="Dupliquer l'élément (Ctrl+D)" data-ico="dupliquer"><span class="lib">Dupliquer</span></button>
       <button id="ed-memoriser" title="Garder cette image (signature, tampon) dans la bibliothèque, pour la réutiliser" hidden data-ico="memoriser"><span class="lib">Mémoriser</span></button>
-      <button id="ed-suppr" title="Supprimer l'élément (Suppr)" data-ico="supprimer"><span class="lib">Supprimer</span></button>
+      <button id="ed-suppr" data-pour="element" title="Supprimer l'élément (Suppr)" data-ico="supprimer"><span class="lib">Supprimer</span></button>
     </div>
     <div class="groupe-outils">
-      <button id="ed-caviarder" title="Rechercher un mot ou un nom dans tous les PDF et le caviarder partout" data-ico="caviarder-mot"><span class="lib">Caviarder mot</span></button>
-      <button id="ed-excel" title="Métré du dossier dans un classeur Excel : longueurs par réseau et diamètre, comptages, surfaces, détail" data-ico="excel"><span class="lib">Métré Excel</span></button>
-      <span class="zoom-ed" title="Zoom : Ctrl + molette (ou pincer le pavé tactile) ; Ctrl + / Ctrl − ; Ctrl 0 : page entière. Espace + glisser (ou bouton du milieu) pour déplacer la page.">
-        <button id="ed-zoom-moins" title="Zoom arrière (Ctrl −)" data-ico="zoom-moins"></button>
-        <select id="ed-zoom">
-          <option value="actuel">100 %</option>
-          <option value="page">Page entière</option><option value="largeur">Pleine largeur</option>
-          <option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option>
-          <option value="2">200 %</option><option value="3">300 %</option><option value="4">400 %</option><option value="8">800 %</option>
-        </select>
-        <button id="ed-zoom-plus" title="Zoom avant (Ctrl +)" data-ico="zoom-plus"></button>
-      </span>
+      <button id="ed-annuler" data-ico="annuler" title="Annuler la dernière modification de la page (Ctrl+Z)"><span class="lib">Annuler</span></button>
+      <button id="ed-caviarder" data-pour="caviarde" title="Rechercher un mot ou un nom dans tous les PDF et le caviarder partout" data-ico="caviarder-mot"><span class="lib">Caviarder mot</span></button>
+      <button id="ed-excel" data-pour="cote longueur surface angle compte etalonner zoneEchelle legende" title="Métré du dossier dans un classeur Excel : longueurs par réseau et diamètre, comptages, surfaces, détail" data-ico="excel"><span class="lib">Métré Excel</span></button>
       <button id="ed-ocr" title="Reconnaître le texte de cette page (OCR) : scan ou photo, pour le corriger avec « Modifier texte » ou y chercher" data-ico="ocr"><span class="lib">OCR</span></button>
       <button id="ed-rechercher" title="Rechercher (Ctrl+F)" data-ico="rechercher"><span class="lib">Rechercher</span></button>
       <button id="ed-imprimer" title="Imprimer le document (Ctrl+P)" data-ico="imprimer"><span class="lib">Imprimer</span></button>
       <button id="ed-autre-bouton" title="Prendre des pages dans un autre document : l'ouvrir à droite, puis glisser ses pages dans le dossier" data-ico="autre-doc"><span class="lib">Autre doc.</span></button>
       <button id="ed-vignettes-bascule" title="Afficher ou masquer les vignettes des pages" data-ico="vignettes"><span class="lib">Vignettes</span></button>
-      <button id="ed-prec" title="Page précédente (Page préc.)" data-ico="prec"></button>
-      <span id="ed-num"></span>
-      <button id="ed-suiv" title="Page suivante (Page suiv.)" data-ico="suiv"></button>
       <button id="ed-aide-bouton" title="Comment faire ? (F1)" data-ico="aide"><span class="lib">Aide</span></button>
     </div>
   </div>
@@ -290,8 +279,20 @@
       <input type="file" id="autre-fichier" accept=".pdf,application/pdf,image/*" hidden>
     </aside>
   </div>
-  <div class="ed-aide"><span id="ed-recap" class="recap"></span> Glisser pour tracer · double-clic sur un texte ou une bulle pour le corriger · Ctrl+V colle une image ou un texte · Échap revient à la sélection · Ctrl+Z annule.
-    Pour <b>corriger</b> le texte du PDF : « Modifier texte ». Pour <b>supprimer</b> une information confidentielle : « Caviarder ».</div>
+  <div class="ed-aide ed-statut">
+    <span class="ed-textes"><span id="ed-recap" class="recap"></span> <span id="ed-conseil">Cliquez sur un élément ajouté pour le choisir · clic droit : plus d'actions.</span></span>
+    <span class="ed-nav"><button id="ed-prec" title="Page précédente (Page préc.)" data-ico="prec"></button><span id="ed-num"></span><button id="ed-suiv" title="Page suivante (Page suiv.)" data-ico="suiv"></button></span>
+    <span class="zoom-ed" title="Zoom : Ctrl + molette (ou pincer le pavé tactile) ; Ctrl + / Ctrl − ; Ctrl 0 : page entière. Espace + glisser (ou bouton du milieu) pour déplacer la page.">
+        <button id="ed-zoom-moins" title="Zoom arrière (Ctrl −)" data-ico="zoom-moins"></button>
+        <select id="ed-zoom">
+          <option value="actuel">100 %</option>
+          <option value="page">Page entière</option><option value="largeur">Pleine largeur</option>
+          <option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option>
+          <option value="2">200 %</option><option value="3">300 %</option><option value="4">400 %</option><option value="8">800 %</option>
+        </select>
+        <button id="ed-zoom-plus" title="Zoom avant (Ctrl +)" data-ico="zoom-plus"></button>
+      </span>
+  </div>
 </div>
 
 <!-- Comparaison de deux pages -->

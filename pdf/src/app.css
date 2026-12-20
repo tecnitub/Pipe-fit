@@ -415,3 +415,27 @@ button.lien { background: none; border: 0; color: #1565c0; text-decoration: unde
 @media (max-width: 700px) { .grille-champs { grid-template-columns: 1fr; } }
 #dlg-doe .boite { overflow: auto; }
 #ed-outils #ed-fermer { margin-left: auto; min-width: 84px; }
+
+/* Barre de réglages contextuelle */
+.ed-barre [hidden] { display: none !important; }
+.ed-vide { font-size: 13px; color: #aeb9c6; font-style: italic; }
+/* Menu du clic droit */
+.menu-contexte { position: fixed; z-index: 80; min-width: 250px; background: #fff; color: var(--texte); border: 1px solid var(--bord); border-radius: 9px; box-shadow: 0 10px 32px rgba(15, 25, 40, .28); padding: 5px; display: flex; flex-direction: column; }
+.menu-contexte[hidden] { display: none; }
+.menu-contexte button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 7px 10px; border-radius: 6px; font-size: 13.5px; }
+.menu-contexte button:hover:not(:disabled), .menu-contexte button:focus-visible { background: #eef5ff; outline: none; }
+.menu-contexte button.danger { color: var(--danger); }
+.menu-contexte button .lib { flex: 1; }
+.menu-contexte svg.ico { width: 18px; height: 18px; color: #3d5a80; }
+.menu-contexte button.danger svg.ico { color: var(--danger); }
+.menu-contexte kbd { font: 11.5px inherit; color: var(--doux); background: #f2f5f8; border: 1px solid #e1e6ec; border-radius: 4px; padding: 1px 5px; }
+.menu-contexte hr { border: 0; border-top: 1px solid #edf0f4; margin: 4px 2px; }
+/* Barre d'état de l'éditeur : conseil à gauche, pages et zoom à droite (comme Word ou Acrobat) */
+.ed-statut { display: flex; align-items: center; gap: 14px; text-align: left; padding: 4px 10px 4px 12px !important; }
+.ed-statut .ed-textes { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-statut .ed-nav, .ed-statut .zoom-ed { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.ed-statut #ed-num { min-width: 92px; text-align: center; font-size: 13px; color: #fff; }
+.ed-statut button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); color: #fff; padding: 3px 6px; border-radius: 6px; display: inline-flex; }
+.ed-statut button:hover:not(:disabled) { background: rgba(255,255,255,.18); }
+.ed-statut svg.ico { width: 18px; height: 18px; }
+.ed-statut select { padding: 2px 4px; font-size: 12.5px; border-radius: 5px; }

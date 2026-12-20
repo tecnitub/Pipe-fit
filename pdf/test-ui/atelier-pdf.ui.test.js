@@ -166,6 +166,8 @@ test('OCR d\'un scan, recherche (Ctrl+F) et caviardage par mot', { skip: ignorer
   assert.strictEqual(await page.textContent('#ed-num'), 'Page 4 / 4');
   await page.keyboard.press('Escape');
   page.reponse = '06 12 34 56 78';
+  // « Caviarder mot » apparaît avec l'outil Caviarder (barre contextuelle)
+  await page.click('[data-outil=caviarde]');
   await page.click('#ed-caviarder');
   await page.waitForFunction(() => AtelierPDF.etat.pages[3].elements.filter(e => e.type === 'caviarde').length === 5, null, { timeout: 10000 });
   await page.click('#ed-fermer');
@@ -230,8 +232,9 @@ test('mesures : échelle, accroche aux traits, angle, zone de détail', { skip: 
   page.reponse = '1/20';
   await ajouter(page, ['plan-A.pdf'], 1);
   await ouvrirPage(page, 1);
-  await page.selectOption('#ed-echelle', '1/50');
+  // L'échelle apparaît avec les outils de mesure (barre contextuelle)
   await page.click('[data-outil=cote]');
+  await page.selectOption('#ed-echelle', '1/50');
   await page.waitForTimeout(400);
   const b = await page.locator('#ed-page').boundingBox();
   const P = (x, y) => [b.x + x / 842 * b.width, b.y + (595 - y) / 595 * b.height];
@@ -445,6 +448,7 @@ test('métré : réseaux et diamètres, comptage de symboles, légende, export E
   const page = await appli();
   await ajouter(page, ['plan-A.pdf'], 1);
   await ouvrirPage(page, 1);
+  await page.click('[data-outil=longueur]');
   await page.selectOption('#ed-echelle', '1/50');
   const b = await page.locator('#ed-page').boundingBox();
   const P = (x, y) => [b.x + x / 842 * b.width, b.y + (595 - y) / 595 * b.height];
@@ -771,4 +775,45 @@ test('police exacte : police du PDF reprise du PC si des lettres manquent, polic
   assert.ok(polices.some(n => /LiberationSans|Arial/.test(n) && /^\/[A-Z]{6}\+/.test(n)), `police du PC intégrée : ${polices.join(' ')}`);
   assert.deepStrictEqual(page.erreurs, []);
   await ctx.close();
+});
+
+test('ergonomie : clic droit (grille, élément, page), barre de réglages contextuelle, annuler', { skip: ignorer }, async () => {
+  const page = await appli();
+  await ajouter(page, ['notice.pdf'], 3);
+  // Grille : clic droit sur la 2e page -> Dupliquer
+  await page.click('.carte >> nth=1', { button: 'right' });
+  assert.ok(await page.isVisible('.menu-contexte'));
+  await page.click('.menu-contexte button:has-text("Dupliquer la page")');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.etat.pages.length), 4);
+  await page.click('.carte >> nth=3', { button: 'right' });
+  await page.click('.menu-contexte button:has-text("Supprimer la page")');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.etat.pages.length), 3);
+  await ouvrirPage(page, 1);
+  // Barre contextuelle : rien d'inutile avec la Sélection ; couleur, taille et gras avec l'outil Texte
+  const visibles = () => page.evaluate(() => ['ed-echelle', 'ed-couleur', 'ed-epaisseur', 'ed-taille', 'ed-gras', 'ed-dupl'].filter(id => document.getElementById(id).offsetParent !== null));
+  assert.deepStrictEqual(await visibles(), []);
+  assert.ok(await page.isVisible('#ed-vide'));
+  await page.click('[data-outil=texte]');
+  assert.deepStrictEqual(await visibles(), ['ed-couleur', 'ed-taille', 'ed-gras']);
+  await page.click('[data-outil=cote]');
+  assert.deepStrictEqual(await visibles(), ['ed-echelle', 'ed-couleur', 'ed-epaisseur']);
+  assert.match(await page.textContent('#ed-conseil'), /Glissez d'un point à l'autre/);
+  // Clic droit sur la page : écrire un texte ici
+  await page.click('[data-outil=selection]');
+  const b = await page.locator('#ed-page').boundingBox();
+  await page.mouse.click(b.x + 150, b.y + 300, { button: 'right' });
+  await page.click('.menu-contexte button:has-text("Écrire un texte ici")');
+  await page.keyboard.type('Vu sur place');
+  await page.mouse.click(5, 700);
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.elements.filter(e => e.type === 'texte').map(e => e.texte).join()), 'Vu sur place');
+  // Clic droit sur l'élément : dupliquer, puis Annuler
+  const t = await page.locator('.el-texte').first().boundingBox();
+  await page.mouse.click(t.x + 5, t.y + 5, { button: 'right' });
+  await page.click('.menu-contexte button:has-text("Dupliquer")');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.elements.length), 2);
+  assert.ok(await page.isVisible('#ed-dupl'), 'Dupliquer / Supprimer affichés quand un élément est choisi');
+  await page.click('#ed-annuler');
+  assert.strictEqual(await page.evaluate(() => AtelierPDF.ed.elements.length), 1);
+  assert.deepStrictEqual(page.erreurs, []);
+  await page.context().close();
 });

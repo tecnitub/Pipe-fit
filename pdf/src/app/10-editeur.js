@@ -480,6 +480,7 @@
     calque.classList.toggle('ecrit', o === 'texte');
     if (reglages[o]) majReglagesAffiches(reglages[o]);
     majZoneMetre();
+    majBarreContexte();
     if (o === 'image') { $('#fichier-image').click(); }
     if (o === 'editertexte') preparerLignes();
     else if (ed.lignes) dessinerCalque();
@@ -675,6 +676,7 @@
     $('#ed-suppr').disabled = $('#ed-dupl').disabled = !e;
     $('#ed-memoriser').hidden = !(e && e.type === 'image');
     majZoneMetre();
+    majBarreContexte();
     if (!e) return;
     majReglagesAffiches(e);
   }
