@@ -65,6 +65,11 @@ E2. MÉTRÉ, DOE, GRANDS PLANS
         feuilles s'assemblent (croix alignées) et une cote mesurée sur papier
         correspond à l'échelle du plan.
 
+[ ] 23e. « Modifier texte » sur un PDF Word (Calibri) en ajoutant des lettres
+        absentes de la ligne : Edge demande l'autorisation des polices (Autoriser),
+        la correction est en Calibri, même taille, gras si l'original l'était.
+        Sur un scan : message « Police reconnue : … » cohérent.
+
 F. MISE À JOUR
 [ ] 24. Déposer un AtelierPDF-Setup de version plus récente dans le dossier réseau
         du point 1, relancer Atelier PDF le lendemain (ou effacer la valeur

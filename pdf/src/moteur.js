@@ -362,7 +362,7 @@
           if (e.coins) page.drawSvgPath(chemin([...e.coins.map(([u, v], i) => [i ? 'L' : 'M', u * affiche.l, v * affiche.h]), ['Z']], versChemin), { x: 0, y: 0, color: couleur(e.fond, [1, 1, 1]), borderColor: couleur(e.fond, [1, 1, 1]), borderWidth: 1.5 });
           else page.drawRectangle({ ...rectPdf(boite, r, elargirZone(e.zone, affiche)), color: couleur(e.fond, [1, 1, 1]) });
         }
-        const police = await ctx.policeStandard(nomPoliceStandard(e));
+        const police = (e.policeLocale && ctx.policeLocale && await ctx.policeLocale(e.policeLocale)) || await ctx.policeStandard(nomPoliceStandard(e));
         // Police d'origine : désignée par sa référence (un sous-dessin peut nommer « F1 » une autre police que la page)
         const po = e.policeOrigine ? { ...e.policeOrigine, nom: nomPoliceSurPage(page, e.policeOrigine) } : null;
         // Largeur d'un texte : police d'origine (largeurs du PDF) ou police standard
@@ -634,6 +634,18 @@
       policeGras: await sortie.embedFont(StandardFonts.HelveticaBold),
       cacheImages: new Map(),
       polices: new Map(),
+      // Police du PC (octets fournis par l'application), intégrée réduite aux lettres utilisées
+      policesLocales: new Map(),
+      policeLocale(nom) {
+        const octets = options.polices && options.polices[nom];
+        const fk = typeof fontkit !== 'undefined' ? fontkit : (typeof globalThis !== 'undefined' ? globalThis.fontkit : null);
+        if (!octets || !fk) return null;
+        if (!this.policesLocales.has(nom)) {
+          if (!this.fontkitPret) { sortie.registerFontkit(fk); this.fontkitPret = true; }
+          this.policesLocales.set(nom, sortie.embedFont(octets, { subset: true }).catch(() => null));
+        }
+        return this.policesLocales.get(nom);
+      },
       policeStandard(nom) {
         if (nom === StandardFonts.Helvetica) return this.police;
         if (nom === StandardFonts.HelveticaBold) return this.policeGras;

@@ -722,3 +722,53 @@ test('vignettes : intervertir deux pages, sélection enregistrée en nouveau PDF
   assert.deepStrictEqual(page.erreurs, []);
   await page.context().close();
 });
+
+test('police exacte : police du PDF reprise du PC si des lettres manquent, police reconnue sur un scan', { skip: ignorer, timeout: 120000 }, async () => {
+  const ctx = await navigateur.newContext({ viewport: { width: 1500, height: 950 }, acceptDownloads: true });
+  await ctx.grantPermissions(['local-fonts']);
+  const page = await appli(ctx);
+  // PDF de Chromium : police réduite aux lettres utilisées ; « Z », « Q » et « K » n'y sont pas
+  await ajouter(page, ['devis.pdf', 'scan.png'], 2);
+  await ouvrirPage(page, 1);
+  await page.click('[data-outil=editertexte]');
+  await page.click('.ligne-texte[title^="Client"]');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Client : ZQK Industries');
+  await page.waitForFunction(() => window.AtelierPDF.ed.elements.some(e => e.type === 'texteModifie' && e.policeLocale), null, { timeout: 15000 });
+  const e1 = await page.evaluate(() => window.AtelierPDF.ed.elements.find(e => e.type === 'texteModifie'));
+  assert.match(e1.policeLocale, /LiberationSans|Arial/, e1.policeLocale);
+  assert.strictEqual(e1.gras, false);
+  await page.mouse.click(10, 900);
+  // Scan : titre gras (56 px) et ligne normale (28 px)
+  await page.click('#ed-suiv');
+  await page.waitForTimeout(400);
+  await page.waitForSelector('.ligne-texte[title*="Robinet"]', { timeout: 60000 });
+  const titre = page.locator('.ligne-texte[title*="Rapport"]');
+  await titre.click();
+  await page.waitForFunction(() => window.AtelierPDF.ed.elements.some(e => e.type === 'texteModifie' && e.familleLocale), null, { timeout: 15000 });
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Rapport de visite n° 2');
+  await page.mouse.click(10, 900);
+  await page.click('.ligne-texte[title*="Robinet"]');
+  await page.waitForFunction(() => window.AtelierPDF.ed.elements.filter(e => e.type === 'texteModifie' && e.familleLocale).length === 2, null, { timeout: 15000 });
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('Robinet de vidange DN 65 remplacé.');
+  await page.mouse.click(10, 900);
+  const [t, l] = await page.evaluate(() => window.AtelierPDF.ed.elements.filter(e => e.type === 'texteModifie').map(e => ({ famille: e.familleLocale, gras: e.gras, taille: e.taille, locale: e.policeLocale })));
+  assert.match(t.famille, /Arial|Liberation Sans|Arimo/, `titre : ${t.famille}`);
+  assert.match(l.famille, /Arial|Liberation Sans|Arimo/, `ligne : ${l.famille}`);
+  assert.strictEqual(t.gras, true, 'titre reconnu en gras');
+  assert.strictEqual(l.gras, false, 'ligne reconnue en maigre');
+  assert.ok(Math.abs(t.taille / l.taille - 2) < 0.2, `rapport des tailles ${t.taille} / ${l.taille}`);
+  // PDF : police du PC intégrée, texte écrit
+  await page.click('#ed-fermer');
+  const octets = await enregistrer(page);
+  const [p1, p2] = await texteDuPdf(page, octets);
+  assert.match(p1, /ZQK Industries/);
+  assert.match(p2, /Rapport de visite n° 2/);
+  assert.match(p2, /Robinet de vidange DN 65 remplacé\./);
+  const polices = (await PDFLib.PDFDocument.load(octets)).getPages().flatMap(p => { const f = p.node.Resources().lookup(PDFLib.PDFName.of('Font')); return f ? f.keys().map(k => String(f.lookup(k).get(PDFLib.PDFName.of('BaseFont')))) : []; });
+  assert.ok(polices.some(n => /LiberationSans|Arial/.test(n) && /^\/[A-Z]{6}\+/.test(n)), `police du PC intégrée : ${polices.join(' ')}`);
+  assert.deepStrictEqual(page.erreurs, []);
+  await ctx.close();
+});

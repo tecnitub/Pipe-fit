@@ -18,7 +18,14 @@
       fichiers.set(`i_${e.image}`, { octets: img.octets, mime: img.mime });
       images.push({ id: e.image, mime: img.mime, l: img.l, h: img.h });
     }
-    return { meta: { version: 1, date: Date.now(), pages: etat.pages, sources, images, options: lireOptionsBrutes() }, fichiers };
+    // Polices du PC intégrées au texte modifié : gardées avec le projet (un autre PC ne les a pas forcément)
+    const polices = [];
+    for (const p of etat.pages) for (const e of p.elements) {
+      if (e.type !== 'texteModifie' || !e.policeLocale || fichiers.has(`p_${e.policeLocale}`) || !etat.polices.has(e.policeLocale)) continue;
+      fichiers.set(`p_${e.policeLocale}`, { octets: etat.polices.get(e.policeLocale), mime: 'font/ttf' });
+      polices.push(e.policeLocale);
+    }
+    return { meta: { version: 1, date: Date.now(), pages: etat.pages, sources, images, polices, options: lireOptionsBrutes() }, fichiers };
   }
 
   // Restaure un état (session ou projet) ; ajouté au travail en cours, avec de nouveaux identifiants
@@ -40,6 +47,11 @@
         s.url = URL.createObjectURL(new Blob([f.octets], { type: m.mime }));
       }
       idsSources.set(m.id, s.id);
+    }
+    for (const nom of meta.polices || []) {
+      if (etat.polices.has(nom)) continue;
+      const f = await fichier(`p_${nom}`);
+      if (f) etat.polices.set(nom, f.octets);
     }
     for (const m of meta.images || []) {
       if (etat.images.has(m.id)) continue;

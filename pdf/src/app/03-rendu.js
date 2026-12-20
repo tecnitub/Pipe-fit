@@ -105,7 +105,7 @@
         }
         const t = e.taille * k;
         g.fillStyle = e.couleur || '#000';
-        g.font = `${e.italique ? 'italic ' : ''}${e.gras ? 'bold ' : ''}${t}px ${FAMILLES[e.police] || FAMILLES.helvetica}`;
+        g.font = `${e.italique ? 'italic ' : ''}${e.gras ? 'bold ' : ''}${t}px ${familleEcran(e)}`;
         const lignes = e.paragraphe ? MoteurPDF.couperLignes(x => g.measureText(x).width, e.texte, e.paragraphe.largeur * L) : String(e.texte || '').split('\n');
         const il = e.paragraphe ? e.paragraphe.interligne * k : t * 1.2;
         // Texte en biais : tourné autour de son point de départ

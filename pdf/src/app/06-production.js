@@ -143,7 +143,10 @@
       }
       avance(0.5 * ++k / pages.length);
     }
-    return MoteurPDF.compiler({ sources, pages: liste, options: opts, images, progression: v => avance(0.5 + v * 0.5) });
+    // Polices du PC utilisées par le texte modifié
+    const polices = {};
+    for (const p of pages) for (const e of p.elements) if (e.type === 'texteModifie' && e.policeLocale && etat.polices.has(e.policeLocale)) polices[e.policeLocale] = etat.polices.get(e.policeLocale);
+    return MoteurPDF.compiler({ sources, pages: liste, options: { ...opts, polices }, images, progression: v => avance(0.5 + v * 0.5) });
   }
 
   async function enregistrer(octets, nom) {

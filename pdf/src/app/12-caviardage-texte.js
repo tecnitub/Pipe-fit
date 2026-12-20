@@ -198,7 +198,7 @@
     t.dataset.i = i;
     const taille = e.taille * ed.ech;
     Object.assign(t.style, { left: px(e.x, 'x'), top: `${e.base * ed.H - taille * 0.94}px`, fontSize: `${taille}px`, color: e.couleur || '#000',
-      fontFamily: FAMILLES[e.police] || FAMILLES.helvetica, fontWeight: e.gras ? 'bold' : 'normal', fontStyle: e.italique ? 'italic' : 'normal' });
+      fontFamily: familleEcran(e), fontWeight: e.gras ? 'bold' : 'normal', fontStyle: e.italique ? 'italic' : 'normal' });
     if (e.angle) {
       // Texte en biais : tourné autour de son point de départ sur la ligne de base
       Object.assign(t.style, { transformOrigin: `0 ${taille * 0.94}px`, transform: `rotate(${-e.angle}deg)` });
@@ -301,9 +301,20 @@
   }
   async function modifierLigne(l) {
     const st = styleDeLigne(l);
+    // Police exacte cherchée tout de suite (l'autorisation d'utiliser les polices du PC suit le clic)
+    const exacte = policeExacte(l, st).catch(err => { console.warn('Police exacte introuvable', err); return null; });
     const e = nouvelElement('texteModifie', { zone: { ...l.zone }, x: l.x, base: l.base, texte: l.t, origine: l.t, taille: Math.round(l.taille * 10) / 10, ...st, nouveau: true,
       ...(l.coins ? { coins: l.coins.map(c => [...c]), angle: l.angle } : {}) });
     dessinerCalque();
     editerTexte(ed.elements.indexOf(e));
     ed.hist.pop();
+    const p = await exacte;
+    if (!p || !ed.elements.includes(e)) return;
+    const { reconnue, ...reglage } = p;
+    Object.assign(e, Object.fromEntries(Object.entries(reglage).filter(([, v]) => v !== null && v !== undefined)));
+    // Ligne en cours de saisie : style mis à jour sans interrompre la frappe
+    const el = calque.querySelector(`.el-texteModifie[data-i="${ed.elements.indexOf(e)}"]`);
+    if (el) Object.assign(el.style, { fontFamily: familleEcran(e), fontWeight: e.gras ? 'bold' : 'normal', fontStyle: e.italique ? 'italic' : 'normal', fontSize: `${e.taille * ed.ech}px` });
+    if (ed.choisi === ed.elements.indexOf(e)) majReglagesAffiches(e);
+    note(`Police reconnue : ${e.familleLocale}${e.gras ? ' gras' : ''}${e.italique ? ' italique' : ''}, ${String(e.taille).replace('.', ',')} pt${e.policeLocale ? '' : ' (non installée : police standard la plus proche dans le PDF)'}.`, 'ok');
   }

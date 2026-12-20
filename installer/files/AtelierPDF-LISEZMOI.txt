@@ -78,9 +78,16 @@ MODIFIER LE TEXTE D'UN PDF (double-clic sur la page, puis « Modifier texte »)
     (l'écriture manuscrite n'est pas reconnue).
   - Maj+clic sur une ligne : tout le PARAGRAPHE, qui revient à la ligne tout seul
     à la largeur d'origine.
-  - La police d'origine du PDF est réutilisée quand elle contient toutes les
-    lettres du texte (la correction ne se voit pas) ; sinon, police standard
-    la plus proche (Arial, Times ou Courier).
+  - POLICE EXACTE : la police d'origine du PDF est réutilisée quand elle contient
+    toutes les lettres du texte (la correction ne se voit pas). Sinon (police
+    réduite aux seules lettres du document), la MÊME police installée sur le PC
+    (Calibri, Arial, Times New Roman…) est intégrée au PDF, en gras ou italique
+    comme l'original. La première fois, Edge demande l'autorisation d'utiliser
+    les polices de l'ordinateur : répondre « Autoriser ».
+  - Scans et photos : la police de la ligne est RECONNUE (famille, gras,
+    italique, taille) en comparant l'image de la ligne aux polices courantes ;
+    le message « Police reconnue : … » l'indique. Elle reste modifiable dans la
+    barre (police, G, I, taille).
   - Texte en biais ou vertical (cotes et étiquettes de plans) : repéré dans son
     orientation et réécrit avec le même angle. Texte rangé dans un sous-dessin
     (cartouche, bloc répété) : seule l'occurrence corrigée change.

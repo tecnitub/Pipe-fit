@@ -45,6 +45,9 @@ Obtenir les fichiers : onglet **Actions** du dépôt GitHub → dernière exécu
   comprises) ; copier-coller aussi des annotations d'une page à l'autre.
 - **Déplacer une zone** de la page (cartouche, bloc de texte, détail) : encadrer puis faire glisser, agrandir ou
   réduire ; contenu recopié en vectoriel dans le PDF, place d'origine recouverte.
+- **Police exacte** du texte modifié : police du PDF, sinon la même police installée sur le PC intégrée au PDF (fontkit,
+  API Local Font Access) ; sur un scan, police, graisse, italique et taille reconnues par comparaison au rendu des
+  polices courantes.
 - **Métré** : réseau (EF, ECS, chauffage, gaz…, couleur du réseau) et diamètre (DN, cuivre, PER, Ø) sur chaque
   mesure, **comptage de symboles** (radiateurs, bouches, vannes…), **légende** automatique sur le plan, export
   **Excel** (.xlsx : longueurs par réseau et diamètre, comptages, surfaces, détail).

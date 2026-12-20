@@ -1,0 +1,2 @@
+fontkit 1.1.1 (@pdf-lib/fontkit, npm) — licence MIT. Intégration des polices TrueType / OpenType dans les PDF (pdf-lib).
+https://github.com/Hopding/fontkit
